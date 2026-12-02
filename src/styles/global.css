@@ -227,17 +227,48 @@
   box-shadow: 0 0 0 1px var(--accent), 0 0 26px -6px var(--accent-glow);
 }
 
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+html,
+body,
+.modal-scroll-hidden {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
-::-webkit-scrollbar-track {
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+.modal-scroll-hidden::-webkit-scrollbar {
+  display: none;
+}
+
+/* Unified modal shell matching main page design code */
+.modal-shell {
+  background: var(--bg-card);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  border: 1px solid var(--line);
+}
+
+/* Cyan scroll progress gauge (shared by main header & modal headers) */
+#scroll-progress-track,
+.cyan-gauge-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
   background: transparent;
+  overflow: hidden;
+  pointer-events: none;
 }
-::-webkit-scrollbar-thumb {
-  background: var(--line);
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: var(--line-strong);
+
+#scroll-progress-bar,
+.cyan-gauge-bar {
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, #06b6d4 0%, #22d3ee 55%, #7dd3fc 100%);
+  box-shadow: 0 0 10px rgba(34, 211, 238, 0.75);
+  transition: transform 0.08s linear;
+  will-change: transform;
 }
