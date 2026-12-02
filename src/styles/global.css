@@ -134,13 +134,6 @@
   border-top: 1px solid var(--dock-border);
 }
 
-.ui-surface {
-  background: var(--surface-bg);
-  border: 1px solid var(--line);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
-}
-
 .ui-surface-strong {
   background: var(--surface-strong);
   border: 1px solid var(--line);
@@ -423,8 +416,7 @@ body::-webkit-scrollbar,
 }
 
 /* Aurora x Serene Mist scroll progress gauge */
-#scroll-progress-track,
-.cyan-gauge-track {
+#scroll-progress-track {
   position: absolute;
   left: 0;
   right: 0;
@@ -435,8 +427,7 @@ body::-webkit-scrollbar,
   pointer-events: none;
 }
 
-#scroll-progress-bar,
-.cyan-gauge-bar {
+#scroll-progress-bar {
   width: 100%;
   height: 100%;
   transform-origin: left center;
@@ -446,8 +437,7 @@ body::-webkit-scrollbar,
   will-change: transform;
 }
 
-:root.dark #scroll-progress-bar,
-:root.dark .cyan-gauge-bar {
+:root.dark #scroll-progress-bar {
   background: linear-gradient(90deg, #d6f8e7 0%, #8eb7ff 52%, #d8c5ff 100%);
   box-shadow: 0 0 10px rgba(181, 216, 255, 0.7);
 }

@@ -20,11 +20,10 @@ if (!patch) {
 ---
 
 <BaseLayout
-  title={`메이플 ${patch.publishedAt} ${patch.server === "live" ? "본섭" : "테섭"} 패치 핵심 요약 (v${patch.version})`}
-  description={patch.tldr[0]}
+  title={`v${patch.version} ${patch.server === "live" ? "본섭" : "테섭"} · 멮패치핵심`}
+  description={`메이플스토리 ${patch.publishedAt} ${patch.server === "live" ? "본섭" : "테섭"} 업데이트(v${patch.version}) 핵심 요약 — ${patch.tldr[0]}`}
   patches={patches}
   currentPatchId={patch.id}
-  sourceUrl={patch.sourceUrl}
   updatedAt={patch.updatedAt}
 >
   <AxiosPatchFeed client:load patch={patch} />

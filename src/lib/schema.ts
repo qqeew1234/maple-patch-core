@@ -1,19 +1,5 @@
 import { z } from "zod";
 
-export const TierSchema = z.union([
-  z.literal(0),
-  z.literal(1),
-  z.literal(2),
-  z.literal(3),
-]);
-
-export const SentimentSignalSchema = z.enum([
-  "praise",
-  "controversy",
-  "split",
-  "neutral",
-]);
-
 export const PersonaGroupSchema = z.enum([
   "all",
   "single_world",
@@ -75,14 +61,6 @@ export const CosmeticMetaSchema = z.object({
   shared_scope: z.string().optional(),
 });
 
-export const DailyActionSchema = z.object({
-  id: z.string(),
-  task: z.string(),
-  frequency: z.enum(["daily", "weekly", "once"]),
-  deadline: z.string().nullable(),
-  tip: z.string().optional(),
-});
-
 export const DiffEntrySchema = z.object({
   category: z.string(),
   summary: z.string(),
@@ -94,20 +72,17 @@ export const PatchItemSchema = z.object({
   id: z.string(),
   baseScore: z.number().min(0).max(100).default(50),
   metrics: FocusMetricsSchema.default({ focusSeconds: 0, focusViews: 0 }),
-  tier: TierSchema.optional(),
   category: CategorySchema,
   title: z.string(),
   summary: z.string(),
   details: z.array(z.string()),
   original_text: z.string().optional(),
-  sentiment_signal: SentimentSignalSchema.optional(),
   persona_impacts: z.array(PersonaImpactSchema),
   warnings: z.array(z.string()),
   balance_analysis: BalanceAnalysisSchema.optional(),
   bm_cost_breakdown: BmCostBreakdownSchema.optional(),
   cosmetic_meta: CosmeticMetaSchema.optional(),
   diff_from_prev: z.string().nullable(),
-  promoted_from_bugfix: z.boolean().optional(),
 });
 
 export const PatchSummarySchema = z.object({
@@ -117,11 +92,12 @@ export const PatchSummarySchema = z.object({
   title: z.string(),
   publishedAt: z.string(),
   updatedAt: z.string(),
-  sourceUrl: z.string(),
+  sourceUrl: z
+    .string()
+    .refine((v) => /^https?:\/\//i.test(v), "http/https URL only"),
   previousVersionId: z.string().nullable(),
   tldr: z.tuple([z.string(), z.string(), z.string()]),
   diff_from_prev: z.array(DiffEntrySchema),
-  daily_action_checklist: z.array(DailyActionSchema).optional().default([]),
   items: z.array(PatchItemSchema),
 });
 
@@ -132,14 +108,11 @@ export const PatchIndexEntrySchema = z.object({
   title: z.string(),
   publishedAt: z.string(),
   updatedAt: z.string(),
-  tier0Count: z.number().int().nonnegative().optional(),
   totalItems: z.number().int().nonnegative(),
 });
 
 export const PatchIndexSchema = z.array(PatchIndexEntrySchema);
 
-export type Tier = z.infer<typeof TierSchema>;
-export type SentimentSignal = z.infer<typeof SentimentSignalSchema>;
 export type PersonaGroup = z.infer<typeof PersonaGroupSchema>;
 export type Category = z.infer<typeof CategorySchema>;
 export type FocusMetrics = z.infer<typeof FocusMetricsSchema>;
@@ -147,7 +120,6 @@ export type PersonaImpact = z.infer<typeof PersonaImpactSchema>;
 export type BalanceAnalysis = z.infer<typeof BalanceAnalysisSchema>;
 export type BmCostBreakdown = z.infer<typeof BmCostBreakdownSchema>;
 export type CosmeticMeta = z.infer<typeof CosmeticMetaSchema>;
-export type DailyAction = z.infer<typeof DailyActionSchema>;
 export type DiffEntry = z.infer<typeof DiffEntrySchema>;
 export type PatchItem = z.infer<typeof PatchItemSchema>;
 export type PatchSummary = z.infer<typeof PatchSummarySchema>;

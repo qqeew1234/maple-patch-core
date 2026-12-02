@@ -17,11 +17,34 @@ const SAFE_ID = /^[a-zA-Z0-9._-]{1,64}$/;
 const MIN_SEC = 3;
 const MAX_SEC = 120;
 const MAX_ITEMS_PER_BEACON = 30;
+const MAX_BODY_BYTES = 4096;
 
 interface FocusRow {
   item_id: string;
   total_focus_sec: number;
   focus_views: number;
+}
+
+function isAllowedOrigin(origin: string | null): boolean {
+  if (!origin) return true;
+  if (origin === "https://maplepatch.yunyun.page") return true;
+  return /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+}
+
+function withSecurityHeaders(response: Response): Response {
+  const headers = new Headers(response.headers);
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  headers.set("X-Frame-Options", "SAMEORIGIN");
+  headers.set(
+    "Permissions-Policy",
+    "camera=(), microphone=(), geolocation=()",
+  );
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
 }
 
 async function handleGetFocus(url: URL, env: Env): Promise<Response> {
@@ -54,9 +77,23 @@ async function handleGetFocus(url: URL, env: Env): Promise<Response> {
 }
 
 async function handlePostFocus(request: Request, env: Env): Promise<Response> {
+  if (!isAllowedOrigin(request.headers.get("Origin"))) {
+    return new Response("Forbidden", { status: 403 });
+  }
+
+  const contentLength = Number(request.headers.get("Content-Length") ?? "0");
+  if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
+    return new Response("Payload Too Large", { status: 413 });
+  }
+
+  const rawText = await request.text();
+  if (rawText.length > MAX_BODY_BYTES) {
+    return new Response("Payload Too Large", { status: 413 });
+  }
+
   let payload: unknown;
   try {
-    payload = await request.json();
+    payload = JSON.parse(rawText);
   } catch {
     return new Response("invalid json", { status: 400 });
   }
@@ -87,11 +124,14 @@ async function handlePostFocus(request: Request, env: Env): Promise<Response> {
        updated_at = datetime('now')`,
   );
 
+  const seenIds = new Set<string>();
   const batch: D1PreparedStatementLike[] = [];
   for (const entry of items.slice(0, MAX_ITEMS_PER_BEACON)) {
     if (!entry || typeof entry !== "object") continue;
     const { id, sec } = entry as { id?: unknown; sec?: unknown };
     if (typeof id !== "string" || !SAFE_ID.test(id)) continue;
+    if (seenIds.has(id)) continue;
+    seenIds.add(id);
     const rounded = Math.round(Number(sec));
     if (!Number.isFinite(rounded) || rounded < MIN_SEC) continue;
     const clamped = Math.min(MAX_SEC, rounded);
@@ -111,25 +151,29 @@ export default {
 
     if (url.pathname === "/api/focus") {
       if (request.method === "GET") {
-        return handleGetFocus(url, env);
+        return withSecurityHeaders(await handleGetFocus(url, env));
       }
       if (request.method === "POST") {
-        return handlePostFocus(request, env);
+        return withSecurityHeaders(await handlePostFocus(request, env));
       }
-      return new Response("Method Not Allowed", { status: 405 });
+      return withSecurityHeaders(
+        new Response("Method Not Allowed", { status: 405 }),
+      );
     }
 
     if (url.pathname === "/version.json" && request.method === "GET") {
       const res = await env.ASSETS.fetch(request);
       const headers = new Headers(res.headers);
       headers.set("Cache-Control", "no-store, no-cache, must-revalidate");
-      return new Response(res.body, {
-        status: res.status,
-        statusText: res.statusText,
-        headers,
-      });
+      return withSecurityHeaders(
+        new Response(res.body, {
+          status: res.status,
+          statusText: res.statusText,
+          headers,
+        }),
+      );
     }
 
-    return env.ASSETS.fetch(request);
+    return withSecurityHeaders(await env.ASSETS.fetch(request));
   },
 };

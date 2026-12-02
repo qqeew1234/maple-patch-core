@@ -8,7 +8,6 @@ interface Props {
   description?: string;
   patches?: PatchIndexEntry[];
   currentPatchId?: string;
-  sourceUrl?: string;
   updatedAt?: string;
 }
 
@@ -17,11 +16,9 @@ const {
   description = "메이플스토리 공식 패치노트의 핵심 변경점과 수치를 간결하게 정리하는 멮패치핵심",
   patches = [],
   currentPatchId,
-  sourceUrl,
   updatedAt,
 } = Astro.props;
 
-const fullTitle = `${title} | 멮패치핵심`;
 const canonicalUrl = new URL(
   Astro.url.pathname,
   Astro.site ?? "https://maplepatch.yunyun.page",
@@ -33,16 +30,16 @@ const canonicalUrl = new URL(
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{fullTitle}</title>
+    <title>{title}</title>
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#050b18" />
+    <meta id="meta-theme-color" name="theme-color" content="#13284a" />
     <link rel="canonical" href={canonicalUrl} />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <meta property="og:site_name" content="멮패치핵심" />
-    <meta property="og:title" content={fullTitle} />
+    <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:image" content="https://maplepatch.yunyun.page/icon-192.png" />
@@ -70,6 +67,8 @@ const canonicalUrl = new URL(
           } else {
             document.documentElement.classList.remove("dark");
           }
+          var tc = document.getElementById("meta-theme-color");
+          if (tc) tc.setAttribute("content", isDark ? "#13284a" : "#e6e9f0");
         } catch (e) {}
       })();
     </script>
@@ -121,7 +120,7 @@ const canonicalUrl = new URL(
                       <option
                         value={`/patches/${p.id}`}
                         selected={p.id === currentPatchId}
-                        class="bg-[#0e1622] text-slate-100"
+                        class="bg-white text-[#13284a] dark:bg-[#13284a] dark:text-[#f4f6ff]"
                       >
                         v{p.version} ({p.server === "live" ? "본섭" : "테섭"}) · {p.publishedAt}
                       </option>
@@ -329,6 +328,8 @@ const canonicalUrl = new URL(
           } else {
             document.documentElement.classList.remove("dark");
           }
+          var tc = document.getElementById("meta-theme-color");
+          if (tc) tc.setAttribute("content", isDark ? "#13284a" : "#e6e9f0");
 
           var btns = document.querySelectorAll("[data-theme-mode]");
           btns.forEach(function (b) {

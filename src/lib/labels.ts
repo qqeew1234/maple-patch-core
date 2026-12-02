@@ -26,19 +26,6 @@ export const CATEGORY_FILTER_ORDER: Array<{ id: Category | "all"; label: string 
   { id: "pcbang", label: "PC방" },
 ];
 
-export const PERSONA_FILTERS: Array<{
-  id: PersonaGroup;
-  label: string;
-}> = [
-  { id: "all", label: "전체" },
-  { id: "single_world", label: "단일월드" },
-  { id: "multi_world_boss", label: "멀티월드 보돌" },
-  { id: "low_spec", label: "저스펙·메린이" },
-  { id: "mid_spec", label: "중간스펙" },
-  { id: "high_spec", label: "고스펙" },
-  { id: "cosmetic", label: "코디 유저" },
-];
-
 export const PERSONA_GROUP_LABEL: Record<PersonaGroup, string> = {
   all: "전체",
   single_world: "단일월드",

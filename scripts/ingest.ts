@@ -159,7 +159,6 @@ async function main() {
     title: patch.title,
     publishedAt: patch.publishedAt,
     updatedAt: patch.updatedAt,
-    tier0Count: patch.items.filter((i) => i.tier === 0).length,
     totalItems: patch.items.length,
   };
 

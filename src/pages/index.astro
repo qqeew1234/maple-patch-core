@@ -12,11 +12,10 @@ if (!latest) {
 ---
 
 <BaseLayout
-  title={`메이플 ${latest.publishedAt} 패치 핵심 요약 (v${latest.version})`}
-  description={latest.tldr[0]}
+  title={`멮패치핵심 · v${latest.version}`}
+  description={`메이플스토리 ${latest.publishedAt} 업데이트(v${latest.version}) 핵심 요약 — ${latest.tldr[0]}`}
   patches={patches}
   currentPatchId={latest.id}
-  sourceUrl={latest.sourceUrl}
   updatedAt={latest.updatedAt}
 >
   <AxiosPatchFeed client:load patch={latest} />
