@@ -1,5 +1,3 @@
-import { useState } from "react";
-import { Eye, Heart, MessageSquare, Send } from "lucide-react";
 import {
   CATEGORY_LABEL,
   IMPACT_LABEL,
@@ -7,57 +5,42 @@ import {
   formatKrw,
 } from "@/lib/labels";
 import type { RankedPatchItem } from "@/lib/ranking";
-import type { CommentEntry, PersonaGroup } from "@/lib/schema";
 
 interface AxiosStoryItemProps {
   item: RankedPatchItem;
   isLead?: boolean;
-  activePersona: PersonaGroup;
-  activeJob: string | null;
-  comments: CommentEntry[];
-  hasReacted: boolean;
-  onView: (itemId: string) => void;
-  onReact: (itemId: string) => void;
-  onAddComment: (itemId: string, body: string) => void;
+  isFocused: boolean;
+  registerRef: (id: string, el: HTMLElement | null) => void;
+  onHoverChange: (hovered: boolean) => void;
+  onOpenDetail: () => void;
 }
 
 export function AxiosStoryItem({
   item,
   isLead = false,
-  activePersona,
-  activeJob,
-  comments,
-  hasReacted,
-  onView,
-  onReact,
-  onAddComment,
+  isFocused,
+  registerRef,
+  onHoverChange,
+  onOpenDetail,
 }: AxiosStoryItemProps) {
-  const [commentsOpen, setCommentsOpen] = useState(false);
-  const [draft, setDraft] = useState("");
-  const [viewedInSession, setViewedInSession] = useState(false);
-
-  const registerViewOnce = () => {
-    if (!viewedInSession) {
-      setViewedInSession(true);
-      onView(item.id);
-    }
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = draft.trim();
-    if (!trimmed) return;
-    registerViewOnce();
-    onAddComment(item.id, trimmed);
-    setDraft("");
-    setCommentsOpen(true);
-  };
-
   return (
     <article
       id={`item-${item.id}`}
-      onClick={registerViewOnce}
-      className={`axios-article flex flex-col justify-between rounded-2xl p-5 sm:p-6 ${
+      ref={(el) => registerRef(item.id, el)}
+      data-focused={isFocused ? "true" : "false"}
+      onMouseEnter={() => onHoverChange(true)}
+      onMouseLeave={() => onHoverChange(false)}
+      onClick={onOpenDetail}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpenDetail();
+        }
+      }}
+      role="button"
+      tabIndex={0}
+      aria-label={`${item.title} 원본 전문 보기`}
+      className={`axios-article group flex flex-col justify-between rounded-2xl p-5 sm:p-6 cursor-pointer text-left ${
         isLead ? "lg:col-span-2" : ""
       }`}
     >
@@ -74,11 +57,8 @@ export function AxiosStoryItem({
               </span>
             )}
           </div>
-          <span
-            className="font-mono text-[11px] ui-ink-muted"
-            title={`기본 ${item.baseScore} + 반응 ${item.engagementScore}`}
-          >
-            노출 지수 {item.exposureScore.toFixed(1)}
+          <span className="text-[11px] ui-ink-muted opacity-70 group-hover:opacity-100 group-hover:text-[var(--accent)] transition-opacity">
+            원본 전문 보기 →
           </span>
         </div>
 
@@ -186,9 +166,6 @@ export function AxiosStoryItem({
               <span className="font-semibold ui-ink text-[13px]">대상별 영향:</span>
               <div className="flex flex-col gap-1">
                 {item.persona_impacts.map((pi, idx) => {
-                  const matched =
-                    (activePersona !== "all" && pi.group === activePersona) ||
-                    (activeJob !== null && pi.job === activeJob);
                   const imp = IMPACT_LABEL[pi.impact];
                   const who =
                     pi.group === "job_specific" && pi.job
@@ -197,9 +174,7 @@ export function AxiosStoryItem({
                   return (
                     <div
                       key={idx}
-                      className={`flex items-start gap-2 py-0.5 text-xs ${
-                        matched ? "ui-ink font-medium" : "ui-ink-sub"
-                      }`}
+                      className="flex items-start gap-2 py-0.5 text-xs ui-ink-sub"
                     >
                       <span
                         className={`shrink-0 text-[11px] font-semibold ${imp.toneClass}`}
@@ -230,98 +205,6 @@ export function AxiosStoryItem({
             </div>
           )}
         </div>
-      </div>
-
-      {/* Bottom Engagement Bar (feeds into exposureScore) */}
-      <div className="mt-5 pt-3 border-t ui-divider">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs ui-ink-muted">
-          <div className="flex items-center gap-4">
-            <span className="inline-flex items-center gap-1.5 font-mono">
-              <Eye className="h-3.5 w-3.5" />
-              <span>{item.effectiveMetrics.views}</span>
-            </span>
-
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                registerViewOnce();
-                onReact(item.id);
-              }}
-              className={`inline-flex items-center gap-1.5 font-mono transition-colors cursor-pointer ${
-                hasReacted
-                  ? "text-[var(--accent)] font-semibold"
-                  : "hover:ui-ink"
-              }`}
-              aria-pressed={hasReacted}
-            >
-              <Heart
-                className={`h-3.5 w-3.5 ${hasReacted ? "fill-current" : ""}`}
-              />
-              <span>공감 {item.effectiveMetrics.reactions}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                registerViewOnce();
-                setCommentsOpen((v) => !v);
-              }}
-              className="inline-flex items-center gap-1.5 font-mono hover:ui-ink transition-colors cursor-pointer"
-              aria-expanded={commentsOpen}
-            >
-              <MessageSquare className="h-3.5 w-3.5" />
-              <span>댓글 {item.effectiveMetrics.comments}</span>
-            </button>
-          </div>
-        </div>
-
-        {commentsOpen && (
-          <div
-            className="mt-3 space-y-2.5 border-t ui-divider pt-3"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {comments.length === 0 ? (
-              <p className="text-xs ui-ink-muted">
-                아직 댓글이 없습니다. 첫 의견을 남기면 노출 순위에 반영됩니다.
-              </p>
-            ) : (
-              <ul className="space-y-2">
-                {comments.map((c) => (
-                  <li
-                    key={c.id}
-                    className="rounded-lg border border-[var(--line)] bg-[var(--pill-bg)] px-3 py-2 text-xs"
-                  >
-                    <div className="flex items-center justify-between gap-2 ui-ink-muted text-[11px]">
-                      <span className="font-semibold ui-ink-sub">{c.author}</span>
-                      <span className="font-mono">{c.createdAt}</span>
-                    </div>
-                    <p className="mt-1 ui-ink leading-relaxed">{c.body}</p>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            <form onSubmit={handleSubmit} className="flex items-center gap-2">
-              <input
-                type="text"
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                placeholder="한줄 의견 남기기..."
-                maxLength={200}
-                className="flex-1 rounded-lg border border-[var(--line)] bg-transparent px-3 py-1.5 text-xs ui-ink placeholder:text-[var(--ink-muted)] focus:border-[var(--accent)] focus:outline-none"
-              />
-              <button
-                type="submit"
-                className="footer-ghost-btn inline-flex items-center gap-1 px-1.5 py-1 text-xs font-semibold cursor-pointer"
-              >
-                <Send className="h-3 w-3" />
-                <span>등록</span>
-              </button>
-            </form>
-          </div>
-        )}
       </div>
     </article>
   );

@@ -1,116 +1,60 @@
 import { useEffect, useMemo, useState } from "react";
+import { useFocusTracker } from "@/lib/focusTracker";
 import { CATEGORY_FILTER_ORDER } from "@/lib/labels";
-import {
-  defaultMetricsStore,
-  rankPatchItems,
-  type PersistedPatchEngagement,
-} from "@/lib/ranking";
-import type { Category, PatchSummary } from "@/lib/schema";
+import { rankPatchItems } from "@/lib/ranking";
+import type { Category, FocusMetrics, PatchSummary } from "@/lib/schema";
 import { AxiosStoryItem } from "./AxiosStoryItem";
+import { PatchDetailModal } from "./PatchDetailModal";
 
 interface AxiosPatchFeedProps {
   patch: PatchSummary;
 }
 
-const EMPTY_STATE: PersistedPatchEngagement = {
-  metricsDelta: {},
-  reactedIds: [],
-  comments: {},
-};
-
 export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
   const [category, setCategory] = useState<Category | "all">("all");
-  const [engagement, setEngagement] =
-    useState<PersistedPatchEngagement>(EMPTY_STATE);
+  const [remoteMetrics, setRemoteMetrics] = useState<
+    Record<string, FocusMetrics>
+  >({});
+  const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
+  const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
 
   useEffect(() => {
-    setEngagement(defaultMetricsStore.load(patch.id));
+    let cancelled = false;
+    fetch(`/api/focus?patchId=${encodeURIComponent(patch.id)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (data: { items?: Record<string, FocusMetrics> } | null) => {
+          if (!cancelled && data?.items) {
+            setRemoteMetrics(data.items);
+          }
+        },
+      )
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [patch.id]);
 
-  const persist = (next: PersistedPatchEngagement) => {
-    setEngagement(next);
-    defaultMetricsStore.save(patch.id, next);
-  };
-
-  const handleView = (itemId: string) => {
-    const cur = engagement.metricsDelta[itemId] ?? {
-      views: 0,
-      comments: 0,
-      reactions: 0,
-    };
-    persist({
-      ...engagement,
-      metricsDelta: {
-        ...engagement.metricsDelta,
-        [itemId]: { ...cur, views: cur.views + 1 },
-      },
-    });
-  };
-
-  const handleReact = (itemId: string) => {
-    const already = engagement.reactedIds.includes(itemId);
-    const cur = engagement.metricsDelta[itemId] ?? {
-      views: 0,
-      comments: 0,
-      reactions: 0,
-    };
-    persist({
-      ...engagement,
-      reactedIds: already
-        ? engagement.reactedIds.filter((id) => id !== itemId)
-        : [...engagement.reactedIds, itemId],
-      metricsDelta: {
-        ...engagement.metricsDelta,
-        [itemId]: {
-          ...cur,
-          reactions: Math.max(0, cur.reactions + (already ? -1 : 1)),
-        },
-      },
-    });
-  };
-
-  const handleAddComment = (itemId: string, body: string) => {
-    const cur = engagement.metricsDelta[itemId] ?? {
-      views: 0,
-      comments: 0,
-      reactions: 0,
-    };
-    const prevComments = engagement.comments[itemId] ?? [];
-    const now = new Date();
-    const createdAt = `${String(now.getHours()).padStart(2, "0")}:${String(
-      now.getMinutes(),
-    ).padStart(2, "0")}`;
-
-    persist({
-      ...engagement,
-      metricsDelta: {
-        ...engagement.metricsDelta,
-        [itemId]: { ...cur, comments: cur.comments + 1 },
-      },
-      comments: {
-        ...engagement.comments,
-        [itemId]: [
-          ...prevComments,
-          {
-            id: `${Date.now()}`,
-            author: "방문자",
-            body,
-            createdAt,
-          },
-        ],
-      },
-    });
-  };
+  const { activeItemId, registerElement } = useFocusTracker({
+    patchId: patch.id,
+    expandedItemId,
+    hoveredItemId,
+  });
 
   const rankedAll = useMemo(
-    () => rankPatchItems(patch.items, engagement.metricsDelta, "exposure"),
-    [patch.items, engagement.metricsDelta],
+    () => rankPatchItems(patch.items, remoteMetrics),
+    [patch.items, remoteMetrics],
   );
 
   const filtered = useMemo(() => {
     if (category === "all") return rankedAll;
     return rankedAll.filter((item) => item.category === category);
   }, [rankedAll, category]);
+
+  const expandedItem = useMemo(
+    () => rankedAll.find((i) => i.id === expandedItemId) ?? null,
+    [rankedAll, expandedItemId],
+  );
 
   return (
     <div className="space-y-6">
@@ -147,7 +91,10 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
         </h1>
 
         {/* Borderless Category Filter Strip */}
-        <nav aria-label="카테고리 필터" className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1">
+        <nav
+          aria-label="카테고리 필터"
+          className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1"
+        >
           {CATEGORY_FILTER_ORDER.map((c) => {
             const active = category === c.id;
             return (
@@ -178,17 +125,23 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
               key={item.id}
               item={item}
               isLead={idx === 0 && filtered.length > 1}
-              activePersona="all"
-              activeJob={null}
-              comments={engagement.comments[item.id] ?? []}
-              hasReacted={engagement.reactedIds.includes(item.id)}
-              onView={handleView}
-              onReact={handleReact}
-              onAddComment={handleAddComment}
+              isFocused={activeItemId === item.id}
+              registerRef={registerElement}
+              onHoverChange={(hovered) =>
+                setHoveredItemId(hovered ? item.id : null)
+              }
+              onOpenDetail={() => setExpandedItemId(item.id)}
             />
           ))}
         </section>
       )}
+
+      {/* Expanded Original Full Text Modal */}
+      <PatchDetailModal
+        item={expandedItem}
+        sourceUrl={patch.sourceUrl}
+        onClose={() => setExpandedItemId(null)}
+      />
     </div>
   );
 }

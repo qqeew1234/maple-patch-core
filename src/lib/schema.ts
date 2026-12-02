@@ -38,17 +38,9 @@ export const CategorySchema = z.enum([
   "archive",
 ]);
 
-export const ItemMetricsSchema = z.object({
-  views: z.number().int().nonnegative(),
-  comments: z.number().int().nonnegative(),
-  reactions: z.number().int().nonnegative(),
-});
-
-export const CommentEntrySchema = z.object({
-  id: z.string(),
-  author: z.string(),
-  body: z.string(),
-  createdAt: z.string(),
+export const FocusMetricsSchema = z.object({
+  focusSeconds: z.number().int().nonnegative(),
+  focusViews: z.number().int().nonnegative(),
 });
 
 export const PersonaImpactSchema = z.object({
@@ -101,12 +93,13 @@ export const DiffEntrySchema = z.object({
 export const PatchItemSchema = z.object({
   id: z.string(),
   baseScore: z.number().min(0).max(100).default(50),
-  metrics: ItemMetricsSchema.default({ views: 0, comments: 0, reactions: 0 }),
+  metrics: FocusMetricsSchema.default({ focusSeconds: 0, focusViews: 0 }),
   tier: TierSchema.optional(),
   category: CategorySchema,
   title: z.string(),
   summary: z.string(),
   details: z.array(z.string()),
+  original_text: z.string().optional(),
   sentiment_signal: SentimentSignalSchema.optional(),
   persona_impacts: z.array(PersonaImpactSchema),
   warnings: z.array(z.string()),
@@ -149,8 +142,7 @@ export type Tier = z.infer<typeof TierSchema>;
 export type SentimentSignal = z.infer<typeof SentimentSignalSchema>;
 export type PersonaGroup = z.infer<typeof PersonaGroupSchema>;
 export type Category = z.infer<typeof CategorySchema>;
-export type ItemMetrics = z.infer<typeof ItemMetricsSchema>;
-export type CommentEntry = z.infer<typeof CommentEntrySchema>;
+export type FocusMetrics = z.infer<typeof FocusMetricsSchema>;
 export type PersonaImpact = z.infer<typeof PersonaImpactSchema>;
 export type BalanceAnalysis = z.infer<typeof BalanceAnalysisSchema>;
 export type BmCostBreakdown = z.infer<typeof BmCostBreakdownSchema>;

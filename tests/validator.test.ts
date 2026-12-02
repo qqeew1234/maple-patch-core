@@ -16,7 +16,7 @@ const basePatch = {
     {
       id: "bm-test",
       baseScore: 70,
-      metrics: { views: 0, comments: 0, reactions: 0 },
+      metrics: { focusSeconds: 0, focusViews: 0 },
       category: "bm" as const,
       title: "테스트 컬렉션",
       summary: "누적 보상 테스트",
@@ -36,7 +36,7 @@ const basePatch = {
     {
       id: "bugfix-hidden",
       baseScore: 20,
-      metrics: { views: 0, comments: 0, reactions: 0 },
+      metrics: { focusSeconds: 0, focusViews: 0 },
       category: "archive" as const,
       title: "오류 수정",
       summary: "특정 스킬 타수 감소 및 크리티컬 확률 미적용 현상 수정",

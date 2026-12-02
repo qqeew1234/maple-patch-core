@@ -206,11 +206,16 @@
 .axios-article {
   background: var(--bg-card);
   border: 1px solid var(--line);
-  transition: border-color 0.2s ease;
+  transition: border-color 0.22s ease, box-shadow 0.24s ease, transform 0.2s ease;
 }
 
 .axios-article:hover {
   border-color: var(--line-strong);
+}
+
+.axios-article[data-focused="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent), 0 0 26px -6px var(--accent-glow);
 }
 
 ::-webkit-scrollbar {

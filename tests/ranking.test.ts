@@ -5,7 +5,7 @@ import type { PatchItem } from "@/lib/schema";
 const makeItem = (id: string, baseScore: number): PatchItem => ({
   id,
   baseScore,
-  metrics: { views: 0, comments: 0, reactions: 0 },
+  metrics: { focusSeconds: 0, focusViews: 0 },
   category: "economy",
   title: id,
   summary: id,
@@ -15,8 +15,8 @@ const makeItem = (id: string, baseScore: number): PatchItem => ({
   diff_from_prev: null,
 });
 
-describe("Dynamic exposure ranking algorithm", () => {
-  it("orders strictly by baseScore when engagement metrics are zero", () => {
+describe("Focus-based dynamic exposure ranking algorithm", () => {
+  it("orders strictly by baseScore when focus metrics are zero", () => {
     const items = [makeItem("low", 60), makeItem("high", 85)];
     const ranked = rankPatchItems(items);
     expect(ranked[0].id).toBe("high");
@@ -24,16 +24,16 @@ describe("Dynamic exposure ranking algorithm", () => {
     expect(ranked[0].exposureScore).toBe(85);
   });
 
-  it("promotes a lower-baseScore item when views, reactions, and comments grow", () => {
+  it("promotes a lower-baseScore item when global focus seconds and views grow", () => {
     const items = [makeItem("low", 60), makeItem("high", 85)];
     const ranked = rankPatchItems(items, {
-      low: { views: 120, comments: 15, reactions: 25 },
+      low: { focusSeconds: 1800, focusViews: 45 },
     });
 
     expect(ranked[0].id).toBe("low");
     expect(ranked[0].exposureScore).toBeGreaterThan(ranked[1].exposureScore);
     expect(
-      computeExposureScore(60, { views: 120, comments: 15, reactions: 25 }),
+      computeExposureScore(60, { focusSeconds: 1800, focusViews: 45 }),
     ).toBeGreaterThan(85);
   });
 });
