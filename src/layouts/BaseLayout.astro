@@ -1,5 +1,6 @@
 ---
 import "@/styles/global.css";
+import { BUILD_ID } from "@/lib/buildVersion";
 import type { PatchIndexEntry } from "@/lib/schema";
 
 interface Props {
@@ -194,6 +195,34 @@ const canonicalUrl = new URL(
       </footer>
     </div>
 
+    <!-- 사이트 업데이트 감지 리프레쉬 안내 -->
+    <div
+      id="update-banner"
+      role="status"
+      aria-live="polite"
+      class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50"
+    >
+      <div class="ui-surface-strong px-4 py-2 rounded-full text-xs font-medium ui-ink flex items-center gap-3 whitespace-nowrap shadow-xl">
+        <span class="w-1.5 h-1.5 rounded-full bg-[var(--accent)] shrink-0"></span>
+        <span>새 업데이트가 있습니다</span>
+        <button
+          type="button"
+          onclick="window.location.reload()"
+          class="footer-ghost-btn font-semibold text-[var(--accent)] cursor-pointer"
+        >
+          새로고침
+        </button>
+        <button
+          type="button"
+          onclick="document.getElementById('update-banner')?.classList.add('hidden')"
+          class="ui-ink-muted hover:ui-ink cursor-pointer leading-none"
+          aria-label="닫기"
+        >
+          ×
+        </button>
+      </div>
+    </div>
+
     <!-- 윤윤 허브 토스트 -->
     <div
       id="toast"
@@ -205,7 +234,7 @@ const canonicalUrl = new URL(
       </div>
     </div>
 
-    <script is:inline>
+    <script is:inline define:vars={{ currentBuildId: BUILD_ID }}>
       (function () {
         var toastTimer = null;
         function showToast(msg) {
@@ -240,7 +269,35 @@ const canonicalUrl = new URL(
           } catch (e) {}
           showToast(isDark ? "다크 모드로 전환했습니다" : "라이트 모드로 전환했습니다");
         };
+
+        // 사이트 업데이트 감지 (탭 복귀 및 5분 주기)
+        var lastCheck = 0;
+        var updateFound = false;
+        function checkUpdate() {
+          if (updateFound || document.visibilityState !== "visible") return;
+          var now = Date.now();
+          if (now - lastCheck < 60000) return;
+          lastCheck = now;
+          fetch("/version.json?t=" + now, { cache: "no-store" })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (data) {
+              if (data && data.buildId && data.buildId !== currentBuildId) {
+                updateFound = true;
+                var banner = document.getElementById("update-banner");
+                if (banner) banner.classList.remove("hidden");
+              }
+            })
+            .catch(function () {});
+        }
+
+        document.addEventListener("visibilitychange", function () {
+          if (document.visibilityState === "visible") checkUpdate();
+        });
+        window.setInterval(checkUpdate, 300000);
       })();
     </script>
+
+    <!-- 윤윤 허브 공통 앱 스위처 위젯 -->
+    <script src="https://yunyun.page/nav.js" data-position="bottom-right" defer></script>
   </body>
 </html>
