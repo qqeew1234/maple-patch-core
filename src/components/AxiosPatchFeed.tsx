@@ -154,17 +154,29 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
     <div className="space-y-6">
       {/* Patch Header Strip (Axios Masthead Style) */}
       <section className="space-y-3 border-b ui-divider pb-5">
-        <div className="flex flex-wrap items-center gap-2 font-mono text-xs ui-ink-muted">
-          <span className="text-[var(--accent)] font-semibold">
-            v{patch.version} · {patch.server === "live" ? "LIVE" : "TEST"}
-          </span>
-          <span>/</span>
-          <span>적용일 {patch.publishedAt}</span>
-          {patch.updatedAt !== patch.publishedAt && (
-            <>
-              <span>/</span>
-              <span>수정 반영 {patch.updatedAt}</span>
-            </>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 font-mono ui-ink-muted">
+            <span className="text-[var(--accent)] font-semibold">
+              v{patch.version} · {patch.server === "live" ? "LIVE" : "TEST"}
+            </span>
+            <span>/</span>
+            <span>적용일 {patch.publishedAt}</span>
+            {patch.updatedAt !== patch.publishedAt && (
+              <>
+                <span>/</span>
+                <span>수정 반영 {patch.updatedAt}</span>
+              </>
+            )}
+          </div>
+          {patch.sourceUrl && (
+            <a
+              href={patch.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="footer-ghost-btn text-xs font-medium"
+            >
+              공식 원문 ↗
+            </a>
           )}
         </div>
 

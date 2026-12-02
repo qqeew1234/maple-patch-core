@@ -79,20 +79,12 @@ const canonicalUrl = new URL(
       <!-- 상단 풀-와이드 반투명 독 (윤윤 허브 포맷) -->
       <header class="ui-dock-top sticky top-0 z-30 w-full">
         <div class="w-full max-w-5xl mx-auto px-4 sm:px-6 py-3 sm:py-3.5 flex flex-wrap md:flex-nowrap items-center justify-between gap-3 sm:gap-4">
-          <div class="flex items-baseline gap-3 shrink-0">
+          <div class="flex items-baseline shrink-0">
             <a
               href="/"
               class="ui-ink font-bold text-2xl sm:text-[26px] tracking-tight whitespace-nowrap hover:opacity-85 transition-opacity"
             >
               멮패치핵심
-            </a>
-            <a
-              href="https://yunyun.page/"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="hidden sm:inline-block font-mono text-[11px] ui-ink-muted hover:ui-ink transition-colors"
-            >
-              yunyun.page
             </a>
           </div>
 
@@ -122,16 +114,6 @@ const canonicalUrl = new URL(
 
             <button
               type="button"
-              onclick="window.dispatchEvent(new CustomEvent('toggle-floating-rail'))"
-              class="obs-trigger-btn h-11 inline-flex flex-col items-center justify-center gap-1 text-sm sm:text-[15px] font-semibold tracking-tight whitespace-nowrap shrink-0 cursor-pointer"
-              title="요약 및 필터 보조 레일 열기/접기"
-            >
-              <span class="leading-none">요약·필터</span>
-              <span class="obs-trigger-indicator" aria-hidden="true"></span>
-            </button>
-
-            <button
-              type="button"
               id="theme-toggle-btn"
               onclick="window.__toggleTheme && window.__toggleTheme()"
               class="obs-trigger-btn h-11 inline-flex flex-col items-center justify-center gap-1 text-sm sm:text-[15px] font-semibold tracking-tight whitespace-nowrap shrink-0 cursor-pointer"
@@ -140,21 +122,6 @@ const canonicalUrl = new URL(
               <span id="theme-toggle-label" class="leading-none">테마</span>
               <span class="obs-trigger-indicator" aria-hidden="true"></span>
             </button>
-
-            {
-              sourceUrl && (
-                <a
-                  href={sourceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="obs-trigger-btn h-11 inline-flex flex-col items-center justify-center gap-1 text-sm sm:text-[15px] font-semibold tracking-tight whitespace-nowrap shrink-0"
-                  title="넥슨 공식 패치노트 원문"
-                >
-                  <span class="leading-none">원문 ↗</span>
-                  <span class="obs-trigger-indicator" aria-hidden="true"></span>
-                </a>
-              )
-            }
           </div>
         </div>
       </header>
