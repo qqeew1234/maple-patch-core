@@ -41,7 +41,12 @@ export function PatchDetailModal({
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
     const max = el.scrollHeight - el.clientHeight;
-    setScrollRatio(max > 0 ? Math.min(1, Math.max(0, el.scrollTop / max)) : 0);
+    if (max <= 0) {
+      setScrollRatio(0);
+      return;
+    }
+    const ratio = max - el.scrollTop <= 2 ? 1 : Math.min(1, Math.max(0, el.scrollTop / max));
+    setScrollRatio(ratio);
   };
 
   return (
@@ -55,7 +60,7 @@ export function PatchDetailModal({
       <div
         onClick={(e) => e.stopPropagation()}
         className="modal-perimeter-ring w-full max-w-3xl"
-        style={{ ["--scroll-ratio" as string]: scrollRatio }}
+        style={{ ["--scroll-ratio" as string]: scrollRatio >= 1 ? 1.005 : scrollRatio }}
       >
         <div
           onScroll={handleScroll}

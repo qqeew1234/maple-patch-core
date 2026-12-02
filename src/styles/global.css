@@ -377,8 +377,9 @@ body::-webkit-scrollbar,
   background: conic-gradient(
     from 0deg,
     #5170a7 0deg,
-    #8eb7ff calc(var(--scroll-ratio, 0) * 180deg),
-    #a89ac9 calc(var(--scroll-ratio, 0) * 360deg),
+    #8eb7ff calc(var(--scroll-ratio, 0) * 120deg),
+    #a89ac9 calc(var(--scroll-ratio, 0) * 240deg),
+    #5170a7 calc(var(--scroll-ratio, 0) * 360deg),
     var(--line) calc(var(--scroll-ratio, 0) * 360deg),
     var(--line) 360deg
   );
@@ -397,9 +398,10 @@ body::-webkit-scrollbar,
 :root.dark .modal-perimeter-ring::before {
   background: conic-gradient(
     from 0deg,
-    #d6f8e7 0deg,
-    #8eb7ff calc(var(--scroll-ratio, 0) * 180deg),
-    #d8c5ff calc(var(--scroll-ratio, 0) * 360deg),
+    #8eb7ff 0deg,
+    #d8c5ff calc(var(--scroll-ratio, 0) * 120deg),
+    #d6f8e7 calc(var(--scroll-ratio, 0) * 240deg),
+    #8eb7ff calc(var(--scroll-ratio, 0) * 360deg),
     var(--line) calc(var(--scroll-ratio, 0) * 360deg),
     var(--line) 360deg
   );
