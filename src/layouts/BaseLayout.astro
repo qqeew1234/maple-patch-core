@@ -36,10 +36,15 @@ const canonicalUrl = new URL(
     <meta name="description" content={description} />
     <meta name="theme-color" content="#050b18" />
     <link rel="canonical" href={canonicalUrl} />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <meta property="og:site_name" content="멮패치핵심" />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content="https://maplepatch.yunyun.page/icon-192.png" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="ko_KR" />
     <link
@@ -79,12 +84,21 @@ const canonicalUrl = new URL(
       <!-- 상단 풀-와이드 반투명 독 (윤윤 허브 포맷) -->
       <header class="ui-dock-top sticky top-0 z-30 w-full">
         <div class="w-full max-w-5xl mx-auto px-4 sm:px-6 py-3 sm:py-3.5 flex flex-wrap md:flex-nowrap items-center justify-between gap-3 sm:gap-4">
-          <div class="flex items-baseline shrink-0">
+          <div class="flex items-center shrink-0">
             <a
               href="/"
-              class="ui-ink font-bold text-2xl sm:text-[26px] tracking-tight whitespace-nowrap hover:opacity-85 transition-opacity"
+              class="flex items-center gap-2.5 sm:gap-3 ui-ink font-bold text-2xl sm:text-[26px] tracking-tight whitespace-nowrap hover:opacity-85 transition-opacity"
             >
-              멮패치핵심
+              <img
+                src="/icon-192.png"
+                alt=""
+                width="40"
+                height="40"
+                decoding="async"
+                class="w-9 h-9 sm:w-10 sm:h-10 object-contain shrink-0"
+                aria-hidden="true"
+              />
+              <span>멮패치핵심</span>
             </a>
           </div>
 
