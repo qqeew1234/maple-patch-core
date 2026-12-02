@@ -240,32 +240,54 @@ body::-webkit-scrollbar,
   display: none;
 }
 
-/* Unified modal perimeter ring (clockwise cyan scroll progress 0deg -> 360deg) */
+/* Unified modal perimeter ring: hollow 2px stroke ONLY (zero interior bleed) */
 .modal-perimeter-ring {
-  padding: 1.5px;
-  border-radius: 17px;
+  position: relative;
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgba(3, 8, 20, 0.65);
+}
+
+.modal-perimeter-ring::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 2px;
+  border-radius: inherit;
   background: conic-gradient(
     from 0deg,
-    #06b6d4 0deg,
-    #22d3ee calc(var(--scroll-ratio, 0) * 180deg),
-    #7dd3fc calc(var(--scroll-ratio, 0) * 360deg),
+    #00e5ff 0deg,
+    #00ffff calc(var(--scroll-ratio, 0) * 360deg),
     var(--line) calc(var(--scroll-ratio, 0) * 360deg),
     var(--line) 360deg
   );
-  box-shadow:
-    0 24px 60px rgba(3, 8, 20, 0.65),
-    0 0 24px -8px rgba(34, 211, 238, 0.35);
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 20;
 }
 
-/* Unified modal shell matching main page design code */
+/* Unified modal shell matching main page background palette */
 .modal-shell {
-  background: var(--bg-card);
-  -webkit-backdrop-filter: blur(24px);
-  backdrop-filter: blur(24px);
-  border-radius: 15.5px;
+  background: #ffffff;
+  border-radius: 16px;
 }
 
-/* Cyan scroll progress gauge (shared by main header & modal headers) */
+:root.dark .modal-shell {
+  background: linear-gradient(
+    180deg,
+    rgb(10, 17, 42) 0%,
+    rgb(17, 25, 58) 55%,
+    rgb(24, 34, 72) 100%
+  );
+}
+
+/* Pure Cyan scroll progress gauge */
 #scroll-progress-track,
 .cyan-gauge-track {
   position: absolute;
@@ -284,8 +306,8 @@ body::-webkit-scrollbar,
   height: 100%;
   transform-origin: left center;
   transform: scaleX(0);
-  background: linear-gradient(90deg, #06b6d4 0%, #22d3ee 55%, #7dd3fc 100%);
-  box-shadow: 0 0 10px rgba(34, 211, 238, 0.75);
+  background: linear-gradient(90deg, #00bcd4 0%, #00e5ff 60%, #00ffff 100%);
+  box-shadow: 0 0 10px rgba(0, 229, 255, 0.85);
   transition: transform 0.08s linear;
   will-change: transform;
 }
