@@ -54,47 +54,45 @@ export function PatchOverviewModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        onScroll={handleScroll}
-        className="modal-shell modal-scroll-hidden w-full max-w-3xl max-h-[85vh] overflow-y-auto rounded-2xl shadow-2xl"
+        className="modal-perimeter-ring w-full max-w-3xl"
+        style={{ ["--scroll-ratio" as string]: scrollRatio }}
       >
-        {/* Sticky Dock Header matching main page + Cyan scroll gauge */}
-        <div className="ui-dock-top sticky top-0 z-10 px-6 sm:px-8 py-4 flex items-start justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] ui-ink-muted">
-              <span className="font-semibold text-[var(--accent)]">
-                v{patch.version} · {patch.server === "live" ? "LIVE" : "TEST"}
-              </span>
-              <span>/</span>
-              <span>적용일 {patch.publishedAt}</span>
-              {patch.updatedAt !== patch.publishedAt && (
-                <>
-                  <span>/</span>
-                  <span>수정 반영 {patch.updatedAt}</span>
-                </>
-              )}
+        <div
+          onScroll={handleScroll}
+          className="modal-shell modal-scroll-hidden w-full max-h-[85vh] overflow-y-auto"
+        >
+          {/* Sticky Dock Header matching main page */}
+          <div className="ui-dock-top sticky top-0 z-10 px-6 sm:px-8 py-4 flex items-start justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] ui-ink-muted">
+                <span className="font-semibold text-[var(--accent)]">
+                  v{patch.version} · {patch.server === "live" ? "LIVE" : "TEST"}
+                </span>
+                <span>/</span>
+                <span>적용일 {patch.publishedAt}</span>
+                {patch.updatedAt !== patch.publishedAt && (
+                  <>
+                    <span>/</span>
+                    <span>수정 반영 {patch.updatedAt}</span>
+                  </>
+                )}
+              </div>
+              <h2
+                id="modal-overview-title"
+                className="text-lg sm:text-xl font-bold tracking-tight ui-ink leading-snug"
+              >
+                {patch.title}
+              </h2>
             </div>
-            <h2
-              id="modal-overview-title"
-              className="text-lg sm:text-xl font-bold tracking-tight ui-ink leading-snug"
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 ui-ink-muted hover:ui-ink transition-colors cursor-pointer shrink-0"
+              aria-label="닫기"
             >
-              {patch.title}
-            </h2>
+              <X className="h-5 w-5" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 ui-ink-muted hover:ui-ink transition-colors cursor-pointer shrink-0"
-            aria-label="닫기"
-          >
-            <X className="h-5 w-5" />
-          </button>
-          <div className="cyan-gauge-track" aria-hidden="true">
-            <div
-              className="cyan-gauge-bar"
-              style={{ transform: `scaleX(${scrollRatio})` }}
-            />
-          </div>
-        </div>
 
         {/* Body */}
         <div className="px-6 sm:px-8 py-6 space-y-6">
@@ -171,6 +169,7 @@ export function PatchOverviewModal({
               ))}
             </ul>
           </section>
+        </div>
         </div>
       </div>
     </div>

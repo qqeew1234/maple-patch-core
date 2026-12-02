@@ -240,12 +240,29 @@ body::-webkit-scrollbar,
   display: none;
 }
 
+/* Unified modal perimeter ring (clockwise cyan scroll progress 0deg -> 360deg) */
+.modal-perimeter-ring {
+  padding: 1.5px;
+  border-radius: 17px;
+  background: conic-gradient(
+    from 0deg,
+    #06b6d4 0deg,
+    #22d3ee calc(var(--scroll-ratio, 0) * 180deg),
+    #7dd3fc calc(var(--scroll-ratio, 0) * 360deg),
+    var(--line) calc(var(--scroll-ratio, 0) * 360deg),
+    var(--line) 360deg
+  );
+  box-shadow:
+    0 24px 60px rgba(3, 8, 20, 0.65),
+    0 0 24px -8px rgba(34, 211, 238, 0.35);
+}
+
 /* Unified modal shell matching main page design code */
 .modal-shell {
   background: var(--bg-card);
   -webkit-backdrop-filter: blur(24px);
   backdrop-filter: blur(24px);
-  border: 1px solid var(--line);
+  border-radius: 15.5px;
 }
 
 /* Cyan scroll progress gauge (shared by main header & modal headers) */
