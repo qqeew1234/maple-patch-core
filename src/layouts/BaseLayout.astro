@@ -60,8 +60,11 @@ const canonicalUrl = new URL(
     <script is:inline>
       (function () {
         try {
-          var saved = localStorage.getItem("maple_patch_theme_v1");
-          if (saved === "light") {
+          var mode = localStorage.getItem("maple_patch_theme_mode_v1") || "realtime";
+          var isLight =
+            mode === "light" ||
+            (mode === "realtime" && new Date().getHours() >= 6 && new Date().getHours() < 18);
+          if (isLight) {
             document.documentElement.classList.remove("dark");
           } else {
             document.documentElement.classList.add("dark");
@@ -127,16 +130,59 @@ const canonicalUrl = new URL(
               )
             }
 
-            <button
-              type="button"
-              id="theme-toggle-btn"
-              onclick="window.__toggleTheme && window.__toggleTheme()"
-              class="obs-trigger-btn h-11 inline-flex flex-col items-center justify-center gap-1 text-sm sm:text-[15px] font-semibold tracking-tight whitespace-nowrap shrink-0 cursor-pointer"
-              title="다크/라이트 테마 전환"
-            >
-              <span id="theme-toggle-label" class="leading-none">테마</span>
-              <span class="obs-trigger-indicator" aria-hidden="true"></span>
-            </button>
+            <!-- 윤윤 허브 스타일 가로 슬라이딩 테마 드로어 (실시간 / 다크 / 화이트) -->
+            <div class="flex items-center justify-end gap-2">
+              <div
+                id="theme-drawer"
+                data-open="false"
+                class="nav-theme-drawer flex items-center gap-1 shrink-0"
+                role="group"
+                aria-label="테마 모드 선택"
+              >
+                <button
+                  type="button"
+                  data-theme-mode="realtime"
+                  onclick="window.__setThemeMode && window.__setThemeMode('realtime')"
+                  class="drawer-btn drawer-on"
+                >
+                  실시간
+                </button>
+                <button
+                  type="button"
+                  data-theme-mode="dark"
+                  onclick="window.__setThemeMode && window.__setThemeMode('dark')"
+                  class="drawer-btn drawer-off"
+                >
+                  다크
+                </button>
+                <button
+                  type="button"
+                  data-theme-mode="light"
+                  onclick="window.__setThemeMode && window.__setThemeMode('light')"
+                  class="drawer-btn drawer-off"
+                >
+                  화이트
+                </button>
+              </div>
+
+              <button
+                type="button"
+                id="theme-toggle-btn"
+                onclick="window.__toggleThemeDrawer && window.__toggleThemeDrawer()"
+                aria-expanded="false"
+                aria-controls="theme-drawer"
+                class="obs-trigger-btn relative h-11 inline-flex flex-col items-center justify-center gap-1 text-sm sm:text-[15px] font-semibold tracking-tight whitespace-nowrap shrink-0 cursor-pointer"
+                title="테마 선택 열기/접기"
+              >
+                <span
+                  id="manual-theme-dot"
+                  class="hidden absolute top-1.5 -right-1.5 w-1.5 h-1.5 rounded-full bg-amber-300"
+                  aria-hidden="true"
+                ></span>
+                <span class="leading-none">테마</span>
+                <span class="obs-trigger-indicator" aria-hidden="true"></span>
+              </button>
+            </div>
           </div>
         </div>
         <div id="scroll-progress-track" aria-hidden="true">
@@ -264,14 +310,58 @@ const canonicalUrl = new URL(
           }
         };
 
-        window.__toggleTheme = function () {
-          var root = document.documentElement;
-          var isDark = root.classList.toggle("dark");
+        function getThemeMode() {
           try {
-            localStorage.setItem("maple_patch_theme_v1", isDark ? "dark" : "light");
+            return localStorage.getItem("maple_patch_theme_mode_v1") || "realtime";
+          } catch (e) {
+            return "realtime";
+          }
+        }
+
+        function applyThemeMode(mode, notify) {
+          var isLight =
+            mode === "light" ||
+            (mode === "realtime" && new Date().getHours() >= 6 && new Date().getHours() < 18);
+          if (isLight) {
+            document.documentElement.classList.remove("dark");
+          } else {
+            document.documentElement.classList.add("dark");
+          }
+
+          var btns = document.querySelectorAll("[data-theme-mode]");
+          btns.forEach(function (b) {
+            var active = b.getAttribute("data-theme-mode") === mode;
+            b.classList.toggle("drawer-on", active);
+            b.classList.toggle("drawer-off", !active);
+            b.setAttribute("aria-pressed", active ? "true" : "false");
+          });
+
+          var dot = document.getElementById("manual-theme-dot");
+          if (dot) dot.classList.toggle("hidden", mode === "realtime");
+
+          if (notify) {
+            var labels = { realtime: "실시간 테마", dark: "다크 테마", light: "화이트 테마" };
+            showToast((labels[mode] || mode) + "로 전환했습니다");
+          }
+        }
+
+        window.__setThemeMode = function (mode) {
+          try {
+            localStorage.setItem("maple_patch_theme_mode_v1", mode);
           } catch (e) {}
-          showToast(isDark ? "다크 모드로 전환했습니다" : "라이트 모드로 전환했습니다");
+          applyThemeMode(mode, true);
         };
+
+        window.__toggleThemeDrawer = function () {
+          var drawer = document.getElementById("theme-drawer");
+          var trigger = document.getElementById("theme-toggle-btn");
+          if (!drawer || !trigger) return;
+          var nextOpen = drawer.getAttribute("data-open") !== "true";
+          drawer.setAttribute("data-open", nextOpen ? "true" : "false");
+          trigger.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+        };
+
+        applyThemeMode(getThemeMode(), false);
 
         // 사이트 업데이트 감지 (탭 복귀 및 5분 주기)
         var lastCheck = 0;

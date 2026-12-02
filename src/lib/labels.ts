@@ -56,15 +56,15 @@ export const IMPACT_LABEL: Record<
 > = {
   buff: {
     label: "상향",
-    toneClass: "text-emerald-400",
+    toneClass: "text-emerald-700 dark:text-emerald-300",
   },
   nerf: {
     label: "하향",
-    toneClass: "text-rose-400",
+    toneClass: "text-rose-700 dark:text-rose-300",
   },
   mixed: {
     label: "복합",
-    toneClass: "text-amber-300",
+    toneClass: "text-amber-700 dark:text-amber-300",
   },
   neutral: {
     label: "변동없음",
