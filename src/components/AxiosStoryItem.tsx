@@ -46,20 +46,15 @@ export function AxiosStoryItem({
     >
       <div className="space-y-3.5">
         {/* Axios Eyebrow */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--accent)]">
-              {CATEGORY_LABEL[item.category]}
-            </span>
-            {item.diff_from_prev && (
-              <span className="text-[11px] font-medium ui-ink-muted">
-                · 수정 반영
-              </span>
-            )}
-          </div>
-          <span className="text-[11px] ui-ink-muted opacity-70 group-hover:opacity-100 group-hover:text-[var(--accent)] transition-opacity">
-            원본 전문 보기 →
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--accent)]">
+            {CATEGORY_LABEL[item.category]}
           </span>
+          {item.diff_from_prev && (
+            <span className="text-[11px] font-medium ui-ink-muted">
+              · 수정 반영
+            </span>
+          )}
         </div>
 
         {/* Headline & 1-line lead */}
@@ -79,7 +74,7 @@ export function AxiosStoryItem({
         {/* Axios Smart Brevity Bold Lead-in Bullets */}
         <div className="space-y-2.5 pt-1 text-sm leading-relaxed ui-ink-sub">
           {item.diff_from_prev && (
-            <p className="rounded-lg border border-[var(--line)] bg-[var(--pill-bg)] px-3 py-2 text-xs ui-ink">
+            <p className="text-xs ui-ink">
               <strong className="font-semibold text-[var(--accent)]">
                 변경 내역:{" "}
               </strong>
@@ -98,9 +93,9 @@ export function AxiosStoryItem({
             </div>
           )}
 
-          {/* Balance comparison inline block */}
+          {/* Balance comparison inline block (borderless) */}
           {item.balance_analysis && (
-            <div className="rounded-xl border border-[var(--line)] bg-[var(--pill-bg)] p-3 text-xs space-y-2">
+            <div className="border-t ui-divider pt-2.5 text-xs space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <strong className="font-semibold ui-ink">
                   수치 비교 ({item.balance_analysis.job} · {item.balance_analysis.skill})
@@ -125,9 +120,9 @@ export function AxiosStoryItem({
             </div>
           )}
 
-          {/* BM cost breakdown inline receipt */}
+          {/* BM cost breakdown inline receipt (borderless) */}
           {item.bm_cost_breakdown && (
-            <div className="rounded-xl border border-[var(--line)] bg-[var(--pill-bg)] p-3 text-xs space-y-1.5">
+            <div className="border-t ui-divider pt-2.5 text-xs space-y-1.5">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <strong className="font-semibold ui-ink">
                   비용 계산 · {item.bm_cost_breakdown.item_name}
