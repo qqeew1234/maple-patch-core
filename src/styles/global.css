@@ -206,7 +206,7 @@
 .axios-article {
   background: var(--bg-card);
   border: 1px solid var(--line);
-  transition: border-color 0.22s ease, box-shadow 0.24s ease, transform 0.2s ease;
+  transition: border-color 0.35s ease, box-shadow 0.4s ease;
 }
 
 .axios-article:hover {

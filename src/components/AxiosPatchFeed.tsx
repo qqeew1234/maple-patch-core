@@ -15,7 +15,6 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
   const [remoteMetrics, setRemoteMetrics] = useState<
     Record<string, FocusMetrics>
   >({});
-  const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -35,11 +34,11 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
     };
   }, [patch.id]);
 
-  const { activeItemId, registerElement } = useFocusTracker({
-    patchId: patch.id,
-    expandedItemId,
-    hoveredItemId,
-  });
+  const { activeItemId, registerElement, onCardEnter, onCardLeave } =
+    useFocusTracker({
+      patchId: patch.id,
+      expandedItemId,
+    });
 
   const rankedAll = useMemo(
     () => rankPatchItems(patch.items, remoteMetrics),
@@ -128,7 +127,7 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
               isFocused={activeItemId === item.id}
               registerRef={registerElement}
               onHoverChange={(hovered) =>
-                setHoveredItemId(hovered ? item.id : null)
+                hovered ? onCardEnter(item.id) : onCardLeave()
               }
               onOpenDetail={() => setExpandedItemId(item.id)}
             />

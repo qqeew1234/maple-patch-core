@@ -2,22 +2,40 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { MAX_FOCUS_SECONDS_PER_SESSION, MIN_FOCUS_SECONDS } from "./ranking";
 
 const IDLE_TIMEOUT_MS = 30_000;
+const FOCUS_FADE_MS = 2_500;
 
 export function useFocusTracker(params: {
   patchId: string;
   expandedItemId: string | null;
-  hoveredItemId: string | null;
 }) {
-  const { patchId, expandedItemId, hoveredItemId } = params;
-  const [centeredItemId, setCenteredItemId] = useState<string | null>(null);
+  const { patchId, expandedItemId } = params;
+  const [focusedItemId, setFocusedItemId] = useState<string | null>(null);
 
   const elementsRef = useRef<Map<string, HTMLElement>>(new Map());
   const accumulatedRef = useRef<Map<string, number>>(new Map());
   const lastActivityRef = useRef<number>(Date.now());
+  const windowFocusedRef = useRef<boolean>(true);
+  const fadeTimerRef = useRef<number | null>(null);
   const activeItemRef = useRef<string | null>(null);
 
-  const activeItemId = expandedItemId ?? hoveredItemId ?? centeredItemId;
+  const activeItemId = expandedItemId ?? focusedItemId;
   activeItemRef.current = activeItemId;
+
+  const cancelFadeTimer = useCallback(() => {
+    if (fadeTimerRef.current !== null) {
+      window.clearTimeout(fadeTimerRef.current);
+      fadeTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleFadeOut = useCallback(() => {
+    if (typeof window === "undefined") return;
+    cancelFadeTimer();
+    fadeTimerRef.current = window.setTimeout(() => {
+      fadeTimerRef.current = null;
+      setFocusedItemId(null);
+    }, FOCUS_FADE_MS);
+  }, [cancelFadeTimer]);
 
   const registerElement = useCallback((id: string, el: HTMLElement | null) => {
     if (el) {
@@ -27,9 +45,24 @@ export function useFocusTracker(params: {
     }
   }, []);
 
-  // Determine which visible card is closest to viewport center
+  const onCardEnter = useCallback(
+    (id: string) => {
+      lastActivityRef.current = Date.now();
+      windowFocusedRef.current = true;
+      cancelFadeTimer();
+      setFocusedItemId(id);
+    },
+    [cancelFadeTimer],
+  );
+
+  const onCardLeave = useCallback(() => {
+    scheduleFadeOut();
+  }, [scheduleFadeOut]);
+
+  // Pick visible card closest to viewport center ONLY on initial load & user scroll
   useEffect(() => {
     if (typeof window === "undefined") return;
+    windowFocusedRef.current = document.hasFocus();
 
     const pickCentered = () => {
       const vh = window.innerHeight;
@@ -47,10 +80,14 @@ export function useFocusTracker(params: {
           bestId = id;
         }
       }
-      setCenteredItemId(bestId);
+      if (bestId) {
+        cancelFadeTimer();
+        setFocusedItemId(bestId);
+      }
     };
 
     pickCentered();
+
     let rafId = 0;
     const onScroll = () => {
       lastActivityRef.current = Date.now();
@@ -65,21 +102,43 @@ export function useFocusTracker(params: {
       lastActivityRef.current = Date.now();
     };
 
+    const onWindowBlur = () => {
+      windowFocusedRef.current = false;
+      scheduleFadeOut();
+    };
+
+    const onWindowFocus = () => {
+      windowFocusedRef.current = true;
+      lastActivityRef.current = Date.now();
+    };
+
+    const onDocumentMouseLeave = () => {
+      windowFocusedRef.current = false;
+      scheduleFadeOut();
+    };
+
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll, { passive: true });
     window.addEventListener("mousemove", onActivity, { passive: true });
     window.addEventListener("keydown", onActivity, { passive: true });
     window.addEventListener("touchstart", onActivity, { passive: true });
+    window.addEventListener("blur", onWindowBlur);
+    window.addEventListener("focus", onWindowFocus);
+    document.addEventListener("mouseleave", onDocumentMouseLeave);
 
     return () => {
+      cancelFadeTimer();
       if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
       window.removeEventListener("mousemove", onActivity);
       window.removeEventListener("keydown", onActivity);
       window.removeEventListener("touchstart", onActivity);
+      window.removeEventListener("blur", onWindowBlur);
+      window.removeEventListener("focus", onWindowFocus);
+      document.removeEventListener("mouseleave", onDocumentMouseLeave);
     };
-  }, []);
+  }, [cancelFadeTimer, scheduleFadeOut]);
 
   // 1-second local accumulator (0 network requests while reading)
   useEffect(() => {
@@ -87,6 +146,7 @@ export function useFocusTracker(params: {
 
     const timer = window.setInterval(() => {
       if (document.visibilityState !== "visible") return;
+      if (!windowFocusedRef.current) return;
       if (Date.now() - lastActivityRef.current > IDLE_TIMEOUT_MS) return;
       const id = activeItemRef.current;
       if (!id) return;
@@ -129,7 +189,11 @@ export function useFocusTracker(params: {
     };
 
     const onVisibilityChange = () => {
-      if (document.visibilityState === "hidden") flush();
+      if (document.visibilityState === "hidden") {
+        windowFocusedRef.current = false;
+        scheduleFadeOut();
+        flush();
+      }
     };
 
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -139,10 +203,12 @@ export function useFocusTracker(params: {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("pagehide", flush);
     };
-  }, [patchId]);
+  }, [patchId, scheduleFadeOut]);
 
   return {
     activeItemId,
     registerElement,
+    onCardEnter,
+    onCardLeave,
   };
 }
