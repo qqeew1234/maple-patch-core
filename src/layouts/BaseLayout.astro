@@ -19,6 +19,9 @@ const {
   updatedAt,
 } = Astro.props;
 
+const currentPatch =
+  patches.find((p) => p.id === currentPatchId) ?? patches[0] ?? null;
+
 const canonicalUrl = new URL(
   Astro.url.pathname,
   Astro.site ?? "https://maplepatch.yunyun.page",
@@ -108,25 +111,59 @@ const canonicalUrl = new URL(
 
           <div class="flex items-center justify-end gap-3 sm:gap-4 min-w-0">
             {
-              patches.length > 0 && (
-                <label class="flex items-center text-xs">
-                  <span class="sr-only">패치 버전 선택</span>
-                  <select
-                    id="patch-version-select"
-                    class="border-0 bg-transparent px-1 py-1 text-xs font-medium ui-ink-sub hover:ui-ink outline-none cursor-pointer"
-                    onchange="if(this.value) window.location.href = this.value"
+              currentPatch && (
+                <div id="version-control-wrap" class="relative shrink-0">
+                  <button
+                    type="button"
+                    id="version-toggle-btn"
+                    onclick="window.__toggleVersionMenu && window.__toggleVersionMenu()"
+                    aria-expanded="false"
+                    aria-controls="version-menu"
+                    class="obs-trigger-btn h-11 inline-flex flex-col items-center justify-center gap-1 text-xs sm:text-[13px] font-semibold font-mono tracking-tight whitespace-nowrap cursor-pointer"
+                    title="패치 버전 선택"
                   >
-                    {patches.map((p) => (
-                      <option
-                        value={`/patches/${p.id}`}
-                        selected={p.id === currentPatchId}
-                        class="bg-white text-[#13284a] dark:bg-[#13284a] dark:text-[#f4f6ff]"
-                      >
-                        v{p.version} ({p.server === "live" ? "본섭" : "테섭"}) · {p.publishedAt}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    <span class="inline-flex items-center gap-1 leading-none">
+                      <span>
+                        v{currentPatch.version} {currentPatch.server === "live" ? "본섭" : "테섭"}
+                      </span>
+                      <span class="text-[10px] opacity-70" aria-hidden="true">▾</span>
+                    </span>
+                    <span class="obs-trigger-indicator" aria-hidden="true"></span>
+                  </button>
+
+                  <div
+                    id="version-menu"
+                    role="menu"
+                    class="hidden absolute right-0 top-full mt-2 min-w-[230px] ui-surface-strong rounded-xl p-1.5 shadow-2xl z-50"
+                  >
+                    {patches.map((p) => {
+                      const active = p.id === currentPatchId;
+                      return (
+                        <a
+                          href={`/patches/${p.id}`}
+                          role="menuitem"
+                          class={`flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-xs transition-colors ${
+                            active
+                              ? "text-[var(--accent)] font-semibold bg-[var(--pill-bg)]"
+                              : "ui-ink-sub hover:ui-ink hover:bg-[var(--pill-bg)]"
+                          }`}
+                        >
+                          <span class="inline-flex items-center gap-1.5 font-mono">
+                            {active && (
+                              <span class="w-1.5 h-1.5 rounded-full bg-[var(--accent)] shrink-0" />
+                            )}
+                            <span>
+                              v{p.version} · {p.server === "live" ? "본섭" : "테섭"}
+                            </span>
+                          </span>
+                          <span class="font-mono text-[11px] ui-ink-muted">
+                            {p.publishedAt}
+                          </span>
+                        </a>
+                      );
+                    })}
+                  </div>
+                </div>
               )
             }
 
@@ -371,27 +408,58 @@ const canonicalUrl = new URL(
           }
         }
 
+        function closeVersionMenu() {
+          var menu = document.getElementById("version-menu");
+          var btn = document.getElementById("version-toggle-btn");
+          if (!menu || !btn) return;
+          if (!menu.classList.contains("hidden")) {
+            menu.classList.add("hidden");
+            btn.setAttribute("aria-expanded", "false");
+          }
+        }
+
+        window.__toggleVersionMenu = function () {
+          var menu = document.getElementById("version-menu");
+          var btn = document.getElementById("version-toggle-btn");
+          if (!menu || !btn) return;
+          var willOpen = menu.classList.contains("hidden");
+          if (willOpen) closeThemeDrawer();
+          menu.classList.toggle("hidden", !willOpen);
+          btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+        };
+
         window.__toggleThemeDrawer = function () {
           var drawer = document.getElementById("theme-drawer");
           var trigger = document.getElementById("theme-toggle-btn");
           if (!drawer || !trigger) return;
           var nextOpen = drawer.getAttribute("data-open") !== "true";
+          if (nextOpen) closeVersionMenu();
           drawer.setAttribute("data-open", nextOpen ? "true" : "false");
           trigger.setAttribute("aria-expanded", nextOpen ? "true" : "false");
         };
 
         document.addEventListener("keydown", function (e) {
-          if (e.key === "Escape") closeThemeDrawer();
+          if (e.key === "Escape") {
+            closeThemeDrawer();
+            closeVersionMenu();
+          }
         });
         document.addEventListener("pointerdown", function (e) {
-          var wrap = document.getElementById("theme-control-wrap");
-          if (wrap && e.target && !wrap.contains(e.target)) closeThemeDrawer();
+          var themeWrap = document.getElementById("theme-control-wrap");
+          if (themeWrap && e.target && !themeWrap.contains(e.target)) closeThemeDrawer();
+          var verWrap = document.getElementById("version-control-wrap");
+          if (verWrap && e.target && !verWrap.contains(e.target)) closeVersionMenu();
         });
         document.addEventListener("focusin", function (e) {
-          var wrap = document.getElementById("theme-control-wrap");
-          if (wrap && e.target && !wrap.contains(e.target)) closeThemeDrawer();
+          var themeWrap = document.getElementById("theme-control-wrap");
+          if (themeWrap && e.target && !themeWrap.contains(e.target)) closeThemeDrawer();
+          var verWrap = document.getElementById("version-control-wrap");
+          if (verWrap && e.target && !verWrap.contains(e.target)) closeVersionMenu();
         });
-        window.addEventListener("blur", closeThemeDrawer);
+        window.addEventListener("blur", function () {
+          closeThemeDrawer();
+          closeVersionMenu();
+        });
 
         applyThemeMode(getThemeMode(), false);
 
