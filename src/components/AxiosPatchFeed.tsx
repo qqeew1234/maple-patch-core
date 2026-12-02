@@ -21,13 +21,11 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
     let cancelled = false;
     fetch(`/api/focus?patchId=${encodeURIComponent(patch.id)}`)
       .then((res) => (res.ok ? res.json() : null))
-      .then(
-        (data: { items?: Record<string, FocusMetrics> } | null) => {
-          if (!cancelled && data?.items) {
-            setRemoteMetrics(data.items);
-          }
-        },
-      )
+      .then((data: { items?: Record<string, FocusMetrics> } | null) => {
+        if (!cancelled && data?.items) {
+          setRemoteMetrics(data.items);
+        }
+      })
       .catch(() => {});
     return () => {
       cancelled = true;
@@ -112,18 +110,52 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
         </nav>
       </section>
 
-      {/* Main Axios Feed: 1 col on mobile/tablet, 2 cols on desktop (Lead Story spans 2) */}
-      {filtered.length === 0 ? (
-        <div className="axios-article rounded-2xl p-8 text-center text-sm ui-ink-muted">
-          선택한 카테고리에 해당하는 패치 항목이 없습니다.
-        </div>
-      ) : (
-        <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          {filtered.map((item, idx) => (
+      {/* Main Feed: Top full-width Patch Overview + 1–2 col uniform story grid */}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {category === "all" && (
+          <article className="axios-article lg:col-span-2 rounded-2xl p-5 sm:p-6 space-y-4">
+            <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--accent)]">
+              패치 전체 요약
+            </div>
+
+            <ol className="space-y-2 text-sm sm:text-[15px] leading-relaxed ui-ink">
+              {patch.tldr.map((line, idx) => (
+                <li key={idx} className="flex items-start gap-2.5">
+                  <span className="font-mono text-xs font-bold text-[var(--accent)] pt-0.5 shrink-0">
+                    0{idx + 1}
+                  </span>
+                  <span>{line}</span>
+                </li>
+              ))}
+            </ol>
+
+            {patch.diff_from_prev.length > 0 && (
+              <div className="border-t ui-divider pt-3.5 space-y-1.5 text-xs">
+                <div className="font-mono text-[11px] font-semibold uppercase tracking-wider ui-ink-muted">
+                  수정 공지 변경점
+                </div>
+                {patch.diff_from_prev.map((d, idx) => (
+                  <p key={idx} className="ui-ink-sub leading-relaxed">
+                    <strong className="font-semibold text-[var(--accent)]">
+                      {d.category}
+                    </strong>{" "}
+                    — <span className="ui-ink font-medium">{d.summary}</span>
+                  </p>
+                ))}
+              </div>
+            )}
+          </article>
+        )}
+
+        {filtered.length === 0 ? (
+          <div className="axios-article lg:col-span-2 rounded-2xl p-8 text-center text-sm ui-ink-muted">
+            선택한 카테고리에 해당하는 패치 항목이 없습니다.
+          </div>
+        ) : (
+          filtered.map((item) => (
             <AxiosStoryItem
               key={item.id}
               item={item}
-              isLead={idx === 0 && filtered.length > 1}
               isFocused={activeItemId === item.id}
               registerRef={registerElement}
               onHoverChange={(hovered) =>
@@ -131,11 +163,11 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
               }
               onOpenDetail={() => setExpandedItemId(item.id)}
             />
-          ))}
-        </section>
-      )}
+          ))
+        )}
+      </section>
 
-      {/* Expanded Original Full Text Modal */}
+      {/* Expanded Borderless Original Full Text Modal */}
       <PatchDetailModal
         item={expandedItem}
         sourceUrl={patch.sourceUrl}

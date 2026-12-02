@@ -8,7 +8,6 @@ import type { RankedPatchItem } from "@/lib/ranking";
 
 interface AxiosStoryItemProps {
   item: RankedPatchItem;
-  isLead?: boolean;
   isFocused: boolean;
   registerRef: (id: string, el: HTMLElement | null) => void;
   onHoverChange: (hovered: boolean) => void;
@@ -17,12 +16,17 @@ interface AxiosStoryItemProps {
 
 export function AxiosStoryItem({
   item,
-  isLead = false,
   isFocused,
   registerRef,
   onHoverChange,
   onOpenDetail,
 }: AxiosStoryItemProps) {
+  const hasMeta =
+    Boolean(item.balance_analysis) ||
+    Boolean(item.bm_cost_breakdown) ||
+    item.persona_impacts.length > 0 ||
+    item.warnings.length > 0;
+
   return (
     <article
       id={`item-${item.id}`}
@@ -40,12 +44,10 @@ export function AxiosStoryItem({
       role="button"
       tabIndex={0}
       aria-label={`${item.title} 원본 전문 보기`}
-      className={`axios-article group flex flex-col justify-between rounded-2xl p-5 sm:p-6 cursor-pointer text-left ${
-        isLead ? "lg:col-span-2" : ""
-      }`}
+      className="axios-article flex flex-col justify-between rounded-2xl p-5 sm:p-6 cursor-pointer text-left"
     >
-      <div className="space-y-3.5">
-        {/* Axios Eyebrow */}
+      <div className="space-y-3">
+        {/* Eyebrow */}
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--accent)]">
             {CATEGORY_LABEL[item.category]}
@@ -57,150 +59,107 @@ export function AxiosStoryItem({
           )}
         </div>
 
-        {/* Headline & 1-line lead */}
+        {/* Headline & Summary */}
         <div>
-          <h2
-            className={`font-bold tracking-tight ui-ink leading-snug ${
-              isLead ? "text-xl sm:text-2xl" : "text-lg"
-            }`}
-          >
+          <h2 className="text-lg font-bold tracking-tight ui-ink leading-snug">
             {item.title}
           </h2>
-          <p className="mt-2 text-sm sm:text-[15px] leading-relaxed ui-ink-sub">
+          <p className="mt-1.5 text-sm leading-relaxed ui-ink-sub">
             {item.summary}
           </p>
         </div>
 
-        {/* Axios Smart Brevity Bold Lead-in Bullets */}
-        <div className="space-y-2.5 pt-1 text-sm leading-relaxed ui-ink-sub">
-          {item.diff_from_prev && (
-            <p className="text-xs ui-ink">
-              <strong className="font-semibold text-[var(--accent)]">
-                변경 내역:{" "}
-              </strong>
-              {item.diff_from_prev}
-            </p>
-          )}
+        {/* Diff note */}
+        {item.diff_from_prev && (
+          <p className="text-xs ui-ink leading-relaxed">
+            <strong className="font-semibold text-[var(--accent)]">
+              변경 내역:{" "}
+            </strong>
+            {item.diff_from_prev}
+          </p>
+        )}
 
-          {item.details.length > 0 && (
-            <div>
-              <span className="font-semibold ui-ink">핵심 변경:</span>
-              <ul className="mt-1 space-y-1 pl-4 list-disc marker:text-[var(--ink-muted)] text-[13px]">
-                {item.details.map((d, idx) => (
-                  <li key={idx}>{d}</li>
-                ))}
-              </ul>
-            </div>
-          )}
+        {/* Core details */}
+        {item.details.length > 0 && (
+          <ul className="space-y-1 pl-4 list-disc marker:text-[var(--ink-muted)] text-[13px] leading-relaxed ui-ink-sub">
+            {item.details.map((d, idx) => (
+              <li key={idx}>{d}</li>
+            ))}
+          </ul>
+        )}
+      </div>
 
-          {/* Balance comparison inline block (borderless) */}
+      {/* Compact single-line scannable metadata (full prose lives in modal) */}
+      {hasMeta && (
+        <div className="mt-4 pt-3 border-t ui-divider space-y-1.5 text-xs">
           {item.balance_analysis && (
-            <div className="border-t ui-divider pt-2.5 text-xs space-y-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <strong className="font-semibold ui-ink">
-                  수치 비교 ({item.balance_analysis.job} · {item.balance_analysis.skill})
-                </strong>
-                {item.balance_analysis.theoretical_damage_delta_pct !== null && (
-                  <span className="font-mono font-semibold ui-ink">
-                    이론 총딜{" "}
-                    {item.balance_analysis.theoretical_damage_delta_pct > 0 ? "+" : ""}
-                    {item.balance_analysis.theoretical_damage_delta_pct}%
-                  </span>
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] ui-ink-sub">
-                {item.balance_analysis.structural_tags.map((tag, i) => (
-                  <span key={i}>
-                    {i > 0 && <span className="mr-2 ui-ink-muted">·</span>}
-                    {tag}
-                  </span>
-                ))}
-              </div>
-              <p className="ui-ink-sub">{item.balance_analysis.verdict}</p>
-            </div>
-          )}
-
-          {/* BM cost breakdown inline receipt (borderless) */}
-          {item.bm_cost_breakdown && (
-            <div className="border-t ui-divider pt-2.5 text-xs space-y-1.5">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <strong className="font-semibold ui-ink">
-                  비용 계산 · {item.bm_cost_breakdown.item_name}
-                </strong>
-                <span className="font-mono text-sm font-bold ui-ink">
-                  {formatKrw(item.bm_cost_breakdown.max_milestone_total)}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 ui-ink-sub">
+              <strong className="font-semibold ui-ink">수치</strong>
+              {item.balance_analysis.theoretical_damage_delta_pct !== null && (
+                <span className="font-mono font-semibold ui-ink">
+                  이론 총딜{" "}
+                  {item.balance_analysis.theoretical_damage_delta_pct > 0
+                    ? "+"
+                    : ""}
+                  {item.balance_analysis.theoretical_damage_delta_pct}%
                 </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 text-[11px] ui-ink-muted">
-                <span>
-                  {formatKrw(item.bm_cost_breakdown.unit_price)} ×{" "}
-                  {item.bm_cost_breakdown.max_milestone_count}회
-                </span>
-                <span>·</span>
-                <span>
-                  {item.bm_cost_breakdown.maple_point_allowed
-                    ? "메포 가능"
-                    : "메포 불가"}
-                </span>
-                <span>·</span>
-                <span>
-                  {item.bm_cost_breakdown.tradable ? "거래 가능" : "교환 불가"}
-                </span>
-              </div>
-              {item.bm_cost_breakdown.auction_note && (
-                <p className="ui-ink-sub pt-0.5">
-                  {item.bm_cost_breakdown.auction_note}
-                </p>
               )}
-            </div>
-          )}
-
-          {/* Persona impacts */}
-          {item.persona_impacts.length > 0 && (
-            <div className="space-y-1">
-              <span className="font-semibold ui-ink text-[13px]">대상별 영향:</span>
-              <div className="flex flex-col gap-1">
-                {item.persona_impacts.map((pi, idx) => {
-                  const imp = IMPACT_LABEL[pi.impact];
-                  const who =
-                    pi.group === "job_specific" && pi.job
-                      ? pi.job
-                      : PERSONA_GROUP_LABEL[pi.group];
-                  return (
-                    <div
-                      key={idx}
-                      className="flex items-start gap-2 py-0.5 text-xs ui-ink-sub"
-                    >
-                      <span
-                        className={`shrink-0 text-[11px] font-semibold ${imp.toneClass}`}
-                      >
-                        [{imp.label}]
-                      </span>
-                      <span>
-                        <strong className="font-semibold ui-ink">{who}</strong> —{" "}
-                        {pi.reason}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Warnings (borderless factual constraints) */}
-          {item.warnings.length > 0 && (
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1 text-xs">
-              <strong className="font-semibold ui-ink">주의 조건:</strong>
-              {item.warnings.map((w, idx) => (
-                <span key={idx} className="text-[12px] ui-ink-muted">
-                  {idx > 0 && <span className="mr-2">·</span>}
-                  {w}
+              {item.balance_analysis.structural_tags.map((tag, i) => (
+                <span key={i}>
+                  <span className="mr-2 ui-ink-muted">·</span>
+                  {tag}
                 </span>
               ))}
             </div>
           )}
+
+          {item.bm_cost_breakdown && (
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 ui-ink-sub">
+              <strong className="font-semibold ui-ink">비용</strong>
+              <span className="font-mono font-semibold ui-ink">
+                총 {formatKrw(item.bm_cost_breakdown.max_milestone_total)}
+              </span>
+              <span className="ui-ink-muted">
+                ({formatKrw(item.bm_cost_breakdown.unit_price)} ×{" "}
+                {item.bm_cost_breakdown.max_milestone_count}회 ·{" "}
+                {item.bm_cost_breakdown.maple_point_allowed
+                  ? "메포 가능"
+                  : "메포 불가"}{" "}
+                · {item.bm_cost_breakdown.tradable ? "거래 가능" : "교환 불가"})
+              </span>
+            </div>
+          )}
+
+          {item.persona_impacts.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 ui-ink-sub">
+              <strong className="font-semibold ui-ink">대상</strong>
+              {item.persona_impacts.map((pi, idx) => {
+                const imp = IMPACT_LABEL[pi.impact];
+                const who =
+                  pi.group === "job_specific" && pi.job
+                    ? pi.job
+                    : PERSONA_GROUP_LABEL[pi.group];
+                return (
+                  <span key={idx} className="inline-flex items-center gap-1">
+                    {idx > 0 && <span className="mr-1.5 ui-ink-muted">·</span>}
+                    <span className={`font-semibold ${imp.toneClass}`}>
+                      [{imp.label}]
+                    </span>
+                    <span className="ui-ink">{who}</span>
+                  </span>
+                );
+              })}
+            </div>
+          )}
+
+          {item.warnings.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 ui-ink-muted">
+              <strong className="font-semibold ui-ink">주의</strong>
+              <span>{item.warnings.join(" · ")}</span>
+            </div>
+          )}
         </div>
-      </div>
+      )}
     </article>
   );
 }
