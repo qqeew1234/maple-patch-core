@@ -22,7 +22,6 @@ const EMPTY_STATE: PersistedPatchEngagement = {
 
 export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
   const [category, setCategory] = useState<Category | "all">("all");
-  const [sortMode, setSortMode] = useState<"exposure" | "base">("exposure");
   const [activePersona, setActivePersona] = useState<PersonaGroup>("all");
   const [activeJob, setActiveJob] = useState<string | null>(null);
   const [railOpen, setRailOpen] = useState(false);
@@ -120,8 +119,8 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
   }, [patch.items]);
 
   const rankedAll = useMemo(
-    () => rankPatchItems(patch.items, engagement.metricsDelta, sortMode),
-    [patch.items, engagement.metricsDelta, sortMode],
+    () => rankPatchItems(patch.items, engagement.metricsDelta, "exposure"),
+    [patch.items, engagement.metricsDelta],
   );
 
   const filtered = useMemo(() => {
@@ -155,45 +154,18 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
     <div className="space-y-6">
       {/* Patch Header Strip (Axios Masthead Style) */}
       <section className="space-y-3 border-b ui-divider pb-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex flex-wrap items-center gap-2 font-mono ui-ink-muted">
-            <span className="text-[var(--accent)] font-semibold">
-              v{patch.version} · {patch.server === "live" ? "LIVE" : "TEST"}
-            </span>
-            <span>/</span>
-            <span>적용일 {patch.publishedAt}</span>
-            {patch.updatedAt !== patch.publishedAt && (
-              <>
-                <span>/</span>
-                <span>수정 반영 {patch.updatedAt}</span>
-              </>
-            )}
-          </div>
-
-          <div className="inline-flex items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--pill-bg)] p-0.5 text-[11px]">
-            <button
-              type="button"
-              onClick={() => setSortMode("exposure")}
-              className={`rounded-full px-2.5 py-1 font-semibold transition-colors cursor-pointer ${
-                sortMode === "exposure"
-                  ? "bg-[var(--pill-active-bg)] text-[var(--pill-active-ink)]"
-                  : "ui-ink-muted hover:ui-ink"
-              }`}
-            >
-              노출순 (반응 반영)
-            </button>
-            <button
-              type="button"
-              onClick={() => setSortMode("base")}
-              className={`rounded-full px-2.5 py-1 font-semibold transition-colors cursor-pointer ${
-                sortMode === "base"
-                  ? "bg-[var(--pill-active-bg)] text-[var(--pill-active-ink)]"
-                  : "ui-ink-muted hover:ui-ink"
-              }`}
-            >
-              기본 측정순
-            </button>
-          </div>
+        <div className="flex flex-wrap items-center gap-2 font-mono text-xs ui-ink-muted">
+          <span className="text-[var(--accent)] font-semibold">
+            v{patch.version} · {patch.server === "live" ? "LIVE" : "TEST"}
+          </span>
+          <span>/</span>
+          <span>적용일 {patch.publishedAt}</span>
+          {patch.updatedAt !== patch.publishedAt && (
+            <>
+              <span>/</span>
+              <span>수정 반영 {patch.updatedAt}</span>
+            </>
+          )}
         </div>
 
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight ui-ink leading-tight">
