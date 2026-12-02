@@ -1,0 +1,159 @@
+import { useEffect } from "react";
+import { X } from "lucide-react";
+import { CATEGORY_LABEL } from "@/lib/labels";
+import type { RankedPatchItem } from "@/lib/ranking";
+import type { PatchSummary } from "@/lib/schema";
+
+interface PatchOverviewModalProps {
+  open: boolean;
+  patch: PatchSummary;
+  items: RankedPatchItem[];
+  onClose: () => void;
+  onSelectItem: (itemId: string) => void;
+}
+
+export function PatchOverviewModal({
+  open,
+  patch,
+  items,
+  onClose,
+  onSelectItem,
+}: PatchOverviewModalProps) {
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-overview-title"
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 sm:p-6"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="ui-surface-strong w-full max-w-3xl max-h-[85vh] overflow-y-auto rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6"
+      >
+        {/* Header */}
+        <div className="flex items-start justify-between gap-4 border-b ui-divider pb-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] ui-ink-muted">
+              <span className="font-semibold text-[var(--accent)]">
+                v{patch.version} · {patch.server === "live" ? "LIVE" : "TEST"}
+              </span>
+              <span>/</span>
+              <span>적용일 {patch.publishedAt}</span>
+              {patch.updatedAt !== patch.publishedAt && (
+                <>
+                  <span>/</span>
+                  <span>수정 반영 {patch.updatedAt}</span>
+                </>
+              )}
+            </div>
+            <h2
+              id="modal-overview-title"
+              className="text-xl sm:text-2xl font-bold tracking-tight ui-ink leading-snug"
+            >
+              {patch.title}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 ui-ink-muted hover:ui-ink transition-colors cursor-pointer shrink-0"
+            aria-label="닫기"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Full 3-line summary */}
+        <section className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--accent)]">
+              패치 전체 요약
+            </h3>
+            {patch.sourceUrl && (
+              <a
+                href={patch.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="footer-ghost-btn text-xs font-medium"
+              >
+                공식 공지 전체 보기 ↗
+              </a>
+            )}
+          </div>
+          <ol className="border-l-2 border-[var(--accent)] pl-4 space-y-2.5 text-sm sm:text-[15px] leading-relaxed ui-ink">
+            {patch.tldr.map((line, idx) => (
+              <li key={idx} className="flex items-start gap-2.5">
+                <span className="font-mono text-xs font-bold text-[var(--accent)] pt-0.5 shrink-0">
+                  0{idx + 1}
+                </span>
+                <span>{line}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        {/* Revision Diffs */}
+        {patch.diff_from_prev.length > 0 && (
+          <section className="border-t ui-divider pt-5 space-y-3">
+            <h3 className="font-mono text-xs font-semibold uppercase tracking-wider ui-ink-muted">
+              수정 공지 변경점
+            </h3>
+            <div className="space-y-3 text-sm">
+              {patch.diff_from_prev.map((d, idx) => (
+                <div key={idx} className="space-y-1">
+                  <div className="font-mono text-[11px] font-semibold text-[var(--accent)]">
+                    {d.category}
+                  </div>
+                  <p className="font-semibold ui-ink">{d.summary}</p>
+                  <p className="text-xs ui-ink-sub leading-relaxed">{d.detail}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Quick item index */}
+        <section className="border-t ui-divider pt-5 space-y-2.5">
+          <h3 className="font-mono text-xs font-semibold uppercase tracking-wider ui-ink-muted">
+            포함된 변경 항목 ({items.length})
+          </h3>
+          <ul className="divide-y divide-[var(--line-inner)]">
+            {items.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => onSelectItem(item.id)}
+                  className="w-full py-2.5 flex items-baseline justify-between gap-3 text-left group cursor-pointer"
+                >
+                  <span className="text-sm ui-ink group-hover:text-[var(--accent)] transition-colors">
+                    {item.title}
+                  </span>
+                  <span className="font-mono text-[11px] ui-ink-muted shrink-0">
+                    {CATEGORY_LABEL[item.category]}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+    </div>
+  );
+}

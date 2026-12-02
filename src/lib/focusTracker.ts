@@ -17,6 +17,7 @@ export function useFocusTracker(params: {
   const windowFocusedRef = useRef<boolean>(true);
   const fadeTimerRef = useRef<number | null>(null);
   const activeItemRef = useRef<string | null>(null);
+  const prevExpandedRef = useRef<string | null>(null);
 
   const activeItemId = expandedItemId ?? focusedItemId;
   activeItemRef.current = activeItemId;
@@ -58,6 +59,14 @@ export function useFocusTracker(params: {
   const onCardLeave = useCallback(() => {
     scheduleFadeOut();
   }, [scheduleFadeOut]);
+
+  // When a detail modal closes, schedule fade-out so highlight never sticks
+  useEffect(() => {
+    if (prevExpandedRef.current !== null && expandedItemId === null) {
+      scheduleFadeOut();
+    }
+    prevExpandedRef.current = expandedItemId;
+  }, [expandedItemId, scheduleFadeOut]);
 
   // Pick visible card closest to viewport center ONLY on initial load & user scroll
   useEffect(() => {

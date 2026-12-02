@@ -213,6 +213,15 @@
   border-color: var(--line-strong);
 }
 
+.axios-article:focus {
+  outline: none;
+}
+
+.axios-article:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .axios-article[data-focused="true"] {
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent), 0 0 26px -6px var(--accent-glow);

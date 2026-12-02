@@ -5,6 +5,7 @@ import { rankPatchItems } from "@/lib/ranking";
 import type { Category, FocusMetrics, PatchSummary } from "@/lib/schema";
 import { AxiosStoryItem } from "./AxiosStoryItem";
 import { PatchDetailModal } from "./PatchDetailModal";
+import { PatchOverviewModal } from "./PatchOverviewModal";
 
 interface AxiosPatchFeedProps {
   patch: PatchSummary;
@@ -16,6 +17,7 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
     Record<string, FocusMetrics>
   >({});
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
+  const [overviewOpen, setOverviewOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -113,7 +115,28 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
       {/* Main Feed: Top full-width Patch Overview + 1–2 col uniform story grid */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {category === "all" && (
-          <article className="axios-article lg:col-span-2 rounded-2xl p-5 sm:p-6 space-y-4">
+          <article
+            ref={(el) => registerElement("__overview__", el)}
+            data-focused={
+              overviewOpen || activeItemId === "__overview__" ? "true" : "false"
+            }
+            onMouseEnter={() => onCardEnter("__overview__")}
+            onMouseLeave={() => onCardLeave()}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              setOverviewOpen(true);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                setOverviewOpen(true);
+              }
+            }}
+            role="button"
+            tabIndex={0}
+            aria-label="패치 전체 요약 자세히 보기"
+            className="axios-article lg:col-span-2 rounded-2xl p-5 sm:p-6 space-y-4 cursor-pointer text-left"
+          >
             <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--accent)]">
               패치 전체 요약
             </div>
@@ -166,6 +189,21 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
           ))
         )}
       </section>
+
+      {/* Expanded Borderless Patch Overview Modal */}
+      <PatchOverviewModal
+        open={overviewOpen}
+        patch={patch}
+        items={rankedAll}
+        onClose={() => {
+          setOverviewOpen(false);
+          onCardLeave();
+        }}
+        onSelectItem={(itemId) => {
+          setOverviewOpen(false);
+          setExpandedItemId(itemId);
+        }}
+      />
 
       {/* Expanded Borderless Original Full Text Modal */}
       <PatchDetailModal

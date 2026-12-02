@@ -34,7 +34,10 @@ export function AxiosStoryItem({
       data-focused={isFocused ? "true" : "false"}
       onMouseEnter={() => onHoverChange(true)}
       onMouseLeave={() => onHoverChange(false)}
-      onClick={onOpenDetail}
+      onClick={(e) => {
+        e.currentTarget.blur();
+        onOpenDetail();
+      }}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
