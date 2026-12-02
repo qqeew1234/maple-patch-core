@@ -60,14 +60,15 @@ const canonicalUrl = new URL(
     <script is:inline>
       (function () {
         try {
-          var mode = localStorage.getItem("maple_patch_theme_mode_v1") || "realtime";
-          var isLight =
-            mode === "light" ||
-            (mode === "realtime" && new Date().getHours() >= 6 && new Date().getHours() < 18);
-          if (isLight) {
-            document.documentElement.classList.remove("dark");
-          } else {
+          var raw = localStorage.getItem("maple_patch_theme_mode_v1");
+          var mode = raw === "dark" || raw === "light" ? raw : "system";
+          var isDark =
+            mode === "dark" ||
+            (mode === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          if (isDark) {
             document.documentElement.classList.add("dark");
+          } else {
+            document.documentElement.classList.remove("dark");
           }
         } catch (e) {}
       })();
@@ -141,11 +142,11 @@ const canonicalUrl = new URL(
               >
                 <button
                   type="button"
-                  data-theme-mode="realtime"
-                  onclick="window.__setThemeMode && window.__setThemeMode('realtime')"
+                  data-theme-mode="system"
+                  onclick="window.__setThemeMode && window.__setThemeMode('system')"
                   class="drawer-btn drawer-on"
                 >
-                  실시간
+                  시스템
                 </button>
                 <button
                   type="button"
@@ -312,20 +313,21 @@ const canonicalUrl = new URL(
 
         function getThemeMode() {
           try {
-            return localStorage.getItem("maple_patch_theme_mode_v1") || "realtime";
+            var raw = localStorage.getItem("maple_patch_theme_mode_v1");
+            return raw === "dark" || raw === "light" ? raw : "system";
           } catch (e) {
-            return "realtime";
+            return "system";
           }
         }
 
+        var darkMq = window.matchMedia("(prefers-color-scheme: dark)");
+
         function applyThemeMode(mode, notify) {
-          var isLight =
-            mode === "light" ||
-            (mode === "realtime" && new Date().getHours() >= 6 && new Date().getHours() < 18);
-          if (isLight) {
-            document.documentElement.classList.remove("dark");
-          } else {
+          var isDark = mode === "dark" || (mode === "system" && darkMq.matches);
+          if (isDark) {
             document.documentElement.classList.add("dark");
+          } else {
+            document.documentElement.classList.remove("dark");
           }
 
           var btns = document.querySelectorAll("[data-theme-mode]");
@@ -337,12 +339,18 @@ const canonicalUrl = new URL(
           });
 
           var dot = document.getElementById("manual-theme-dot");
-          if (dot) dot.classList.toggle("hidden", mode === "realtime");
+          if (dot) dot.classList.toggle("hidden", mode === "system");
 
           if (notify) {
-            var labels = { realtime: "실시간 테마", dark: "다크 테마", light: "화이트 테마" };
+            var labels = { system: "시스템 테마", dark: "다크 테마", light: "화이트 테마" };
             showToast((labels[mode] || mode) + "로 전환했습니다");
           }
+        }
+
+        if (darkMq.addEventListener) {
+          darkMq.addEventListener("change", function () {
+            if (getThemeMode() === "system") applyThemeMode("system", false);
+          });
         }
 
         window.__setThemeMode = function (mode) {
