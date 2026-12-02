@@ -36,11 +36,8 @@ npm run ingest -- --url https://maplestory.nexon.com/news/update/816 --version 1
 - **서비스 도메인**: `https://maplepatch.yunyun.page` ([wrangler.jsonc](wrangler.jsonc)의 `custom_domain: true`, `workers_dev: false`)
 - **사이트맵**: `https://maplepatch.yunyun.page/sitemap-index.xml` (구글 서치 콘솔·네이버 서치어드바이저에 등록)
 
-## Git Push 시 Cloudflare Workers 자동 배포 설정
+## Git Push 시 Cloudflare Workers 자동 배포
 
-`.github/workflows/deploy.yml`이 `main` 브랜치 푸시 시 자동으로 테스트 → 타입 체크 → 빌드 → Cloudflare Workers 배포를 수행합니다.
-
-GitHub 저장소의 **Settings → Secrets and variables → Actions**에 아래 시크릿을 등록하세요:
-1. `CLOUDFLARE_API_TOKEN` — Cloudflare Workers Edit 권한 API 토큰
-2. `CLOUDFLARE_ACCOUNT_ID` — Cloudflare 계정 ID
-3. *(선택)* `GEMINI_API_KEY` — GitHub Actions에서 `Sync MapleStory Patch Notes` 워크플로우를 직접 실행할 때 필요
+- **Cloudflare Workers Builds**가 `qqeew1234/maple-patch-core` (`main` 브랜치)에 직접 연결되어 있습니다.
+- `main`에 `git push`하면 자동으로 `npm test && npm run build` → `npx wrangler deploy`가 실행되어 `https://maplepatch.yunyun.page`에 반영됩니다.
+- *(선택)* GitHub Actions에서 `Sync MapleStory Patch Notes` 워크플로우를 수동 실행하려면 저장소 Secrets에 `GEMINI_API_KEY`를 추가하세요.
