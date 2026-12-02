@@ -131,8 +131,8 @@ const canonicalUrl = new URL(
               )
             }
 
-            <!-- 윤윤 허브 스타일 가로 슬라이딩 테마 드로어 (실시간 / 다크 / 화이트) -->
-            <div class="flex items-center justify-end gap-2">
+            <!-- 윤윤 허브 스타일 가로 슬라이딩 테마 드로어 (시스템 / 다크 / 화이트) -->
+            <div id="theme-control-wrap" class="flex items-center justify-end gap-2">
               <div
                 id="theme-drawer"
                 data-open="false"
@@ -360,6 +360,16 @@ const canonicalUrl = new URL(
           applyThemeMode(mode, true);
         };
 
+        function closeThemeDrawer() {
+          var drawer = document.getElementById("theme-drawer");
+          var trigger = document.getElementById("theme-toggle-btn");
+          if (!drawer || !trigger) return;
+          if (drawer.getAttribute("data-open") === "true") {
+            drawer.setAttribute("data-open", "false");
+            trigger.setAttribute("aria-expanded", "false");
+          }
+        }
+
         window.__toggleThemeDrawer = function () {
           var drawer = document.getElementById("theme-drawer");
           var trigger = document.getElementById("theme-toggle-btn");
@@ -368,6 +378,19 @@ const canonicalUrl = new URL(
           drawer.setAttribute("data-open", nextOpen ? "true" : "false");
           trigger.setAttribute("aria-expanded", nextOpen ? "true" : "false");
         };
+
+        document.addEventListener("keydown", function (e) {
+          if (e.key === "Escape") closeThemeDrawer();
+        });
+        document.addEventListener("pointerdown", function (e) {
+          var wrap = document.getElementById("theme-control-wrap");
+          if (wrap && e.target && !wrap.contains(e.target)) closeThemeDrawer();
+        });
+        document.addEventListener("focusin", function (e) {
+          var wrap = document.getElementById("theme-control-wrap");
+          if (wrap && e.target && !wrap.contains(e.target)) closeThemeDrawer();
+        });
+        window.addEventListener("blur", closeThemeDrawer);
 
         applyThemeMode(getThemeMode(), false);
 
