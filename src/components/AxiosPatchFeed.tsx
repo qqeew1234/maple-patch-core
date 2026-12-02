@@ -1,14 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { CATEGORY_FILTER_ORDER } from "@/lib/labels";
 import {
-  LOW_EXPOSURE_THRESHOLD,
   defaultMetricsStore,
   rankPatchItems,
   type PersistedPatchEngagement,
 } from "@/lib/ranking";
-import type { Category, PatchSummary, PersonaGroup } from "@/lib/schema";
+import type { Category, PatchSummary } from "@/lib/schema";
 import { AxiosStoryItem } from "./AxiosStoryItem";
-import { FloatingRail } from "./FloatingRail";
 
 interface AxiosPatchFeedProps {
   patch: PatchSummary;
@@ -22,9 +20,6 @@ const EMPTY_STATE: PersistedPatchEngagement = {
 
 export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
   const [category, setCategory] = useState<Category | "all">("all");
-  const [activePersona, setActivePersona] = useState<PersonaGroup>("all");
-  const [activeJob, setActiveJob] = useState<string | null>(null);
-  const [railOpen, setRailOpen] = useState(false);
   const [engagement, setEngagement] =
     useState<PersistedPatchEngagement>(EMPTY_STATE);
 
@@ -107,48 +102,15 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
     });
   };
 
-  const jobsInPatch = useMemo(() => {
-    const set = new Set<string>();
-    for (const item of patch.items) {
-      if (item.balance_analysis?.job) set.add(item.balance_analysis.job);
-      for (const pi of item.persona_impacts) {
-        if (pi.job) set.add(pi.job);
-      }
-    }
-    return Array.from(set);
-  }, [patch.items]);
-
   const rankedAll = useMemo(
     () => rankPatchItems(patch.items, engagement.metricsDelta, "exposure"),
     [patch.items, engagement.metricsDelta],
   );
 
   const filtered = useMemo(() => {
-    return rankedAll.filter((item) => {
-      if (category !== "all" && item.category !== category) return false;
-      if (activeJob) {
-        const inImpacts = item.persona_impacts.some((p) => p.job === activeJob);
-        const inBalance = item.balance_analysis?.job === activeJob;
-        return inImpacts || inBalance;
-      }
-      if (activePersona !== "all") {
-        return item.persona_impacts.some(
-          (p) => p.group === activePersona || p.group === "all",
-        );
-      }
-      return true;
-    });
-  }, [rankedAll, category, activePersona, activeJob]);
-
-  const primaryItems =
-    category === "all" && activePersona === "all" && !activeJob
-      ? filtered.filter((i) => i.exposureScore >= LOW_EXPOSURE_THRESHOLD)
-      : filtered;
-
-  const lowExposureItems = useMemo(
-    () => rankedAll.filter((i) => i.exposureScore < LOW_EXPOSURE_THRESHOLD),
-    [rankedAll],
-  );
+    if (category === "all") return rankedAll;
+    return rankedAll.filter((item) => item.category === category);
+  }, [rankedAll, category]);
 
   return (
     <div className="space-y-6">
@@ -207,19 +169,19 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
       </section>
 
       {/* Main Axios Feed: 1 col on mobile/tablet, 2 cols on desktop (Lead Story spans 2) */}
-      {primaryItems.length === 0 ? (
+      {filtered.length === 0 ? (
         <div className="axios-article rounded-2xl p-8 text-center text-sm ui-ink-muted">
-          선택한 조건에 해당하는 패치 항목이 없습니다.
+          선택한 카테고리에 해당하는 패치 항목이 없습니다.
         </div>
       ) : (
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          {primaryItems.map((item, idx) => (
+          {filtered.map((item, idx) => (
             <AxiosStoryItem
               key={item.id}
               item={item}
-              isLead={idx === 0 && primaryItems.length > 1}
-              activePersona={activePersona}
-              activeJob={activeJob}
+              isLead={idx === 0 && filtered.length > 1}
+              activePersona="all"
+              activeJob={null}
               comments={engagement.comments[item.id] ?? []}
               hasReacted={engagement.reactedIds.includes(item.id)}
               onView={handleView}
@@ -229,25 +191,6 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
           ))}
         </section>
       )}
-
-      {/* Collapsible Floating Auxiliary Rail */}
-      <FloatingRail
-        open={railOpen}
-        onToggle={() => setRailOpen((v) => !v)}
-        onClose={() => setRailOpen(false)}
-        tldr={patch.tldr}
-        diffs={patch.diff_from_prev}
-        activePersona={activePersona}
-        activeJob={activeJob}
-        jobsInPatch={jobsInPatch}
-        lowExposureItems={lowExposureItems}
-        onSelectPersona={setActivePersona}
-        onSelectJob={setActiveJob}
-        onResetFilters={() => {
-          setActivePersona("all");
-          setActiveJob(null);
-        }}
-      />
     </div>
   );
 }
