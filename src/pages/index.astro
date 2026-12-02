@@ -1,0 +1,23 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { AxiosPatchFeed } from "@/components/AxiosPatchFeed";
+import { patchRepository } from "@/lib/repository";
+
+const patches = await patchRepository.listPatches();
+const latest = await patchRepository.getLatestPatch();
+
+if (!latest) {
+  throw new Error("등록된 패치 데이터가 없습니다. data/patches/index.json을 확인하세요.");
+}
+---
+
+<BaseLayout
+  title={`메이플 ${latest.publishedAt} 패치 핵심 요약 (v${latest.version})`}
+  description={latest.tldr[0]}
+  patches={patches}
+  currentPatchId={latest.id}
+  sourceUrl={latest.sourceUrl}
+  updatedAt={latest.updatedAt}
+>
+  <AxiosPatchFeed client:load patch={latest} />
+</BaseLayout>

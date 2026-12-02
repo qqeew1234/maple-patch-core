@@ -1,0 +1,265 @@
+---
+import "@/styles/global.css";
+import type { PatchIndexEntry } from "@/lib/schema";
+
+interface Props {
+  title: string;
+  description?: string;
+  patches?: PatchIndexEntry[];
+  currentPatchId?: string;
+  sourceUrl?: string;
+  updatedAt?: string;
+}
+
+const {
+  title,
+  description = "메이플스토리 공식 패치노트의 핵심 변경점과 수치를 간결하게 정리하는 멮패치핵심",
+  patches = [],
+  currentPatchId,
+  sourceUrl,
+  updatedAt,
+} = Astro.props;
+
+const fullTitle = `${title} | 멮패치핵심`;
+const canonicalUrl = new URL(
+  Astro.url.pathname,
+  Astro.site ?? "https://maplepatch.yunyun.page",
+).toString();
+---
+
+<!doctype html>
+<html lang="ko" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#050b18" />
+    <link rel="canonical" href={canonicalUrl} />
+    <meta property="og:site_name" content="멮패치핵심" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="ko_KR" />
+    <link
+      rel="preconnect"
+      href="https://cdn.jsdelivr.net/"
+      crossorigin=""
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+    />
+    <script is:inline>
+      (function () {
+        try {
+          var saved = localStorage.getItem("maple_patch_theme_v1");
+          if (saved === "light") {
+            document.documentElement.classList.remove("dark");
+          } else {
+            document.documentElement.classList.add("dark");
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="font-sans antialiased min-h-screen overflow-x-hidden transition-colors duration-300 selection:bg-blue-500/25">
+    <a
+      href="#main-content"
+      class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-blue-600 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+    >
+      본문 바로가기
+    </a>
+
+    <!-- 윤윤 허브 야간 그라데이션 배경 -->
+    <div class="sky-backdrop fixed inset-0 -z-10 pointer-events-none"></div>
+
+    <div class="min-h-screen w-full flex flex-col justify-between">
+      <!-- 상단 풀-와이드 반투명 독 (윤윤 허브 포맷) -->
+      <header class="ui-dock-top sticky top-0 z-30 w-full">
+        <div class="w-full max-w-5xl mx-auto px-4 sm:px-6 py-3 sm:py-3.5 flex flex-wrap md:flex-nowrap items-center justify-between gap-3 sm:gap-4">
+          <div class="flex items-baseline gap-3 shrink-0">
+            <a
+              href="/"
+              class="ui-ink font-bold text-2xl sm:text-[26px] tracking-tight whitespace-nowrap hover:opacity-85 transition-opacity"
+            >
+              멮패치핵심
+            </a>
+            <a
+              href="https://yunyun.page/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="hidden sm:inline-block font-mono text-[11px] ui-ink-muted hover:ui-ink transition-colors"
+            >
+              yunyun.page
+            </a>
+          </div>
+
+          <div class="flex items-center justify-end gap-3 sm:gap-4 min-w-0">
+            {
+              patches.length > 0 && (
+                <label class="flex items-center text-xs">
+                  <span class="sr-only">패치 버전 선택</span>
+                  <select
+                    id="patch-version-select"
+                    class="rounded-lg border border-[var(--line)] bg-[var(--pill-bg)] px-2.5 py-1.5 text-xs font-medium ui-ink outline-none focus:border-[var(--accent)]"
+                    onchange="if(this.value) window.location.href = this.value"
+                  >
+                    {patches.map((p) => (
+                      <option
+                        value={`/patches/${p.id}`}
+                        selected={p.id === currentPatchId}
+                        class="bg-[#0e1622] text-slate-100"
+                      >
+                        v{p.version} ({p.server === "live" ? "본섭" : "테섭"}) · {p.publishedAt}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )
+            }
+
+            <button
+              type="button"
+              onclick="window.dispatchEvent(new CustomEvent('toggle-floating-rail'))"
+              class="obs-trigger-btn h-11 inline-flex flex-col items-center justify-center gap-1 text-sm sm:text-[15px] font-semibold tracking-tight whitespace-nowrap shrink-0 cursor-pointer"
+              title="요약 및 필터 보조 레일 열기/접기"
+            >
+              <span class="leading-none">요약·필터</span>
+              <span class="obs-trigger-indicator" aria-hidden="true"></span>
+            </button>
+
+            <button
+              type="button"
+              id="theme-toggle-btn"
+              onclick="window.__toggleTheme && window.__toggleTheme()"
+              class="obs-trigger-btn h-11 inline-flex flex-col items-center justify-center gap-1 text-sm sm:text-[15px] font-semibold tracking-tight whitespace-nowrap shrink-0 cursor-pointer"
+              title="다크/라이트 테마 전환"
+            >
+              <span id="theme-toggle-label" class="leading-none">테마</span>
+              <span class="obs-trigger-indicator" aria-hidden="true"></span>
+            </button>
+
+            {
+              sourceUrl && (
+                <a
+                  href={sourceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="obs-trigger-btn h-11 inline-flex flex-col items-center justify-center gap-1 text-sm sm:text-[15px] font-semibold tracking-tight whitespace-nowrap shrink-0"
+                  title="넥슨 공식 패치노트 원문"
+                >
+                  <span class="leading-none">원문 ↗</span>
+                  <span class="obs-trigger-indicator" aria-hidden="true"></span>
+                </a>
+              )
+            }
+          </div>
+        </div>
+      </header>
+
+      <!-- 중앙 메인 영역 -->
+      <main id="main-content" class="relative z-10 w-full flex-1">
+        <div class="w-full max-w-5xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 pb-16">
+          <slot />
+        </div>
+      </main>
+
+      <!-- 하단 풀-와이드 반투명 독 (윤윤 허브 포맷 그대로 차용) -->
+      <footer class="ui-dock-bottom relative z-20 w-full">
+        <div class="w-full max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs ui-ink-sub">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 leading-relaxed">
+              <span class="text-[11px] font-semibold uppercase tracking-wider ui-ink-muted">
+                사업자 정보
+              </span>
+              <span>
+                <span class="ui-ink-muted">상호:</span>{" "}
+                <strong class="font-semibold ui-ink">윤윤</strong>
+              </span>
+              <span>
+                <span class="ui-ink-muted">사업자등록번호:</span>{" "}
+                <span class="font-mono">612-15-18331</span>
+              </span>
+              <span class="inline-flex items-center gap-1">
+                <span class="ui-ink-muted">문의:</span>
+                <button
+                  type="button"
+                  onclick="window.__copyEmail && window.__copyEmail('contact@yunyun.page')"
+                  class="footer-ghost-btn font-medium cursor-pointer"
+                >
+                  contact@yunyun.page
+                </button>
+              </span>
+            </div>
+          </div>
+
+          <div class="mt-2.5 pt-2.5 border-t ui-divider flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-[11px] ui-ink-muted">
+            <span>© 2026 윤윤. All rights reserved.</span>
+            <div class="inline-flex flex-wrap items-center gap-3">
+              {updatedAt && <span>마지막 반영: {updatedAt}</span>}
+              <a
+                href="https://yunyun.page/"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="footer-ghost-btn font-mono"
+              >
+                yunyun.page
+              </a>
+            </div>
+          </div>
+        </div>
+      </footer>
+    </div>
+
+    <!-- 윤윤 허브 토스트 -->
+    <div
+      id="toast"
+      class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-200 opacity-0 translate-y-2"
+    >
+      <div class="ui-surface-strong px-4 py-2 rounded-full text-xs font-medium ui-ink flex items-center gap-2 whitespace-nowrap">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
+        <span id="toast-message"></span>
+      </div>
+    </div>
+
+    <script is:inline>
+      (function () {
+        var toastTimer = null;
+        function showToast(msg) {
+          var el = document.getElementById("toast");
+          var txt = document.getElementById("toast-message");
+          if (!el || !txt) return;
+          txt.textContent = msg;
+          el.classList.remove("opacity-0", "translate-y-2");
+          el.classList.add("opacity-100", "translate-y-0");
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(function () {
+            el.classList.add("opacity-0", "translate-y-2");
+            el.classList.remove("opacity-100", "translate-y-0");
+          }, 2200);
+        }
+
+        window.__copyEmail = function (email) {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(email).then(function () {
+              showToast(email + " 주소를 복사했습니다");
+            });
+          } else {
+            showToast(email);
+          }
+        };
+
+        window.__toggleTheme = function () {
+          var root = document.documentElement;
+          var isDark = root.classList.toggle("dark");
+          try {
+            localStorage.setItem("maple_patch_theme_v1", isDark ? "dark" : "light");
+          } catch (e) {}
+          showToast(isDark ? "다크 모드로 전환했습니다" : "라이트 모드로 전환했습니다");
+        };
+      })();
+    </script>
+  </body>
+</html>

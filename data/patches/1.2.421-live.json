@@ -1,0 +1,460 @@
+{
+  "id": "1.2.421-live",
+  "version": "1.2.421",
+  "server": "live",
+  "title": "클라이언트 1.2.421 업데이트 (윈터 카운트다운 · 블루 아카이브 콜라보)",
+  "publishedAt": "2026-11-19",
+  "updatedAt": "2026-11-24",
+  "sourceUrl": "https://maplestory.nexon.com/news/update/816",
+  "previousVersionId": null,
+  "tldr": [
+    "강렬한 힘의 결정 판매 제한이 메이플ID당 주 90개로 통합되고, 필드 메소 페널티 강화 및 유니온 메소박스·마일리지 30% 할인이 종료됨.",
+    "보우마스터는 공격력 -40·애로우 레인 -20% 하향, 윈드브레이커 볼텍스 스피어는 이론 총딜 +0.04%이나 생성시간 78% 단축·즉발화로 실전 구조가 개선됨.",
+    "윈터 카운트다운(조각 300+솔 에르다 10)과 수로·전투분석 편의성이 추가되었으며, 블루 아카이브 특별 보급 패스(49,800원/메포 불가)와 누적 보상(총 247,500원)이 출시됨."
+  ],
+  "diff_from_prev": [
+    {
+      "category": "11/24 사후 수정",
+      "summary": "코스모 확성기 발송 범위 축소 (모든 월드 → 옥션 동일 그룹 월드)",
+      "detail": "11월 19일 출시 이후 11월 24일 수정 공지를 통해 발송 대상이 '모든 월드'에서 '메이플 옥션이 같은 그룹인 월드'로 변경됨.",
+      "severity": "critical"
+    },
+    {
+      "category": "본섭 반영",
+      "summary": "메이플 옥션 구매 실패 오차감 195건(66명) 전액 환불 확정",
+      "detail": "옥션 구매 실패 시 메소·메이플포인트가 오차감된 195건에 대한 전액 환불 내역이 본섭 공지에 명시됨.",
+      "severity": "major"
+    }
+  ],
+  "items": [
+    {
+      "id": "boss-crystal-90-cap",
+      "baseScore": 92,
+      "metrics": { "views": 0, "comments": 0, "reactions": 0 },
+      "category": "economy",
+      "title": "강렬한 힘의 결정 주간 판매 제한 통합 (월드당 90개 → 메이플ID당 90개)",
+      "summary": "주간 결정석 판매 상한이 월드별 90개에서 메이플ID당 90개로 통합됨. 단일 월드 유저는 변동 없으나 멀티월드 보스돌이 수익이 최대 50% 감소함.",
+      "details": [
+        "기존: 월드당 주간 90개 → 변경: 메이플ID당 주간 90개 (챌린저스·스페셜 월드는 별도 집계)",
+        "단일 월드 6캐릭(72개): 손실 0개",
+        "멀티월드 중견(2월드×60개=120개): 30개 포기 (-25%), 하위 6보스 기준 주간 최소 약 1억 2,590만 메소 감소",
+        "멀티월드 풀보돌(2월드×90개=180개): 90개 포기 (-50%, 1개 월드 전량 포기)"
+      ],
+      "persona_impacts": [
+        {
+          "group": "single_world",
+          "impact": "neutral",
+          "reason": "주간 90개 이하 판매 시 변동 없음"
+        },
+        {
+          "group": "multi_world_boss",
+          "impact": "nerf",
+          "reason": "주간 결정석 판매량 25~50% 감소"
+        }
+      ],
+      "warnings": [
+        "메이플ID당 90개 통합",
+        "멀티월드 최대 -50%"
+      ],
+      "diff_from_prev": null
+    },
+    {
+      "id": "bowmaster-nerf",
+      "baseScore": 88,
+      "metrics": { "views": 0, "comments": 0, "reactions": 0 },
+      "category": "balance",
+      "title": "보우마스터 스킬 하향 (공격력 -40 · 애로우 레인 -20% · 아머 피어싱 -1%p)",
+      "summary": "9월 패치 검증 오류 조정으로 공격력 버프와 애로우 레인·아머 피어싱이 하향되고, 포인트 제로가 +2% 소폭 상향됨.",
+      "details": [
+        "보우 엑스퍼트 공격력: 60 → 30 (-50.0%, -30)",
+        "익스트림 아처리:활 공격력: 40 → 30 (-25.0%, -10)",
+        "애로우 레인 데미지: 1,650% → 1,320% (-20.0%)",
+        "아머 피어싱 최종뎀 배율: 1.16배 → 1.15배 (-1%p)",
+        "포인트 제로(화살충격·일점폭발): +2.0% (5,124%→5,226% / 5,328%→5,435%)"
+      ],
+      "persona_impacts": [
+        {
+          "group": "job_specific",
+          "job": "보우마스터",
+          "impact": "nerf",
+          "reason": "고정 공격력 -40 및 애로우 레인 -20% 하향"
+        },
+        {
+          "group": "low_spec",
+          "impact": "nerf",
+          "reason": "저스펙 구간일수록 고정 공격력 -40의 비중이 큼"
+        }
+      ],
+      "warnings": [
+        "고정 공격력 -40",
+        "애로우 레인 -20%"
+      ],
+      "balance_analysis": {
+        "job": "보우마스터",
+        "skill": "공격력 버프 · 애로우 레인 · 아머 피어싱 · 포인트 제로",
+        "theoretical_damage_delta_pct": -8.5,
+        "structural_tags": [
+          "고정 공격력 -40",
+          "애로우 레인 -20%",
+          "포인트 제로 +2%"
+        ],
+        "verdict": "전반적 딜량 하향. 스펙과 스킬 딜 지분에 따라 체감 하락폭이 다름."
+      },
+      "diff_from_prev": null
+    },
+    {
+      "id": "meso-penalty-mileage-end",
+      "baseScore": 85,
+      "metrics": { "views": 0, "comments": 0, "reactions": 0 },
+      "category": "economy",
+      "title": "필드 메소 페널티 강화 · 유니온 메소박스 및 마일리지 30% 할인 종료",
+      "summary": "몬스터 레벨 차이에 따른 메소 페널티가 강화되고, 유니온 메소박스 판매와 마일리지 30% 할인 결제가 종료됨.",
+      "details": [
+        "필드 메소 페널티: 캐릭터가 몬스터보다 높을 때 1레벨 차이부터 10%씩 가산, 6레벨 차이부터 50% 이상 적용",
+        "유니온 코인 한도 확대와 함께 유니온 메소박스 판매 종료",
+        "마일리지 서비스 완전 종료: 보유 잔액 소멸 및 캐시샵 30% 할인 결제 삭제"
+      ],
+      "persona_impacts": [
+        {
+          "group": "low_spec",
+          "impact": "nerf",
+          "reason": "유니온 메소박스 종료 및 사냥터 레벨 선택 폭 축소"
+        },
+        {
+          "group": "all",
+          "impact": "nerf",
+          "reason": "캐시샵 30% 마일리지 할인 종료로 실질 구매 단가 상승"
+        }
+      ],
+      "warnings": [
+        "유니온 메소박스 종료",
+        "마일리지 잔액 소멸",
+        "캐시 30% 할인 삭제"
+      ],
+      "diff_from_prev": null
+    },
+    {
+      "id": "bugfix-critical-combat",
+      "baseScore": 80,
+      "metrics": { "views": 0, "comments": 0, "reactions": 0 },
+      "category": "bugfix_impact",
+      "title": "옥션 오차감 195건 전액 환불 · 메르세데스 크확 조건 · 다크나이트 부활 · 키다운 튕김 수정",
+      "summary": "전투 생존·스펙 판정과 옥션 재화 환불에 직접 영향을 주는 오류 수정 내역.",
+      "details": [
+        "메이플 옥션 구매 실패 시 메소·메이플포인트 오차감 195건(66명) 전액 환불",
+        "메르세데스 레전드리 스피어·닷지 크리티컬 확률 100% 고정 조건 변경",
+        "다크나이트 리인카네이션 부활 불가 버그 수정",
+        "키다운 스킬 사용 중 맵 이동 시 클라이언트 강제 종료 현상 수정"
+      ],
+      "persona_impacts": [
+        {
+          "group": "job_specific",
+          "job": "메르세데스",
+          "impact": "mixed",
+          "reason": "크리티컬 확률 100% 고정 조건 변경에 따른 세팅 확인 필요"
+        },
+        {
+          "group": "job_specific",
+          "job": "다크나이트",
+          "impact": "buff",
+          "reason": "리인카네이션 부활 불가 오류 해결"
+        },
+        {
+          "group": "all",
+          "impact": "buff",
+          "reason": "옥션 오차감 환불 및 키다운 맵 이동 종료 수정"
+        }
+      ],
+      "warnings": [],
+      "diff_from_prev": "본섭 공지에서 옥션 오차감 195건(66명) 전액 환불 수치 확정"
+    },
+    {
+      "id": "windbreaker-vortex-buff",
+      "baseScore": 77,
+      "metrics": { "views": 0, "comments": 0, "reactions": 0 },
+      "category": "balance",
+      "title": "윈드브레이커 볼텍스 스피어 개편 (이론 총딜 +0.04%, 생성시간 78% 단축·즉발화)",
+      "summary": "단발 데미지 상향과 타수 감소로 이론 총합은 동일(+0.04%)하지만, 생성시간 78% 단축과 즉발화로 실전 보스 적중률이 크게 개선됨.",
+      "details": [
+        "단발 데미지: 868% → 1,194% (+37.6%) / 최대 타수: 11회 → 8회 (-27.3%) → 이론 총합 +0.04%",
+        "생성 시간 약 78% 단축 + 천공의 노래 시전 중 끊김 없는 즉발 사용 가능",
+        "사출기 기대 발동 수 보전: 트라이플링 윔(7.15→7.20), 스톰 윔(3.85→3.84), 스톰 브링어(6.05→6.00)"
+      ],
+      "persona_impacts": [
+        {
+          "group": "job_specific",
+          "job": "윈드브레이커",
+          "impact": "buff",
+          "reason": "이동이 잦은 보스에서 빗나가던 타수 적중률 및 조작감 개선"
+        }
+      ],
+      "warnings": [],
+      "balance_analysis": {
+        "job": "윈드브레이커",
+        "skill": "볼텍스 스피어",
+        "theoretical_damage_delta_pct": 0.04,
+        "structural_tags": [
+          "실전 구조 개선",
+          "생성시간 -78%",
+          "즉발화",
+          "사출기 발동 보전"
+        ],
+        "verdict": "이론 총합 변화는 +0.04%이나 생성시간 단축과 즉발화로 실전 딜 효율이 크게 상승."
+      },
+      "diff_from_prev": null
+    },
+    {
+      "id": "ba-collection-ceiling",
+      "baseScore": 74,
+      "metrics": { "views": 0, "comments": 0, "reactions": 0 },
+      "category": "bm",
+      "title": "블루 아카이브 코디·굿즈 컬렉션 Vol.1 (누적 보상 풀수령 총 247,500원)",
+      "summary": "코디 컬렉션 15회(148,500원)와 굿즈 컬렉션 30회(99,000원) 누적 보상을 모두 수령할 경우 총 247,500원이 소요됨.",
+      "details": [
+        "코디 컬렉션 Vol.1: 9,900원 × 15회 = 148,500원 (10회 미니 아로나 일루전 링 / 15회 아로나 명찰·말풍선 반지)",
+        "굿즈 컬렉션 Vol.1: 3,300원 × 30회 = 99,000원 (20회 페로로지라 일루전 링 / 30회 페로로지라 명찰·말풍선 반지)",
+        "콜라보 코디 전 품목 염색 불가 및 커스텀 일러스트 의뢰 불가"
+      ],
+      "persona_impacts": [
+        {
+          "group": "cosmetic",
+          "impact": "mixed",
+          "reason": "누적 천장 총 247,500원 소요 및 염색 불가 조건 확인 필요"
+        }
+      ],
+      "warnings": [
+        "염색 불가",
+        "커스텀 일러스트 불가",
+        "풀보상 총 247,500원"
+      ],
+      "bm_cost_breakdown": {
+        "item_name": "코디 컬렉션 Vol.1 (15회 기준)",
+        "unit_price": 9900,
+        "max_milestone_count": 15,
+        "max_milestone_total": 148500,
+        "maple_point_allowed": false,
+        "tradable": true,
+        "auction_note": "굿즈 컬렉션(3,300원×30회=99,000원) 합산 시 총 247,500원. 개별 코디는 경매장 시세 비교 후 구매 권장."
+      },
+      "diff_from_prev": null
+    },
+    {
+      "id": "ba-supply-pass",
+      "baseScore": 72,
+      "metrics": { "views": 0, "comments": 0, "reactions": 0 },
+      "category": "bm",
+      "title": "블루 아카이브 특별 보급 패스 (49,800원 / 메포 불가)",
+      "summary": "넥슨캐시 전용 49,800원 유료 패스. 경매장 시세 환산치(추정 1.5~2.3만 원)와 정가 차이가 있어 테마·올컬렉 목적이 아니라면 비교가 필요함.",
+      "details": [
+        "구성: 콜라보 4종 세트 + 아로나의 교실 테마 + 3만 크레딧 (명의당 1회)",
+        "시세 환산 추정: 최고가 선택권 경매장 시세 약 23,000원(메소마켓 기준) / 약 15,000원(유저간 거래 기준)"
+      ],
+      "persona_impacts": [
+        {
+          "group": "cosmetic",
+          "impact": "mixed",
+          "reason": "캐릭터 선택창 테마 소장 목적 외에는 경매장 단품 구매와 가격 비교 필요"
+        }
+      ],
+      "warnings": [
+        "메포 불가 (넥슨캐시 전용)",
+        "명의당 1회"
+      ],
+      "bm_cost_breakdown": {
+        "item_name": "블루 아카이브 특별 보급 패스",
+        "unit_price": 49800,
+        "max_milestone_count": 1,
+        "max_milestone_total": 49800,
+        "maple_point_allowed": false,
+        "tradable": false,
+        "auction_note": "경매장 시세(추정 1.5~2.3만 원) 대비 정가 차이 확인 필요."
+      },
+      "diff_from_prev": null
+    },
+    {
+      "id": "winter-countdown-rewards",
+      "baseScore": 70,
+      "metrics": { "views": 0, "comments": 0, "reactions": 0 },
+      "category": "reward",
+      "title": "윈터 카운트다운 사전예약 (솔 에르다 조각 300개 + 솔 에르다 10개)",
+      "summary": "12월 12일 겨울 쇼케이스 전 6차 성장 핵심 재화와 HEXA 초기화 스크롤을 지급함.",
+      "details": [
+        "지급 재화: 솔 에르다 조각 총 300개 + 솔 에르다 총 10개",
+        "HEXA 스탯/스킬 초기화 스크롤 포함"
+      ],
+      "persona_impacts": [
+        {
+          "group": "all",
+          "impact": "buff",
+          "reason": "전 구간 6차 성장 핵심 재화 대량 지급"
+        }
+      ],
+      "warnings": [
+        "12/12 쇼케이스 전 참여 기한 확인"
+      ],
+      "diff_from_prev": null
+    },
+    {
+      "id": "world-boss-party-cosmo",
+      "baseScore": 66,
+      "metrics": { "views": 0, "comments": 0, "reactions": 0 },
+      "category": "qol",
+      "title": "월드 통합 보스 파티 모집 & 코스모 확성기 (11/24 발송 범위 축소)",
+      "summary": "타 월드 유저와 보스 파티를 구성할 수 있는 UI가 도입됨. 함께 출시된 코스모 확성기는 11월 24일 옥션 동일 그룹 월드로 발송 범위가 축소됨.",
+      "details": [
+        "월드 통합 보스 모집 UI 도입으로 타 서버 파티원 모집 가능",
+        "코스모 확성기(1,500 넥슨캐시, 260레벨 이상) → 11/24 옥션 동일 그룹 월드로 발송 대상 축소"
+      ],
+      "persona_impacts": [
+        {
+          "group": "mid_spec",
+          "impact": "mixed",
+          "reason": "파티 구인 편의성 증가, 타 월드 파티원 분배 리스크 유의"
+        },
+        {
+          "group": "high_spec",
+          "impact": "buff",
+          "reason": "상위 보스 파티 풀 확장"
+        }
+      ],
+      "warnings": [
+        "타 월드 분배 주의",
+        "코스모 확성기 넥슨캐시 전용"
+      ],
+      "diff_from_prev": "11/24 수정: 코스모 확성기 발송 대상을 '모든 월드' → '메이플 옥션 동일 그룹 월드'로 축소"
+    },
+    {
+      "id": "qol-time-savers",
+      "baseScore": 62,
+      "metrics": { "views": 0, "comments": 0, "reactions": 0 },
+      "category": "qol",
+      "title": "지하 수로 몬스터 등장 속도 향상 · 보스 자동 전투분석 · 옵션 검색",
+      "summary": "반복 콘텐츠 대기 시간과 조작 횟수를 줄이는 편의성 개선 4종.",
+      "details": [
+        "지하 수로 다음 단계 몬스터 등장 속도 향상",
+        "보스 입장 시 자동 전투분석 시작 기능 추가",
+        "게임 옵션 내 키워드 검색 기능 추가",
+        "파티 준비 단축 명령어 `/준비`, `/레디` 지원"
+      ],
+      "persona_impacts": [
+        {
+          "group": "all",
+          "impact": "buff",
+          "reason": "주간 수로 및 보스 준비 소요 시간 단축"
+        }
+      ],
+      "warnings": [],
+      "diff_from_prev": null
+    },
+    {
+      "id": "ba-event-routine",
+      "baseScore": 54,
+      "metrics": { "views": 0, "comments": 0, "reactions": 0 },
+      "category": "event_routine",
+      "title": "블루 아카이브 콜라보 무료 이벤트 (아로나 출석 · 드론 사냥 · 데미안 총력전)",
+      "summary": "일일 출석·레범몬 사냥과 주간 데미안 총력전으로 구성. 드론 사냥은 추가 경험치 효과가 미적용되며, 에에잠·자석펫 보상은 미포함.",
+      "details": [
+        "일일: 아로나 출석 & 레범몬 처치 → 드론 사냥 (추가 경험치 효과 미적용)",
+        "주간: 데미안 총력전 참여",
+        "보상 구성: 에디셔널 잠재능력 부여 주문서(에에잠) 및 콜라보 자석펫 미포함"
+      ],
+      "persona_impacts": [
+        {
+          "group": "low_spec",
+          "impact": "mixed",
+          "reason": "경험치 수급은 가능하나 기간제 아이템 및 핵심 스펙업 보상 미포함"
+        }
+      ],
+      "warnings": [
+        "추경 미적용",
+        "기간제 아이템",
+        "당일 완료 버튼 클릭 필수"
+      ],
+      "diff_from_prev": null
+    },
+    {
+      "id": "ba-cosmetics",
+      "baseScore": 50,
+      "metrics": { "views": 0, "comments": 0, "reactions": 0 },
+      "category": "cosmetic",
+      "title": "소라의 24시간 편의점 치장 & 블루 아카이브 코디 (키쿄 헤어 · 페로로지라)",
+      "summary": "메이플 도트로 재구성된 키쿄 헤어 세트·페로로지라 아이템 및 히후미 생일 연출 추가. 콜라보 코디 전 품목 염색 불가.",
+      "details": [
+        "주요 구성: 키쿄 헤어 세트, 페로로지라 아이템, 인게임 히후미 생일 연출",
+        "제약 사항: 콜라보 코디 염색 불가, 커스텀 일러스트 의뢰 불가"
+      ],
+      "persona_impacts": [
+        {
+          "group": "cosmetic",
+          "impact": "buff",
+          "reason": "네코미미 스타일 키쿄 헤어 및 도트 퀄리티 추가 (염색 불가 유의)"
+        }
+      ],
+      "warnings": [
+        "염색 불가",
+        "커스텀 일러스트 불가"
+      ],
+      "cosmetic_meta": {
+        "image_urls": [],
+        "dyeable": false,
+        "tradable": true,
+        "shared_scope": "캐시 보관함 직업군 공유 기준"
+      },
+      "diff_from_prev": null
+    },
+    {
+      "id": "november-pcbang",
+      "baseScore": 46,
+      "metrics": { "views": 0, "comments": 0, "reactions": 0 },
+      "category": "pcbang",
+      "title": "11월 프리미엄 PC방 접속 보상 (45·60시간 카블/카화에큐 각 30개)",
+      "summary": "누적 45시간·60시간 달성 시 카르마 블랙 큐브 및 카르마 화이트 에디셔널 큐브 각 30개 지급.",
+      "details": [
+        "45시간 보상: 카르마 블랙 큐브 30개",
+        "60시간 보상: 카르마 화이트 에디셔널 큐브 30개"
+      ],
+      "persona_impacts": [
+        {
+          "group": "mid_spec",
+          "impact": "buff",
+          "reason": "교환 불가 장비 잠재 옵션 정리용 큐브 수급"
+        }
+      ],
+      "warnings": [
+        "카르마 (교불 장비 전용)",
+        "기간제 수령"
+      ],
+      "diff_from_prev": null
+    },
+    {
+      "id": "archive-skill-vfx-tooltips",
+      "baseScore": 22,
+      "metrics": { "views": 0, "comments": 0, "reactions": 0 },
+      "category": "archive",
+      "title": "공통·직업별 스킬 이펙트 어색함 수정 및 툴팁 문구 정리",
+      "summary": "전투 수치나 메커니즘 변화가 없는 시각 이펙트·텍스트 오탈자 정리.",
+      "details": [
+        "일부 직업 스킬 이펙트 출력 위치 수정",
+        "스킬 및 아이템 툴팁 설명 문구 정리",
+        "UI 미세 겹침 수정"
+      ],
+      "persona_impacts": [],
+      "warnings": [],
+      "diff_from_prev": null
+    },
+    {
+      "id": "archive-library-story",
+      "baseScore": 18,
+      "metrics": { "views": 0, "comments": 0, "reactions": 0 },
+      "category": "archive",
+      "title": "차원의 도서관 '사도의 서' 스토리 콘텐츠",
+      "summary": "스펙·경제 영향이 없는 스토리 콘텐츠 업데이트.",
+      "details": [
+        "차원의 도서관 신규 에피소드 '사도의 서' 열람 가능"
+      ],
+      "persona_impacts": [],
+      "warnings": [],
+      "diff_from_prev": null
+    }
+  ]
+}
