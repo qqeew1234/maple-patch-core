@@ -18,6 +18,7 @@ export function useFocusTracker(params: {
   const fadeTimerRef = useRef<number | null>(null);
   const activeItemRef = useRef<string | null>(null);
   const prevExpandedRef = useRef<string | null>(null);
+  const lastPointerRef = useRef<{ x: number; y: number } | null>(null);
 
   const activeItemId = expandedItemId ?? focusedItemId;
   activeItemRef.current = activeItemId;
@@ -60,13 +61,33 @@ export function useFocusTracker(params: {
     scheduleFadeOut();
   }, [scheduleFadeOut]);
 
-  // When a detail modal closes, schedule fade-out so highlight never sticks
+  // When a detail/overview modal closes, immediately focus whichever card is under the cursor
   useEffect(() => {
     if (prevExpandedRef.current !== null && expandedItemId === null) {
-      scheduleFadeOut();
+      const raf = window.requestAnimationFrame(() => {
+        const pt = lastPointerRef.current;
+        if (pt) {
+          for (const [id, el] of elementsRef.current.entries()) {
+            const rect = el.getBoundingClientRect();
+            if (
+              pt.x >= rect.left &&
+              pt.x <= rect.right &&
+              pt.y >= rect.top &&
+              pt.y <= rect.bottom
+            ) {
+              cancelFadeTimer();
+              setFocusedItemId(id);
+              return;
+            }
+          }
+        }
+        scheduleFadeOut();
+      });
+      prevExpandedRef.current = expandedItemId;
+      return () => window.cancelAnimationFrame(raf);
     }
     prevExpandedRef.current = expandedItemId;
-  }, [expandedItemId, scheduleFadeOut]);
+  }, [expandedItemId, cancelFadeTimer, scheduleFadeOut]);
 
   // Pick visible card closest to viewport center ONLY on initial load & user scroll
   useEffect(() => {
@@ -107,6 +128,11 @@ export function useFocusTracker(params: {
       });
     };
 
+    const onMouseMove = (e: MouseEvent) => {
+      lastActivityRef.current = Date.now();
+      lastPointerRef.current = { x: e.clientX, y: e.clientY };
+    };
+
     const onActivity = () => {
       lastActivityRef.current = Date.now();
     };
@@ -128,7 +154,7 @@ export function useFocusTracker(params: {
 
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll, { passive: true });
-    window.addEventListener("mousemove", onActivity, { passive: true });
+    window.addEventListener("mousemove", onMouseMove, { passive: true });
     window.addEventListener("keydown", onActivity, { passive: true });
     window.addEventListener("touchstart", onActivity, { passive: true });
     window.addEventListener("blur", onWindowBlur);
@@ -140,7 +166,7 @@ export function useFocusTracker(params: {
       if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
-      window.removeEventListener("mousemove", onActivity);
+      window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("keydown", onActivity);
       window.removeEventListener("touchstart", onActivity);
       window.removeEventListener("blur", onWindowBlur);

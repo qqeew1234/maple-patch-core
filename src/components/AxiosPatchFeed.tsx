@@ -37,7 +37,7 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
   const { activeItemId, registerElement, onCardEnter, onCardLeave } =
     useFocusTracker({
       patchId: patch.id,
-      expandedItemId,
+      expandedItemId: expandedItemId ?? (overviewOpen ? "__overview__" : null),
     });
 
   const rankedAll = useMemo(
@@ -195,10 +195,7 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
         open={overviewOpen}
         patch={patch}
         items={rankedAll}
-        onClose={() => {
-          setOverviewOpen(false);
-          onCardLeave();
-        }}
+        onClose={() => setOverviewOpen(false)}
         onSelectItem={(itemId) => {
           setOverviewOpen(false);
           setExpandedItemId(itemId);
