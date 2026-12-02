@@ -95,7 +95,7 @@ const canonicalUrl = new URL(
                   <span class="sr-only">패치 버전 선택</span>
                   <select
                     id="patch-version-select"
-                    class="rounded-lg border border-[var(--line)] bg-[var(--pill-bg)] px-2.5 py-1.5 text-xs font-medium ui-ink outline-none focus:border-[var(--accent)]"
+                    class="border-0 bg-transparent px-1 py-1 text-xs font-medium ui-ink-sub hover:ui-ink outline-none cursor-pointer"
                     onchange="if(this.value) window.location.href = this.value"
                   >
                     {patches.map((p) => (

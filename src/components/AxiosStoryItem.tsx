@@ -69,8 +69,8 @@ export function AxiosStoryItem({
               {CATEGORY_LABEL[item.category]}
             </span>
             {item.diff_from_prev && (
-              <span className="rounded px-1.5 py-0.5 text-[11px] font-medium border border-[var(--line)] bg-[var(--pill-bg)] ui-ink-sub">
-                수정 반영
+              <span className="text-[11px] font-medium ui-ink-muted">
+                · 수정 반영
               </span>
             )}
           </div>
@@ -133,12 +133,10 @@ export function AxiosStoryItem({
                   </span>
                 )}
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] ui-ink-sub">
                 {item.balance_analysis.structural_tags.map((tag, i) => (
-                  <span
-                    key={i}
-                    className="rounded-md border border-[var(--line)] px-2 py-0.5 text-[11px] ui-ink-sub"
-                  >
+                  <span key={i}>
+                    {i > 0 && <span className="mr-2 ui-ink-muted">·</span>}
                     {tag}
                   </span>
                 ))}
@@ -199,16 +197,14 @@ export function AxiosStoryItem({
                   return (
                     <div
                       key={idx}
-                      className={`flex items-start gap-2 rounded-lg px-2.5 py-1.5 text-xs ${
-                        matched
-                          ? "border border-[var(--accent)] bg-[var(--pill-bg)] ui-ink"
-                          : "border border-transparent ui-ink-sub"
+                      className={`flex items-start gap-2 py-0.5 text-xs ${
+                        matched ? "ui-ink font-medium" : "ui-ink-sub"
                       }`}
                     >
                       <span
-                        className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-semibold ${imp.toneClass}`}
+                        className={`shrink-0 text-[11px] font-semibold ${imp.toneClass}`}
                       >
-                        {imp.label}
+                        [{imp.label}]
                       </span>
                       <span>
                         <strong className="font-semibold ui-ink">{who}</strong> —{" "}
@@ -221,15 +217,13 @@ export function AxiosStoryItem({
             </div>
           )}
 
-          {/* Warnings (calm factual constraints) */}
+          {/* Warnings (borderless factual constraints) */}
           {item.warnings.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs">
-              <strong className="font-semibold ui-ink mr-1">주의 조건:</strong>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1 text-xs">
+              <strong className="font-semibold ui-ink">주의 조건:</strong>
               {item.warnings.map((w, idx) => (
-                <span
-                  key={idx}
-                  className="rounded-md border border-[var(--line)] bg-[var(--pill-bg)] px-2 py-0.5 text-[11px] ui-ink-sub"
-                >
+                <span key={idx} className="text-[12px] ui-ink-muted">
+                  {idx > 0 && <span className="mr-2">·</span>}
                   {w}
                 </span>
               ))}
@@ -320,7 +314,7 @@ export function AxiosStoryItem({
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--pill-bg)] px-3 py-1.5 text-xs font-semibold ui-ink hover:border-[var(--accent)] transition-colors cursor-pointer"
+                className="footer-ghost-btn inline-flex items-center gap-1 px-1.5 py-1 text-xs font-semibold cursor-pointer"
               >
                 <Send className="h-3 w-3" />
                 <span>등록</span>

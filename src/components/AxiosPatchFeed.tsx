@@ -146,26 +146,24 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
           {patch.title}
         </h1>
 
-        {/* Category Filter Strip */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+        {/* Borderless Category Filter Strip */}
+        <nav aria-label="카테고리 필터" className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1">
           {CATEGORY_FILTER_ORDER.map((c) => {
             const active = category === c.id;
             return (
               <button
                 key={c.id}
                 type="button"
+                data-active={active ? "true" : "false"}
                 onClick={() => setCategory(c.id)}
-                className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                  active
-                    ? "border-transparent bg-[var(--pill-active-bg)] text-[var(--pill-active-ink)]"
-                    : "border-[var(--line)] bg-[var(--pill-bg)] ui-ink-sub hover:ui-ink"
-                }`}
+                className="obs-trigger-btn inline-flex flex-col items-center gap-1 text-xs sm:text-[13px] font-semibold tracking-tight whitespace-nowrap cursor-pointer"
               >
-                {c.label}
+                <span className="leading-none">{c.label}</span>
+                <span className="obs-trigger-indicator" aria-hidden="true" />
               </button>
             );
           })}
-        </div>
+        </nav>
       </section>
 
       {/* Main Axios Feed: 1 col on mobile/tablet, 2 cols on desktop (Lead Story spans 2) */}
