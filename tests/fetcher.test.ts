@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
-import { parsePatchHtml } from "@/pipeline/fetcher";
+import { describe, expect, it, vi } from "vitest";
+import {
+  fetchLivePatchNoticeWithFallback,
+  parsePatchHtml,
+} from "@/pipeline/fetcher";
 
 const SAMPLE_HTML = `
 <!doctype html>
@@ -32,5 +35,89 @@ describe("parsePatchHtml", () => {
     expect(res1.imageUrls).toEqual(["https://maplestory.nexon.com/images/codi-kikyo.png"]);
     expect(res1.sha256).toBe(res2.sha256);
     expect(res1.sha256).toHaveLength(64);
+  });
+
+  it("preserves titleOverride and publishedAt for Nexon API se-contents fragments", () => {
+    const fragment = `
+      <div class="se-contents">
+        <p>[수정] 11월 24일 안내 문구가 변경되었습니다.</p>
+        <table>
+          <tr><th>항목</th><th>내용</th></tr>
+          <tr><td>보상</td><td>1,000 메포</td></tr>
+        </table>
+      </div>
+    `;
+    const res = parsePatchHtml(
+      fragment,
+      "https://maplestory.nexon.com/news/update/816",
+      {
+        titleOverride: "클라이언트 1.2.421 업데이트 안내",
+        publishedAt: "2026-11-19",
+        noticeId: 816,
+        source: "nexon-api",
+      },
+    );
+
+    expect(res.title).toBe("클라이언트 1.2.421 업데이트 안내");
+    expect(res.publishedAt).toBe("2026-11-19");
+    expect(res.noticeId).toBe(816);
+    expect(res.source).toBe("nexon-api");
+    expect(res.bodyText).toContain("| 보상 | 1,000 메포 |");
+    expect(res.revisionNotes.length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe("fetchLivePatchNoticeWithFallback", () => {
+  it("uses Nexon Open API when available", async () => {
+    const mockFetch = vi.fn<typeof fetch>(async () => {
+      return new Response(
+        JSON.stringify({
+          title: "클라이언트 1.2.421 업데이트 안내",
+          url: "https://maplestory.nexon.com/news/update/816",
+          contents: '<div class="se-contents"><p>API 본문</p></div>',
+          date: "2026-11-19T10:00+09:00",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+
+    const res = await fetchLivePatchNoticeWithFallback({
+      url: "https://maplestory.nexon.com/news/update/816",
+      apiKey: "valid_key",
+      fetchImpl: mockFetch,
+    });
+
+    expect(res.source).toBe("nexon-api");
+    expect(res.noticeId).toBe(816);
+    expect(res.bodyText).toContain("API 본문");
+  });
+
+  it("falls back to HTML crawling when Nexon Open API fails", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const mockFetch = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      if (url.includes("open.api.nexon.com")) {
+        return new Response("Too Many Requests", { status: 429 });
+      }
+      return new Response(SAMPLE_HTML, {
+        status: 200,
+        headers: { "Content-Type": "text/html; charset=utf-8" },
+      });
+    });
+
+    try {
+      const res = await fetchLivePatchNoticeWithFallback({
+        url: "https://maplestory.nexon.com/news/update/816",
+        apiKey: "rate_limited_key",
+        fetchImpl: mockFetch,
+      });
+
+      expect(res.source).toBe("html-crawl");
+      expect(res.title).toContain("1.2.421");
+      expect(res.bodyText).toContain("볼텍스 스피어");
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      warnSpy.mockRestore();
+    }
   });
 });

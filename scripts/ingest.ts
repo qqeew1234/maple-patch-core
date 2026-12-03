@@ -1,16 +1,26 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { fetchPatchNotice, loadRawNotice } from "@/pipeline/fetcher";
+import {
+  fetchLivePatchNoticeWithFallback,
+  fetchPatchNotice,
+  loadRawNotice,
+} from "@/pipeline/fetcher";
+import { extractVersionFromTitle } from "@/pipeline/nexonApi";
 import { analyzePatchWithGemini } from "@/pipeline/analyzer";
 import { PatchIndexSchema, type PatchIndexEntry } from "@/lib/schema";
 
 interface CliArgs {
   url?: string;
   file?: string;
-  version: string;
+  version?: string;
   server: "live" | "test";
   prev?: string;
   publishedAt: string;
+  dateExplicit: boolean;
+  latest: boolean;
+  noticeId?: number;
+  crawl: boolean;
+  model?: string;
   force: boolean;
   dryRun: boolean;
 }
@@ -30,15 +40,26 @@ function parseArgs(argv: string[]): CliArgs {
     }
   }
 
-  const version = String(map.get("version") ?? "");
+  const version =
+    typeof map.get("version") === "string" && String(map.get("version")).trim()
+      ? String(map.get("version")).trim()
+      : undefined;
   const server = (map.get("server") === "test" ? "test" : "live") as
     | "live"
     | "test";
-  if (!version) {
-    throw new Error(
-      "사용법: npm run ingest -- --url <URL>|--file <PATH> --version <1.2.421> [--server live|test] [--prev <id>] [--force] [--dry-run]",
-    );
+  const latest = Boolean(map.get("latest"));
+  const crawl = Boolean(map.get("crawl"));
+
+  let noticeId: number | undefined;
+  if (typeof map.get("notice-id") === "string") {
+    const parsed = Number(map.get("notice-id"));
+    if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+      throw new Error("--notice-id는 양의 정수여야 합니다.");
+    }
+    noticeId = parsed;
   }
+
+  const dateExplicit = typeof map.get("date") === "string";
 
   return {
     url: typeof map.get("url") === "string" ? String(map.get("url")) : undefined,
@@ -46,10 +67,17 @@ function parseArgs(argv: string[]): CliArgs {
     version,
     server,
     prev: typeof map.get("prev") === "string" ? String(map.get("prev")) : undefined,
-    publishedAt:
-      typeof map.get("date") === "string"
-        ? String(map.get("date"))
-        : new Date().toISOString().slice(0, 10),
+    publishedAt: dateExplicit
+      ? String(map.get("date"))
+      : new Date().toISOString().slice(0, 10),
+    dateExplicit,
+    latest,
+    noticeId,
+    crawl,
+    model:
+      typeof map.get("model") === "string" && String(map.get("model")).trim()
+        ? String(map.get("model")).trim()
+        : undefined,
     force: Boolean(map.get("force")),
     dryRun: Boolean(map.get("dry-run")),
   };
@@ -64,21 +92,61 @@ async function readIfExists(filePath: string): Promise<string | null> {
 }
 
 async function main() {
-  const args = parseArgs(process.argv.slice(2));
-  if (!args.url && !args.file) {
-    throw new Error("--url 또는 --file 중 하나는 반드시 지정해야 합니다.");
+  try {
+    process.loadEnvFile?.(".env");
+  } catch {
+    // .env not present; rely on process.env
   }
 
-  const patchId = `${args.version}-${args.server}`;
+  const args = parseArgs(process.argv.slice(2));
+  if (!args.url && !args.file && !args.latest && args.noticeId === undefined) {
+    throw new Error(
+      "사용법: npm run ingest -- (--latest | --notice-id <ID> | --url <URL> | --file <PATH>) [--version <1.2.421>] [--server live|test] [--prev <id>] [--crawl] [--force] [--dry-run]",
+    );
+  }
+
+  if (args.server === "test" && (args.latest || args.noticeId !== undefined)) {
+    throw new Error(
+      "Nexon Open API는 본섭 업데이트 공지만 제공합니다. 테섭(--server test)은 --url 또는 --file로 수집하세요.",
+    );
+  }
+
+  if (args.server === "test" && !args.url && !args.file) {
+    throw new Error("테섭(--server test)은 --url 또는 --file 중 하나를 지정해야 합니다.");
+  }
+
   const rawDir = path.resolve(process.cwd(), "data/raw");
   const patchesDir = path.resolve(process.cwd(), "data/patches");
   await mkdir(rawDir, { recursive: true });
   await mkdir(patchesDir, { recursive: true });
 
-  console.log(`[ingest] 패치 원문 수집 시작: ${patchId}`);
-  const fetched = args.url
-    ? await fetchPatchNotice(args.url)
-    : await loadRawNotice(args.file!, args.url);
+  console.log(`[ingest] 패치 원문 수집 시작 (server=${args.server})`);
+  const fetched = args.file
+    ? await loadRawNotice(args.file, args.url)
+    : args.server === "test"
+      ? await fetchPatchNotice(args.url!)
+      : await fetchLivePatchNoticeWithFallback({
+          url: args.url,
+          noticeId: args.noticeId,
+          latest: args.latest,
+          preferCrawl: args.crawl,
+        });
+
+  const version = args.version ?? extractVersionFromTitle(fetched.title) ?? undefined;
+  if (!version) {
+    throw new Error(
+      `공지 제목("${fetched.title}")에서 버전을 자동 추출하지 못했습니다. --version <1.2.xxx>를 명시해 주세요.`,
+    );
+  }
+
+  const patchId = `${version}-${args.server}`;
+  const publishedAt = args.dateExplicit
+    ? args.publishedAt
+    : (fetched.publishedAt ?? args.publishedAt);
+
+  console.log(
+    `[ingest] 수집 완료: ${patchId} (source=${fetched.source ?? "unknown"}, publishedAt=${publishedAt})`,
+  );
 
   const metaPath = path.join(rawDir, `${patchId}.meta.json`);
   const rawPath = path.join(rawDir, `${patchId}.txt`);
@@ -103,24 +171,21 @@ async function main() {
     prevRawText = await readIfExists(rawPath);
   }
 
+  const metaPayload: Record<string, unknown> = {
+    patchId,
+    source: fetched.source ?? "unknown",
+    noticeId: fetched.noticeId ?? null,
+    sourceUrl: fetched.sourceUrl,
+    title: fetched.title,
+    publishedAt,
+    sha256: fetched.sha256,
+    fetchedAt: fetched.fetchedAt,
+    revisionNotes: fetched.revisionNotes,
+    imageCount: fetched.imageUrls.length,
+  };
+
   await writeFile(rawPath, fetched.bodyText, "utf-8");
-  await writeFile(
-    metaPath,
-    JSON.stringify(
-      {
-        patchId,
-        sourceUrl: fetched.sourceUrl,
-        title: fetched.title,
-        sha256: fetched.sha256,
-        fetchedAt: fetched.fetchedAt,
-        revisionNotes: fetched.revisionNotes,
-        imageCount: fetched.imageUrls.length,
-      },
-      null,
-      2,
-    ),
-    "utf-8",
-  );
+  await writeFile(metaPath, JSON.stringify(metaPayload, null, 2), "utf-8");
 
   if (args.dryRun) {
     console.log(`[ingest] --dry-run 완료. 원문 스냅샷 저장됨: ${rawPath}`);
@@ -128,16 +193,27 @@ async function main() {
   }
 
   console.log(`[ingest] Gemini Structured Outputs 분석 요청 중...`);
-  const { patch, notes } = await analyzePatchWithGemini({
+  const { patch, notes, llm } = await analyzePatchWithGemini({
     rawText: fetched.bodyText,
-    version: args.version,
+    version,
     server: args.server,
     sourceUrl: fetched.sourceUrl,
     patchId,
-    publishedAt: args.publishedAt,
+    publishedAt,
     prevRawText,
     previousVersionId: args.prev ?? null,
+    model: args.model,
   });
+
+  console.log(
+    `[ingest] LLM 완료: requested=${llm.requestedModel}, modelVersion=${llm.modelVersion ?? "unknown"}, tier=${llm.tier} (${llm.routingReason}), tokens=${llm.usage.totalTokenCount ?? "?"} (in=${llm.usage.promptTokenCount ?? "?"}, out=${llm.usage.candidatesTokenCount ?? "?"}, thought=${llm.usage.thoughtsTokenCount ?? "?"})`,
+  );
+
+  await writeFile(
+    metaPath,
+    JSON.stringify({ ...metaPayload, llm }, null, 2),
+    "utf-8",
+  );
 
   for (const note of notes) {
     console.log(`  ${note}`);

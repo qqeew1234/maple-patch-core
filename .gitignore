@@ -8,10 +8,11 @@ dist/
 # Cloudflare Wrangler
 .wrangler/
 
-# Environment
+# Environment & Local Secrets
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+.dev.vars
 
 # OS / Editor
 .DS_Store

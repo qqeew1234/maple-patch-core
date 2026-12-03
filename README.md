@@ -23,11 +23,18 @@ npm run build    # 정적 빌드 (dist/)
 
 ## 새 패치 수집 & Gemini 요약
 
-`.env` 파일에 `GEMINI_API_KEY`를 설정한 뒤 실행합니다.
+- **본섭(`--server live`)**: `NEXON_OPEN_API_KEY`가 설정되어 있으면 Nexon Open API(`/maplestory/v1/notice-update`)를 우선 사용하고, API 키가 없거나 API 요청에 실패하면 자동으로 공식 홈페이지 HTML 크롤링으로 폴백합니다. (`--crawl`로 크롤링 강제 가능)
+- **테섭(`--server test`)**: Nexon Open API에서 테스트월드 공지를 제공하지 않으므로 기존대로 공식 테스트월드 URL 직접 크롤링을 사용합니다.
+- **Gemini 모델 자동 라우팅**: 기본 `gemini-3.8-flash`를 사용하며, 이전 버전 Diff가 없고 원문이 `12,000`자 이하(`GEMINI_SHORT_NOTICE_MAX_CHARS`)인 짧은 공지는 자동으로 `gemini-3.5-flash-lite`를 사용합니다. (`--model <모델명>`으로 강제 지정 가능)
 
 ```bash
+# 본섭 최신 업데이트 자동 수집 (버전·날짜 자동 추출)
+npm run ingest -- --latest
+# 본섭 특정 공지 ID 또는 URL 지정
+npm run ingest -- --notice-id 816
 npm run ingest -- --url https://maplestory.nexon.com/news/update/816 --version 1.2.421 --server live
-# 테섭과 비교(Diff)할 경우:
+# 테섭(크롤링) 및 본섭-테섭 비교(Diff)
+npm run ingest -- --url https://maplestory.nexon.com/Testworld/Update/xxx --version 1.2.422 --server test
 npm run ingest -- --url https://maplestory.nexon.com/news/update/816 --version 1.2.421 --server live --prev 1.2.421-test
 ```
 
@@ -36,8 +43,11 @@ npm run ingest -- --url https://maplestory.nexon.com/news/update/816 --version 1
 - **서비스 도메인**: `https://maplepatch.yunyun.page` ([wrangler.jsonc](wrangler.jsonc)의 `custom_domain: true`, `workers_dev: false`)
 - **사이트맵**: `https://maplepatch.yunyun.page/sitemap-index.xml` (구글 서치 콘솔·네이버 서치어드바이저에 등록)
 
-## Git Push 시 Cloudflare Workers 자동 배포
+## GitHub Actions 자동 배포 및 시크릿 설정
 
-- **Cloudflare Workers Builds**가 `qqeew1234/maple-patch-core` (`main` 브랜치)에 직접 연결되어 있습니다.
-- `main`에 `git push`하면 자동으로 `npm test && npm run build` → `npx wrangler deploy`가 실행되어 `https://maplepatch.yunyun.page`에 반영됩니다.
-- *(선택)* GitHub Actions에서 `Sync MapleStory Patch Notes` 워크플로우를 수동 실행하려면 저장소 Secrets에 `GEMINI_API_KEY`를 추가하세요.
+- `main`에 `git push`하면 [.github/workflows/deploy.yml](.github/workflows/deploy.yml)이 `npm test` → `npm run check` → `npm run build` → `npx wrangler deploy`를 실행해 `https://maplepatch.yunyun.page`에 자동 배포합니다.
+- `Sync MapleStory Patch Notes`([.github/workflows/sync-patches.yml](.github/workflows/sync-patches.yml)) 워크플로우가 매시간 정각(`0 * * * *`) 또는 수동 실행 시 본섭 최신 공지를 자동 체크하며, 새 패치가 커밋·푸시되면 자동으로 `deploy.yml`까지 이어서 실행됩니다.
+- **GitHub 저장소 Secrets 설정**:
+  - 배포용: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`
+  - 수집/분석용: `GEMINI_API_KEY`, `NEXON_OPEN_API_KEY` *(미등록·실패 시 HTML 크롤링 자동 폴백)*
+- 중복 배포를 방지하려면 Cloudflare 대시보드(`maple-patch-core` → `Settings` → `Builds`)의 기존 Git 연동(Workers Builds)은 연결 해제해 두세요.

@@ -1,15 +1,19 @@
 name: Sync MapleStory Patch Notes
 
 on:
+  schedule:
+    - cron: "0 * * * *"
   workflow_dispatch:
     inputs:
       url:
-        description: "공식 메이플스토리 패치노트 URL"
-        required: true
+        description: "공식 메이플스토리 패치노트 URL (본섭은 비워두면 최신 공지 자동 수집)"
+        required: false
+        default: ""
         type: string
       version:
-        description: "클라이언트 버전 (예: 1.2.422)"
-        required: true
+        description: "클라이언트 버전 (예: 1.2.422, 본섭 자동 수집 시 생략 가능)"
+        required: false
+        default: ""
         type: string
       server:
         description: "서버 구분 (live 또는 test)"
@@ -24,12 +28,18 @@ on:
         required: false
         type: string
 
+concurrency:
+  group: sync-patches
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
 jobs:
   ingest:
     runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -46,22 +56,45 @@ jobs:
       - name: Run Gemini patch ingestion
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-2.5-pro' }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.8-flash' }}
+          GEMINI_LITE_MODEL: ${{ vars.GEMINI_LITE_MODEL || 'gemini-3.5-flash-lite' }}
+          GEMINI_SHORT_NOTICE_MAX_CHARS: ${{ vars.GEMINI_SHORT_NOTICE_MAX_CHARS || '12000' }}
+          NEXON_OPEN_API_KEY: ${{ secrets.NEXON_OPEN_API_KEY }}
         run: |
-          PREV_ARG=""
-          if [ -n "${{ inputs.prev }}" ]; then
-            PREV_ARG="--prev ${{ inputs.prev }}"
+          SERVER="${{ inputs.server || 'live' }}"
+          ARGS="--server $SERVER"
+          if [ -n "${{ inputs.url }}" ]; then
+            ARGS="$ARGS --url ${{ inputs.url }}"
+          elif [ "$SERVER" = "live" ]; then
+            ARGS="$ARGS --latest"
           fi
-          npm run ingest -- --url "${{ inputs.url }}" --version "${{ inputs.version }}" --server "${{ inputs.server }}" $PREV_ARG
+          if [ -n "${{ inputs.version }}" ]; then
+            ARGS="$ARGS --version ${{ inputs.version }}"
+          fi
+          if [ -n "${{ inputs.prev }}" ]; then
+            ARGS="$ARGS --prev ${{ inputs.prev }}"
+          fi
+          npm run ingest -- $ARGS
 
       - name: Commit and push updated patch JSON
+        id: commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/
           if git diff --cached --quiet; then
             echo "변경된 패치 데이터가 없습니다."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
           else
-            git commit -m "chore(data): sync patch ${{ inputs.version }}-${{ inputs.server }}"
+            SERVER="${{ inputs.server || 'live' }}"
+            LABEL="${{ inputs.version || 'latest' }}-$SERVER"
+            git commit -m "chore(data): sync patch $LABEL"
             git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
+
+  deploy:
+    needs: ingest
+    if: needs.ingest.outputs.changed == 'true'
+    uses: ./.github/workflows/deploy.yml
+    secrets: inherit

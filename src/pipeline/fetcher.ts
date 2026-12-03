@@ -1,6 +1,13 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import * as cheerio from "cheerio";
+import {
+  extractNoticeIdFromUrl,
+  fetchUpdateNoticeDetail,
+  listUpdateNotices,
+} from "./nexonApi";
+
+export type NoticeSource = "nexon-api" | "html-crawl" | "local-file";
 
 export interface FetchedPatchNotice {
   sourceUrl: string;
@@ -10,7 +17,24 @@ export interface FetchedPatchNotice {
   imageUrls: string[];
   sha256: string;
   fetchedAt: string;
+  publishedAt?: string;
+  noticeId?: number;
+  source?: NoticeSource;
 }
+
+export interface ParsePatchHtmlOptions {
+  titleOverride?: string;
+  publishedAt?: string;
+  noticeId?: number;
+  source?: NoticeSource;
+}
+
+const CRAWL_HEADERS = {
+  "User-Agent":
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+  Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+  "Accept-Language": "ko-KR,ko;q=0.9",
+};
 
 function tableToMarkdown($: cheerio.CheerioAPI, tableEl: Parameters<typeof $>[0]): string {
   const rows: string[][] = [];
@@ -53,16 +77,22 @@ export function computeSha256(text: string): string {
   return createHash("sha256").update(text, "utf-8").digest("hex");
 }
 
-export function parsePatchHtml(html: string, sourceUrl: string): FetchedPatchNotice {
+export function parsePatchHtml(
+  html: string,
+  sourceUrl: string,
+  options: ParsePatchHtmlOptions = {},
+): FetchedPatchNotice {
   const $ = cheerio.load(html);
   $("script, style, noscript, iframe").remove();
 
   const title =
+    options.titleOverride?.trim() ||
     $(".qs_title, .notice_title, .board_title, h1, title")
       .first()
       .text()
       .replace(/\s+/g, " ")
-      .trim() || "메이플스토리 업데이트 공지";
+      .trim() ||
+    "메이플스토리 업데이트 공지";
 
   const root =
     $(".new_board_con, .board_view_con, .contents_wrap, article, main").first()
@@ -113,17 +143,18 @@ export function parsePatchHtml(html: string, sourceUrl: string): FetchedPatchNot
     imageUrls,
     sha256: computeSha256(rawText),
     fetchedAt: new Date().toISOString(),
+    ...(options.publishedAt ? { publishedAt: options.publishedAt } : {}),
+    ...(options.noticeId !== undefined ? { noticeId: options.noticeId } : {}),
+    source: options.source ?? "html-crawl",
   };
 }
 
-export async function fetchPatchNotice(url: string): Promise<FetchedPatchNotice> {
-  const res = await fetch(url, {
-    headers: {
-      "User-Agent":
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-      Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-      "Accept-Language": "ko-KR,ko;q=0.9",
-    },
+export async function fetchPatchNotice(
+  url: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<FetchedPatchNotice> {
+  const res = await fetchImpl(url, {
+    headers: CRAWL_HEADERS,
   });
 
   if (!res.ok) {
@@ -131,7 +162,113 @@ export async function fetchPatchNotice(url: string): Promise<FetchedPatchNotice>
   }
 
   const html = await res.text();
-  return parsePatchHtml(html, url);
+  return parsePatchHtml(html, url, { source: "html-crawl" });
+}
+
+export async function fetchPatchNoticeFromApi(options?: {
+  noticeId?: number;
+  apiKey?: string;
+  fetchImpl?: typeof fetch;
+}): Promise<FetchedPatchNotice> {
+  const fetchImpl = options?.fetchImpl ?? fetch;
+  let targetId = options?.noticeId;
+
+  if (targetId === undefined) {
+    const notices = await listUpdateNotices(options?.apiKey, fetchImpl);
+    if (notices.length === 0) {
+      throw new Error("Nexon Open API 업데이트 공지 목록이 비어 있습니다.");
+    }
+    targetId = notices[0].notice_id;
+  }
+
+  const detail = await fetchUpdateNoticeDetail(targetId, options?.apiKey, fetchImpl);
+  const publishedAt = detail.date ? detail.date.slice(0, 10) : undefined;
+
+  return parsePatchHtml(detail.contents, detail.url, {
+    titleOverride: detail.title,
+    publishedAt,
+    noticeId: targetId,
+    source: "nexon-api",
+  });
+}
+
+export async function fetchLatestLiveNoticeUrlViaCrawl(
+  fetchImpl: typeof fetch = fetch,
+): Promise<string> {
+  const listUrl = "https://maplestory.nexon.com/News/Update";
+  const res = await fetchImpl(listUrl, {
+    headers: CRAWL_HEADERS,
+  });
+  if (!res.ok) {
+    throw new Error(`업데이트 목록 페이지 요청 실패 (${res.status}): ${listUrl}`);
+  }
+
+  const html = await res.text();
+  const $ = cheerio.load(html);
+  let found: string | null = null;
+  $("a[href]").each((_, el) => {
+    if (found) return;
+    const href = $(el).attr("href");
+    if (!href) return;
+    const resolved = resolveUrl(href.trim(), listUrl);
+    if (extractNoticeIdFromUrl(resolved) !== null) {
+      found = resolved;
+    }
+  });
+
+  if (!found) {
+    throw new Error("업데이트 목록 페이지에서 최신 공지 링크를 찾지 못했습니다.");
+  }
+  return found;
+}
+
+export interface FetchLiveNoticeOptions {
+  url?: string;
+  noticeId?: number;
+  latest?: boolean;
+  preferCrawl?: boolean;
+  apiKey?: string;
+  fetchImpl?: typeof fetch;
+}
+
+export async function fetchLivePatchNoticeWithFallback(
+  options: FetchLiveNoticeOptions,
+): Promise<FetchedPatchNotice> {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const resolvedNoticeId =
+    options.noticeId ??
+    (options.url ? (extractNoticeIdFromUrl(options.url) ?? undefined) : undefined);
+
+  if (!options.preferCrawl && (options.latest || resolvedNoticeId !== undefined)) {
+    try {
+      return await fetchPatchNoticeFromApi({
+        noticeId: resolvedNoticeId,
+        apiKey: options.apiKey,
+        fetchImpl,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.warn(
+        `[fetcher] Nexon Open API 사용 불가 (${message}) — HTML 크롤링으로 폴백합니다.`,
+      );
+    }
+  }
+
+  let targetUrl =
+    options.url ??
+    (resolvedNoticeId !== undefined
+      ? `https://maplestory.nexon.com/news/update/${resolvedNoticeId}`
+      : undefined);
+
+  if (!targetUrl && options.latest) {
+    targetUrl = await fetchLatestLiveNoticeUrlViaCrawl(fetchImpl);
+  }
+
+  if (!targetUrl) {
+    throw new Error("수집할 공지 URL 또는 notice_id를 확인할 수 없습니다.");
+  }
+
+  return fetchPatchNotice(targetUrl, fetchImpl);
 }
 
 export async function loadRawNotice(
@@ -140,7 +277,7 @@ export async function loadRawNotice(
 ): Promise<FetchedPatchNotice> {
   const content = await readFile(filePath, "utf-8");
   if (filePath.endsWith(".html") || content.trimStart().startsWith("<")) {
-    return parsePatchHtml(content, sourceUrl);
+    return parsePatchHtml(content, sourceUrl, { source: "local-file" });
   }
   const normalized = content.replace(/\r\n/g, "\n").trim();
   const lines = normalized.split("\n");
@@ -157,5 +294,6 @@ export async function loadRawNotice(
     imageUrls: [],
     sha256: computeSha256(normalized),
     fetchedAt: new Date().toISOString(),
+    source: "local-file",
   };
 }
