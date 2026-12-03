@@ -459,7 +459,7 @@ export function ModalDialogShell({
       role="dialog"
       aria-modal="true"
       aria-labelledby={currentSlide.labelledBy}
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#13284a]/35 dark:bg-[#050a18]/72 backdrop-blur-sm px-3 sm:px-20 md:px-28 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:py-10"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#13284a]/35 dark:bg-[#050a18]/72 backdrop-blur-sm px-3 sm:px-20 md:px-28 lg:px-36 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:py-10"
     >
       {/* Full-height gradient + hairline left click strip for landscape & desktop */}
       {hasNav && (

@@ -500,14 +500,7 @@ html[data-modal-open="true"] #site-header {
   transition: opacity 120ms ease-out;
 }
 
-.modal-deck-track[data-sliding="next"] .modal-deck-slot-next,
-.modal-deck-track[data-sliding="next"] .modal-deck-slot-next2 {
-  opacity: 1;
-  visibility: visible;
-}
-
-.modal-deck-track[data-sliding="prev"] .modal-deck-slot-prev,
-.modal-deck-track[data-sliding="prev"] .modal-deck-slot-prev2 {
+.modal-deck-track[data-sliding] .modal-deck-slot-preview {
   opacity: 1;
   visibility: visible;
 }
