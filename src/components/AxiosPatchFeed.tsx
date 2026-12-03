@@ -125,6 +125,11 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
     [currentSlideIndex, buildSlideAt],
   );
 
+  const prevPrevSlide = useMemo(
+    () => (currentSlideIndex > 1 ? buildSlideAt(currentSlideIndex - 2) : null),
+    [currentSlideIndex, buildSlideAt],
+  );
+
   const prevSlide = useMemo(
     () => (currentSlideIndex > 0 ? buildSlideAt(currentSlideIndex - 1) : null),
     [currentSlideIndex, buildSlideAt],
@@ -134,6 +139,14 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
     () =>
       currentSlideIndex >= 0 && currentSlideIndex < slides.length - 1
         ? buildSlideAt(currentSlideIndex + 1)
+        : null,
+    [currentSlideIndex, slides.length, buildSlideAt],
+  );
+
+  const nextNextSlide = useMemo(
+    () =>
+      currentSlideIndex >= 0 && currentSlideIndex < slides.length - 2
+        ? buildSlideAt(currentSlideIndex + 2)
         : null,
     [currentSlideIndex, slides.length, buildSlideAt],
   );
@@ -305,12 +318,14 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
         )}
       </section>
 
-      {/* Unified 3-Slot Card Deck Modal (Overview + Detail Items) */}
+      {/* Unified Directional 5-Slot Card Deck Modal (Overview + Detail Items) */}
       <ModalDialogShell
         open={isAnyModalOpen}
         currentSlide={currentSlide}
+        prevPrevSlide={prevPrevSlide}
         prevSlide={prevSlide}
         nextSlide={nextSlide}
+        nextNextSlide={nextNextSlide}
         currentIndex={currentSlideIndex >= 0 ? currentSlideIndex + 1 : undefined}
         totalCount={slides.length}
         onClose={handleCloseModal}

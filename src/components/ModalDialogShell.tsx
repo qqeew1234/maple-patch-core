@@ -30,8 +30,10 @@ export interface ModalSlideData {
 interface ModalDialogShellProps {
   open: boolean;
   currentSlide: ModalSlideData | null;
+  prevPrevSlide?: ModalSlideData | null;
   prevSlide?: ModalSlideData | null;
   nextSlide?: ModalSlideData | null;
+  nextNextSlide?: ModalSlideData | null;
   currentIndex?: number;
   totalCount?: number;
   onClose: () => void;
@@ -42,8 +44,10 @@ interface ModalDialogShellProps {
 export function ModalDialogShell({
   open,
   currentSlide,
+  prevPrevSlide = null,
   prevSlide = null,
   nextSlide = null,
+  nextNextSlide = null,
   currentIndex,
   totalCount,
   onClose,
@@ -66,11 +70,11 @@ export function ModalDialogShell({
   const hasPrev = Boolean(onCommitPrev && prevSlide);
   const hasNext = Boolean(onCommitNext && nextSlide);
 
-  const setTrackSliding = useCallback((sliding: boolean) => {
+  const setTrackSliding = useCallback((direction: "prev" | "next" | null) => {
     const track = trackRef.current;
     if (!track) return;
-    if (sliding) {
-      track.setAttribute("data-sliding", "true");
+    if (direction) {
+      track.setAttribute("data-sliding", direction);
     } else {
       track.removeAttribute("data-sliding");
     }
@@ -106,12 +110,12 @@ export function ModalDialogShell({
           window.clearTimeout(cancelHideTimerRef.current);
         }
         if (prefersReducedMotion) {
-          setTrackSliding(false);
+          setTrackSliding(null);
           return;
         }
         cancelHideTimerRef.current = window.setTimeout(() => {
           cancelHideTimerRef.current = null;
-          setTrackSliding(false);
+          setTrackSliding(null);
         }, CANCEL_DURATION_MS);
       };
 
@@ -139,15 +143,15 @@ export function ModalDialogShell({
       if (prefersReducedMotion) {
         track.style.transition = "none";
         track.style.transform = "translate3d(0, 0, 0)";
-        setTrackSliding(false);
+        setTrackSliding(null);
         if (action === "prev") onCommitPrev?.();
         else onCommitNext?.();
         return;
       }
 
       clearPendingAnimation();
-      setTrackSliding(true);
-      // Force layout flush so the adjacent card is painted before the slide transition starts
+      setTrackSliding(action);
+      // Force layout flush so the adjacent cards in the target direction are painted before the slide starts
       void track.offsetWidth;
       isAnimatingRef.current = true;
 
@@ -199,7 +203,7 @@ export function ModalDialogShell({
       trackRef.current.style.transition = "none";
       trackRef.current.style.transform = "translate3d(0, 0, 0)";
     }
-    setTrackSliding(false);
+    setTrackSliding(null);
     if (scrollRef.current) {
       scrollRef.current.scrollTop = 0;
     }
@@ -236,7 +240,6 @@ export function ModalDialogShell({
         cancelHideTimerRef.current = null;
       }
       setShowSwipeHint(false);
-      setTrackSliding(true);
     },
     onCommit: animateTo,
   });
@@ -305,17 +308,21 @@ export function ModalDialogShell({
 
   const renderCard = (
     slide: ModalSlideData,
-    mode: "current" | "prev" | "next",
+    mode: "prev2" | "prev" | "current" | "next" | "next2",
   ) => {
     const isCurrent = mode === "current";
-    const slotIndex =
-      typeof currentIndex === "number"
-        ? mode === "prev"
-          ? currentIndex - 1
+    const offsetDelta =
+      mode === "prev2"
+        ? -2
+        : mode === "prev"
+          ? -1
           : mode === "next"
-            ? currentIndex + 1
-            : currentIndex
-        : undefined;
+            ? 1
+            : mode === "next2"
+              ? 2
+              : 0;
+    const slotIndex =
+      typeof currentIndex === "number" ? currentIndex + offsetDelta : undefined;
     const slotHasPrev =
       typeof slotIndex === "number" ? slotIndex > 1 : hasPrev;
     const slotHasNext =
@@ -324,22 +331,28 @@ export function ModalDialogShell({
         : hasNext;
 
     const slotStyle =
-      mode === "prev"
-        ? { transform: `translate3d(calc(-100% - ${CARD_GAP_PX}px), 0, 0)` }
-        : mode === "next"
-          ? { transform: `translate3d(calc(100% + ${CARD_GAP_PX}px), 0, 0)` }
-          : undefined;
+      mode === "prev2"
+        ? { transform: `translate3d(calc(-200% - ${CARD_GAP_PX * 2}px), 0, 0)` }
+        : mode === "prev"
+          ? { transform: `translate3d(calc(-100% - ${CARD_GAP_PX}px), 0, 0)` }
+          : mode === "next"
+            ? { transform: `translate3d(calc(100% + ${CARD_GAP_PX}px), 0, 0)` }
+            : mode === "next2"
+              ? {
+                  transform: `translate3d(calc(200% + ${CARD_GAP_PX * 2}px), 0, 0)`,
+                }
+              : undefined;
+
+    const previewDirClass = isCurrent
+      ? ""
+      : `pointer-events-none select-none modal-deck-slot-preview modal-deck-slot-${mode}`;
 
     return (
       <div
         key={`${mode}-${slide.key}`}
         aria-hidden={!isCurrent || undefined}
         style={slotStyle}
-        className={`absolute inset-0 w-full h-full ${
-          isCurrent
-            ? ""
-            : "pointer-events-none select-none modal-deck-slot-preview"
-        }`}
+        className={`absolute inset-0 w-full h-full ${previewDirClass}`}
       >
         <div
           ref={isCurrent ? ringRef : undefined}
@@ -503,9 +516,11 @@ export function ModalDialogShell({
           ref={trackRef}
           className="modal-deck-track relative w-full h-full will-change-transform"
         >
+          {prevPrevSlide && renderCard(prevPrevSlide, "prev2")}
           {prevSlide && renderCard(prevSlide, "prev")}
           {renderCard(currentSlide, "current")}
           {nextSlide && renderCard(nextSlide, "next")}
+          {nextNextSlide && renderCard(nextNextSlide, "next2")}
         </div>
       </div>
     </div>,

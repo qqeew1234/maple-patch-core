@@ -192,6 +192,8 @@ export function useModalDeckSwipe({
       if (track) {
         const stageWidth = getStageWidth();
         const offset = computeDampedDragX(dx, hasPrev, hasNext, stageWidth + 16);
+        if (offset < 0) track.setAttribute("data-sliding", "next");
+        else if (offset > 0) track.setAttribute("data-sliding", "prev");
         track.style.transform = `translate3d(${offset}px, 0, 0)`;
       }
     };
@@ -282,6 +284,8 @@ export function useModalDeckSwipe({
       if (track) {
         const stageWidth = getStageWidth();
         const offset = computeDampedDragX(dx, hasPrev, hasNext, stageWidth + 16);
+        if (offset < 0) track.setAttribute("data-sliding", "next");
+        else if (offset > 0) track.setAttribute("data-sliding", "prev");
         track.style.transform = `translate3d(${offset}px, 0, 0)`;
       }
     };
