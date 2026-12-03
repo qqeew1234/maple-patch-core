@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
-import { useFocusTracker } from "@/lib/focusTracker";
+import { useMemo, useState } from "react";
+import { sortPatchItemsByBaseScore } from "@/algorithms/patchScoring";
 import { CATEGORY_FILTER_ORDER } from "@/lib/labels";
-import { rankPatchItems } from "@/lib/ranking";
-import type { Category, FocusMetrics, PatchSummary } from "@/lib/schema";
+import type { Category, PatchSummary } from "@/lib/schema";
 import { AxiosStoryItem } from "./AxiosStoryItem";
 import { PatchDetailModal } from "./PatchDetailModal";
 import { PatchOverviewModal } from "./PatchOverviewModal";
@@ -13,46 +12,26 @@ interface AxiosPatchFeedProps {
 
 export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
   const [category, setCategory] = useState<Category | "all">("all");
-  const [remoteMetrics, setRemoteMetrics] = useState<
-    Record<string, FocusMetrics>
-  >({});
+  const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
   const [overviewOpen, setOverviewOpen] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    fetch(`/api/focus?patchId=${encodeURIComponent(patch.id)}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { items?: Record<string, FocusMetrics> } | null) => {
-        if (!cancelled && data?.items) {
-          setRemoteMetrics(data.items);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [patch.id]);
+  const activeItemId =
+    expandedItemId ?? (overviewOpen ? "__overview__" : hoveredItemId);
 
-  const { activeItemId, registerElement, onCardEnter, onCardLeave } =
-    useFocusTracker({
-      patchId: patch.id,
-      expandedItemId: expandedItemId ?? (overviewOpen ? "__overview__" : null),
-    });
-
-  const rankedAll = useMemo(
-    () => rankPatchItems(patch.items, remoteMetrics),
-    [patch.items, remoteMetrics],
+  const sortedAll = useMemo(
+    () => sortPatchItemsByBaseScore(patch.items),
+    [patch.items],
   );
 
   const filtered = useMemo(() => {
-    if (category === "all") return rankedAll;
-    return rankedAll.filter((item) => item.category === category);
-  }, [rankedAll, category]);
+    if (category === "all") return sortedAll;
+    return sortedAll.filter((item) => item.category === category);
+  }, [sortedAll, category]);
 
   const expandedItem = useMemo(
-    () => rankedAll.find((i) => i.id === expandedItemId) ?? null,
-    [rankedAll, expandedItemId],
+    () => sortedAll.find((i) => i.id === expandedItemId) ?? null,
+    [sortedAll, expandedItemId],
   );
 
   return (
@@ -116,12 +95,11 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {category === "all" && (
           <article
-            ref={(el) => registerElement("__overview__", el)}
             data-focused={
               overviewOpen || activeItemId === "__overview__" ? "true" : "false"
             }
-            onMouseEnter={() => onCardEnter("__overview__")}
-            onMouseLeave={() => onCardLeave()}
+            onMouseEnter={() => setHoveredItemId("__overview__")}
+            onMouseLeave={() => setHoveredItemId(null)}
             onClick={(e) => {
               e.currentTarget.blur();
               setOverviewOpen(true);
@@ -180,9 +158,8 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
               key={item.id}
               item={item}
               isFocused={activeItemId === item.id}
-              registerRef={registerElement}
               onHoverChange={(hovered) =>
-                hovered ? onCardEnter(item.id) : onCardLeave()
+                setHoveredItemId(hovered ? item.id : null)
               }
               onOpenDetail={() => setExpandedItemId(item.id)}
             />
@@ -194,7 +171,7 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
       <PatchOverviewModal
         open={overviewOpen}
         patch={patch}
-        items={rankedAll}
+        items={sortedAll}
         onClose={() => setOverviewOpen(false)}
         onSelectItem={(itemId) => {
           setOverviewOpen(false);

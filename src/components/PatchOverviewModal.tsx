@@ -1,13 +1,12 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { CATEGORY_LABEL } from "@/lib/labels";
-import type { RankedPatchItem } from "@/lib/ranking";
-import type { PatchSummary } from "@/lib/schema";
+import type { PatchItem, PatchSummary } from "@/lib/schema";
 
 interface PatchOverviewModalProps {
   open: boolean;
   patch: PatchSummary;
-  items: RankedPatchItem[];
+  items: PatchItem[];
   onClose: () => void;
   onSelectItem: (itemId: string) => void;
 }

@@ -6,10 +6,10 @@ import {
   PERSONA_GROUP_LABEL,
   formatKrw,
 } from "@/lib/labels";
-import type { RankedPatchItem } from "@/lib/ranking";
+import type { PatchItem } from "@/lib/schema";
 
 interface PatchDetailModalProps {
-  item: RankedPatchItem | null;
+  item: PatchItem | null;
   sourceUrl: string;
   onClose: () => void;
 }

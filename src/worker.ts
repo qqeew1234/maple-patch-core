@@ -1,3 +1,5 @@
+import { VIEWERSHIP_CONFIG } from "./algorithms/viewership";
+
 interface D1PreparedStatementLike {
   bind(...values: unknown[]): D1PreparedStatementLike;
   all<T = Record<string, unknown>>(): Promise<{ results?: T[] }>;
@@ -14,10 +16,10 @@ interface Env {
 }
 
 const SAFE_ID = /^[a-zA-Z0-9._-]{1,64}$/;
-const MIN_SEC = 3;
-const MAX_SEC = 120;
-const MAX_ITEMS_PER_BEACON = 30;
-const MAX_BODY_BYTES = 4096;
+const MIN_SEC = VIEWERSHIP_CONFIG.minFocusSeconds;
+const MAX_SEC = VIEWERSHIP_CONFIG.maxFocusSecondsPerSession;
+const MAX_ITEMS_PER_BEACON = VIEWERSHIP_CONFIG.maxItemsPerBeacon;
+const MAX_BODY_BYTES = VIEWERSHIP_CONFIG.maxBeaconBodyBytes;
 
 interface FocusRow {
   item_id: string;

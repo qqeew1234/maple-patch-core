@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MAX_FOCUS_SECONDS_PER_SESSION, MIN_FOCUS_SECONDS } from "./ranking";
+import { VIEWERSHIP_CONFIG } from "../algorithms/viewership";
 
-const IDLE_TIMEOUT_MS = 30_000;
-const FOCUS_FADE_MS = 2_500;
+const IDLE_TIMEOUT_MS = VIEWERSHIP_CONFIG.idleTimeoutMs;
+const FOCUS_FADE_MS = VIEWERSHIP_CONFIG.focusFadeMs;
+const MIN_FOCUS_SECONDS = VIEWERSHIP_CONFIG.minFocusSeconds;
+const MAX_FOCUS_SECONDS_PER_SESSION =
+  VIEWERSHIP_CONFIG.maxFocusSecondsPerSession;
 
 export function useFocusTracker(params: {
   patchId: string;
@@ -96,13 +99,18 @@ export function useFocusTracker(params: {
 
     const pickCentered = () => {
       const vh = window.innerHeight;
-      const centerY = vh * 0.45;
+      const centerY = vh * VIEWERSHIP_CONFIG.viewportCenterRatio;
       let bestId: string | null = null;
       let bestDist = Infinity;
 
       for (const [id, el] of elementsRef.current.entries()) {
         const rect = el.getBoundingClientRect();
-        if (rect.bottom < vh * 0.1 || rect.top > vh * 0.9) continue;
+        if (
+          rect.bottom < vh * VIEWERSHIP_CONFIG.viewportVisibleMinRatio ||
+          rect.top > vh * VIEWERSHIP_CONFIG.viewportVisibleMaxRatio
+        ) {
+          continue;
+        }
         const elCenter = rect.top + rect.height / 2;
         const dist = Math.abs(elCenter - centerY);
         if (dist < bestDist) {

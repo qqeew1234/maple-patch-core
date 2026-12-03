@@ -1,19 +1,7 @@
+import { BUGFIX_PROMOTION } from "../algorithms/patchScoring";
 import { PatchSummarySchema, type PatchItem, type PatchSummary } from "@/lib/schema";
 
-export const BUGFIX_PROMOTION_KEYWORDS = [
-  "타수",
-  "발동",
-  "크리티컬 확률",
-  "최종 데미지",
-  "스킬 해제",
-  "부활",
-  "클라이언트 종료",
-  "튕김",
-  "보스 패턴",
-  "옥션",
-  "환불",
-  "오차감",
-] as const;
+export const BUGFIX_PROMOTION_KEYWORDS = BUGFIX_PROMOTION.keywords;
 
 export interface ValidationResult {
   patch: PatchSummary;
@@ -68,12 +56,12 @@ export function validateAndNormalizePatch(raw: unknown): ValidationResult {
     }
 
     // Ensure critical bugfixes are never buried with low baseScore
-    if (next.baseScore < 75 && hasBugfixImpactKeyword(next)) {
+    if (next.baseScore < BUGFIX_PROMOTION.minBaseScore && hasBugfixImpactKeyword(next)) {
       notes.push(
-        `[오류수정 기본점수 보정] ${next.id}: baseScore ${next.baseScore} → 75`,
+        `[오류수정 기본점수 보정] ${next.id}: baseScore ${next.baseScore} → ${BUGFIX_PROMOTION.minBaseScore}`,
       );
-      next.baseScore = 75;
-      next.category = "bugfix_impact";
+      next.baseScore = BUGFIX_PROMOTION.minBaseScore;
+      next.category = BUGFIX_PROMOTION.targetCategory;
     }
 
     return next;

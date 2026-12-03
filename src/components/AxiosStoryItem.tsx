@@ -4,12 +4,11 @@ import {
   PERSONA_GROUP_LABEL,
   formatKrw,
 } from "@/lib/labels";
-import type { RankedPatchItem } from "@/lib/ranking";
+import type { PatchItem } from "@/lib/schema";
 
 interface AxiosStoryItemProps {
-  item: RankedPatchItem;
+  item: PatchItem;
   isFocused: boolean;
-  registerRef: (id: string, el: HTMLElement | null) => void;
   onHoverChange: (hovered: boolean) => void;
   onOpenDetail: () => void;
 }
@@ -17,7 +16,6 @@ interface AxiosStoryItemProps {
 export function AxiosStoryItem({
   item,
   isFocused,
-  registerRef,
   onHoverChange,
   onOpenDetail,
 }: AxiosStoryItemProps) {
@@ -30,7 +28,6 @@ export function AxiosStoryItem({
   return (
     <article
       id={`item-${item.id}`}
-      ref={(el) => registerRef(item.id, el)}
       data-focused={isFocused ? "true" : "false"}
       onMouseEnter={() => onHoverChange(true)}
       onMouseLeave={() => onHoverChange(false)}

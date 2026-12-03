@@ -1,7 +1,9 @@
+import { VIEWERSHIP_CONFIG } from "../algorithms/viewership";
 import type { FocusMetrics, PatchItem } from "./schema";
 
-export const MIN_FOCUS_SECONDS = 3;
-export const MAX_FOCUS_SECONDS_PER_SESSION = 120;
+export const MIN_FOCUS_SECONDS = VIEWERSHIP_CONFIG.minFocusSeconds;
+export const MAX_FOCUS_SECONDS_PER_SESSION =
+  VIEWERSHIP_CONFIG.maxFocusSecondsPerSession;
 
 export interface RankedPatchItem extends PatchItem {
   effectiveMetrics: FocusMetrics;
@@ -10,8 +12,12 @@ export interface RankedPatchItem extends PatchItem {
 }
 
 export function computeFocusScore(metrics: FocusMetrics): number {
-  const secScore = Math.log10(Math.max(0, metrics.focusSeconds) + 1) * 10;
-  const viewScore = Math.log10(Math.max(0, metrics.focusViews) + 1) * 8;
+  const secScore =
+    Math.log10(Math.max(0, metrics.focusSeconds) + 1) *
+    VIEWERSHIP_CONFIG.secondsLogWeight;
+  const viewScore =
+    Math.log10(Math.max(0, metrics.focusViews) + 1) *
+    VIEWERSHIP_CONFIG.viewsLogWeight;
   return Math.round((secScore + viewScore) * 100) / 100;
 }
 
