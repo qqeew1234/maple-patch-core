@@ -222,16 +222,141 @@ export function useModalDeckSwipe({
       }
     };
 
+    // Desktop mouse horizontal drag swipe
+    const mouseState: TouchTrackState = {
+      active: false,
+      startX: 0,
+      startY: 0,
+      startTime: 0,
+      axis: null,
+      lastDx: 0,
+      lastDy: 0,
+    };
+
+    const onMouseDown = (e: MouseEvent) => {
+      if (isAnimatingRef.current || e.button !== 0) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("button, a, input, textarea, select")) return;
+      mouseState.active = true;
+      mouseState.startX = e.clientX;
+      mouseState.startY = e.clientY;
+      mouseState.startTime = Date.now();
+      mouseState.axis = null;
+      mouseState.lastDx = 0;
+      mouseState.lastDy = 0;
+    };
+
+    const onMouseMove = (e: MouseEvent) => {
+      if (!mouseState.active || isAnimatingRef.current) return;
+      const dx = e.clientX - mouseState.startX;
+      const dy = e.clientY - mouseState.startY;
+      mouseState.lastDx = dx;
+      mouseState.lastDy = dy;
+
+      if (mouseState.axis === null) {
+        if (Math.hypot(dx, dy) < SWIPE_CONFIG.LOCK_DISTANCE_PX) return;
+        mouseState.axis =
+          Math.abs(dx) > Math.abs(dy) * SWIPE_CONFIG.HORIZONTAL_LOCK_RATIO
+            ? "horizontal"
+            : "vertical";
+        if (mouseState.axis === "vertical") {
+          mouseState.active = false;
+          return;
+        }
+        callbacksRef.current.onDragStart?.();
+        if (trackRef.current) {
+          trackRef.current.style.transition = "none";
+        }
+      }
+
+      if (mouseState.axis !== "horizontal") return;
+      e.preventDefault();
+      window.getSelection()?.removeAllRanges();
+
+      const track = trackRef.current;
+      if (track) {
+        const stageWidth = stage.clientWidth || 360;
+        const offset = computeDampedDragX(dx, hasPrev, hasNext, stageWidth + 16);
+        track.style.transform = `translate3d(${offset}px, 0, 0)`;
+      }
+    };
+
+    const finishMouseDrag = () => {
+      if (!mouseState.active) return;
+      const { axis, lastDx, lastDy, startTime } = mouseState;
+      mouseState.active = false;
+      if (axis !== "horizontal") return;
+
+      const stageWidth = stage.clientWidth || 360;
+      const elapsedMs = Math.max(1, Date.now() - startTime);
+      const decision = evaluateSwipeGesture({
+        dx: lastDx,
+        dy: lastDy,
+        elapsedMs,
+        containerWidth: stageWidth,
+        axis,
+        hasPrev,
+        hasNext,
+      });
+      callbacksRef.current.onCommit(decision ?? "cancel");
+    };
+
+    // Trackpad horizontal wheel swipe
+    let wheelAccumX = 0;
+    let wheelResetTimer: number | null = null;
+    let wheelCooldownUntil = 0;
+
+    const onWheel = (e: WheelEvent) => {
+      const absX = Math.abs(e.deltaX);
+      const absY = Math.abs(e.deltaY);
+      if (absX <= absY * 1.6 || absX < 8) return;
+
+      if (e.cancelable) e.preventDefault();
+
+      const now = Date.now();
+      if (isAnimatingRef.current || now < wheelCooldownUntil) return;
+
+      wheelAccumX += e.deltaX;
+      if (wheelResetTimer !== null) window.clearTimeout(wheelResetTimer);
+      wheelResetTimer = window.setTimeout(() => {
+        wheelAccumX = 0;
+        wheelResetTimer = null;
+      }, 160);
+
+      if (Math.abs(wheelAccumX) >= 70) {
+        const direction: SwipeDirection = wheelAccumX > 0 ? "next" : "prev";
+        wheelAccumX = 0;
+        wheelCooldownUntil = now + 450;
+        if (
+          (direction === "prev" && hasPrev) ||
+          (direction === "next" && hasNext)
+        ) {
+          callbacksRef.current.onCommit(direction);
+        }
+      }
+    };
+
     stage.addEventListener("touchstart", onTouchStart, { passive: true });
     stage.addEventListener("touchmove", onTouchMove, { passive: false });
     stage.addEventListener("touchend", onTouchEnd, { passive: true });
     stage.addEventListener("touchcancel", onTouchCancel, { passive: true });
+    stage.addEventListener("mousedown", onMouseDown);
+    stage.addEventListener("wheel", onWheel, { passive: false });
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", finishMouseDrag);
+    window.addEventListener("blur", finishMouseDrag);
 
     return () => {
+      if (wheelResetTimer !== null) window.clearTimeout(wheelResetTimer);
       stage.removeEventListener("touchstart", onTouchStart);
       stage.removeEventListener("touchmove", onTouchMove);
       stage.removeEventListener("touchend", onTouchEnd);
       stage.removeEventListener("touchcancel", onTouchCancel);
+      stage.removeEventListener("mousedown", onMouseDown);
+      stage.removeEventListener("wheel", onWheel);
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mouseup", finishMouseDrag);
+      window.removeEventListener("blur", finishMouseDrag);
     };
   }, [enabled, hasPrev, hasNext, stageRef, trackRef, isAnimatingRef]);
 }

@@ -394,9 +394,9 @@ export function ModalDialogShell({
       aria-modal="true"
       aria-labelledby={currentSlide.labelledBy}
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#13284a]/35 dark:bg-[#050a18]/72 backdrop-blur-sm px-3 sm:px-16 md:px-20 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:py-10"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#13284a]/35 dark:bg-[#050a18]/72 backdrop-blur-sm px-3 sm:px-20 md:px-28 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:py-10"
     >
-      {/* Left side button for landscape & large screens */}
+      {/* Expanded borderless left click zone for landscape & desktop */}
       {hasNav && (
         <button
           type="button"
@@ -406,17 +406,20 @@ export function ModalDialogShell({
           }}
           disabled={!hasPrev}
           aria-label="이전 글"
-          className={`hidden sm:flex fixed left-3 md:left-5 top-1/2 -translate-y-1/2 z-50 w-11 h-11 rounded-full ui-surface-strong items-center justify-center ui-ink transition-all shadow-lg ${
+          className={`hidden sm:flex fixed left-0 top-1/2 -translate-y-1/2 z-50 w-16 sm:w-20 md:w-28 lg:w-36 h-[68dvh] bg-transparent border-0 items-center justify-center ui-ink transition-all ${
             hasPrev
-              ? "cursor-pointer hover:scale-105 active:scale-95"
-              : "opacity-30 pointer-events-none"
+              ? "cursor-pointer opacity-70 hover:opacity-100 active:scale-95 group"
+              : "opacity-20 pointer-events-none"
           }`}
         >
-          <ChevronLeft className="h-5 w-5" />
+          <ChevronLeft
+            className="h-9 w-9 md:h-11 md:w-11 transition-transform group-hover:-translate-x-0.5 group-hover:scale-110"
+            strokeWidth={1.75}
+          />
         </button>
       )}
 
-      {/* Right side button for landscape & large screens */}
+      {/* Expanded borderless right click zone for landscape & desktop */}
       {hasNav && (
         <button
           type="button"
@@ -426,13 +429,16 @@ export function ModalDialogShell({
           }}
           disabled={!hasNext}
           aria-label="다음 글"
-          className={`hidden sm:flex fixed right-3 md:right-5 top-1/2 -translate-y-1/2 z-50 w-11 h-11 rounded-full ui-surface-strong items-center justify-center ui-ink transition-all shadow-lg ${
+          className={`hidden sm:flex fixed right-0 top-1/2 -translate-y-1/2 z-50 w-16 sm:w-20 md:w-28 lg:w-36 h-[68dvh] bg-transparent border-0 items-center justify-center ui-ink transition-all ${
             hasNext
-              ? "cursor-pointer hover:scale-105 active:scale-95"
-              : "opacity-30 pointer-events-none"
+              ? "cursor-pointer opacity-70 hover:opacity-100 active:scale-95 group"
+              : "opacity-20 pointer-events-none"
           }`}
         >
-          <ChevronRight className="h-5 w-5" />
+          <ChevronRight
+            className="h-9 w-9 md:h-11 md:w-11 transition-transform group-hover:translate-x-0.5 group-hover:scale-110"
+            strokeWidth={1.75}
+          />
         </button>
       )}
 
