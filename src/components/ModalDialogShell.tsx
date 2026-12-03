@@ -55,8 +55,6 @@ export function ModalDialogShell({
   const overlayRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
-  const prevSlotRef = useRef<HTMLDivElement>(null);
-  const nextSlotRef = useRef<HTMLDivElement>(null);
   const ringRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const isAnimatingRef = useRef(false);
@@ -68,25 +66,15 @@ export function ModalDialogShell({
   const hasPrev = Boolean(onCommitPrev && prevSlide);
   const hasNext = Boolean(onCommitNext && nextSlide);
 
-  const setAdjacentSlotsVisible = useCallback(
-    (visible: boolean, animateOpacity = false) => {
-      for (const slot of [prevSlotRef.current, nextSlotRef.current]) {
-        if (!slot) continue;
-        if (visible) {
-          slot.style.transition = animateOpacity
-            ? "opacity 120ms ease-out"
-            : "none";
-          slot.style.visibility = "visible";
-          slot.style.opacity = "1";
-        } else {
-          slot.style.transition = "none";
-          slot.style.opacity = "0";
-          slot.style.visibility = "hidden";
-        }
-      }
-    },
-    [],
-  );
+  const setTrackSliding = useCallback((sliding: boolean) => {
+    const track = trackRef.current;
+    if (!track) return;
+    if (sliding) {
+      track.setAttribute("data-sliding", "true");
+    } else {
+      track.removeAttribute("data-sliding");
+    }
+  }, []);
 
   const clearPendingAnimation = useCallback(() => {
     if (animTimerRef.current !== null) {
@@ -118,12 +106,12 @@ export function ModalDialogShell({
           window.clearTimeout(cancelHideTimerRef.current);
         }
         if (prefersReducedMotion) {
-          setAdjacentSlotsVisible(false);
+          setTrackSliding(false);
           return;
         }
         cancelHideTimerRef.current = window.setTimeout(() => {
           cancelHideTimerRef.current = null;
-          setAdjacentSlotsVisible(false);
+          setTrackSliding(false);
         }, CANCEL_DURATION_MS);
       };
 
@@ -151,14 +139,16 @@ export function ModalDialogShell({
       if (prefersReducedMotion) {
         track.style.transition = "none";
         track.style.transform = "translate3d(0, 0, 0)";
-        setAdjacentSlotsVisible(false);
+        setTrackSliding(false);
         if (action === "prev") onCommitPrev?.();
         else onCommitNext?.();
         return;
       }
 
       clearPendingAnimation();
-      setAdjacentSlotsVisible(true, false);
+      setTrackSliding(true);
+      // Force layout flush so the adjacent card is painted before the slide transition starts
+      void track.offsetWidth;
       isAnimatingRef.current = true;
 
       const stageWidth = stage.clientWidth || 360;
@@ -197,7 +187,7 @@ export function ModalDialogShell({
       hasPrev,
       onCommitNext,
       onCommitPrev,
-      setAdjacentSlotsVisible,
+      setTrackSliding,
     ],
   );
 
@@ -209,14 +199,14 @@ export function ModalDialogShell({
       trackRef.current.style.transition = "none";
       trackRef.current.style.transform = "translate3d(0, 0, 0)";
     }
-    setAdjacentSlotsVisible(false);
+    setTrackSliding(false);
     if (scrollRef.current) {
       scrollRef.current.scrollTop = 0;
     }
     if (ringRef.current) {
       ringRef.current.style.setProperty("--scroll-ratio", "0");
     }
-  }, [currentSlide?.key, open, clearPendingAnimation, setAdjacentSlotsVisible]);
+  }, [currentSlide?.key, open, clearPendingAnimation, setTrackSliding]);
 
   // Brief swipe hint on initial modal open
   useEffect(() => {
@@ -246,7 +236,7 @@ export function ModalDialogShell({
         cancelHideTimerRef.current = null;
       }
       setShowSwipeHint(false);
-      setAdjacentSlotsVisible(true, true);
+      setTrackSliding(true);
     },
     onCommit: animateTo,
   });
@@ -335,29 +325,14 @@ export function ModalDialogShell({
 
     const slotStyle =
       mode === "prev"
-        ? {
-            transform: `translate3d(calc(-100% - ${CARD_GAP_PX}px), 0, 0)`,
-            opacity: 0,
-            visibility: "hidden" as const,
-          }
+        ? { transform: `translate3d(calc(-100% - ${CARD_GAP_PX}px), 0, 0)` }
         : mode === "next"
-          ? {
-              transform: `translate3d(calc(100% + ${CARD_GAP_PX}px), 0, 0)`,
-              opacity: 0,
-              visibility: "hidden" as const,
-            }
+          ? { transform: `translate3d(calc(100% + ${CARD_GAP_PX}px), 0, 0)` }
           : undefined;
 
     return (
       <div
         key={`${mode}-${slide.key}`}
-        ref={
-          mode === "prev"
-            ? prevSlotRef
-            : mode === "next"
-              ? nextSlotRef
-              : undefined
-        }
         aria-hidden={!isCurrent || undefined}
         style={slotStyle}
         className={`absolute inset-0 w-full h-full ${
@@ -526,7 +501,7 @@ export function ModalDialogShell({
       >
         <div
           ref={trackRef}
-          className="relative w-full h-full will-change-transform"
+          className="modal-deck-track relative w-full h-full will-change-transform"
         >
           {prevSlide && renderCard(prevSlide, "prev")}
           {renderCard(currentSlide, "current")}

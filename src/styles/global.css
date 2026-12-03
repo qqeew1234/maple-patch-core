@@ -495,6 +495,14 @@ html[data-modal-open="true"] #site-header {
 
 .modal-deck-slot-preview {
   contain: layout style paint;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 120ms ease-out;
+}
+
+.modal-deck-track[data-sliding="true"] .modal-deck-slot-preview {
+  opacity: 1;
+  visibility: visible;
 }
 
 .modal-edge-zone-left {
