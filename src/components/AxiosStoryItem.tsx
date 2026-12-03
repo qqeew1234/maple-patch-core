@@ -29,8 +29,12 @@ export function AxiosStoryItem({
     <article
       id={`item-${item.id}`}
       data-focused={isFocused ? "true" : "false"}
-      onMouseEnter={() => onHoverChange(true)}
-      onMouseLeave={() => onHoverChange(false)}
+      onPointerEnter={(e) => {
+        if (e.pointerType === "mouse") onHoverChange(true);
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType === "mouse") onHoverChange(false);
+      }}
       onClick={(e) => {
         e.currentTarget.blur();
         onOpenDetail();

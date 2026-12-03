@@ -1,5 +1,3 @@
-import { useEffect, useState } from "react";
-import { X } from "lucide-react";
 import {
   CATEGORY_LABEL,
   IMPACT_LABEL,
@@ -7,8 +5,9 @@ import {
   formatKrw,
 } from "@/lib/labels";
 import type { PatchItem } from "@/lib/schema";
+import { ModalDialogShell, type ModalNavigationProps } from "./ModalDialogShell";
 
-interface PatchDetailModalProps {
+interface PatchDetailModalProps extends ModalNavigationProps {
   item: PatchItem | null;
   sourceUrl: string;
   onClose: () => void;
@@ -18,84 +17,48 @@ export function PatchDetailModal({
   item,
   sourceUrl,
   onClose,
+  onPrev,
+  onNext,
+  currentIndex,
+  totalCount,
+  transitionDirection,
 }: PatchDetailModalProps) {
-  const [scrollRatio, setScrollRatio] = useState(0);
-
-  useEffect(() => {
-    setScrollRatio(0);
-    if (!item) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [item, onClose]);
-
   if (!item) return null;
 
-  const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
-    const el = e.currentTarget;
-    const max = el.scrollHeight - el.clientHeight;
-    if (max <= 0) {
-      setScrollRatio(0);
-      return;
-    }
-    const ratio = max - el.scrollTop <= 2 ? 1 : Math.min(1, Math.max(0, el.scrollTop / max));
-    setScrollRatio(ratio);
-  };
+  const header = (
+    <div className="space-y-1">
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--accent)]">
+          {CATEGORY_LABEL[item.category]}
+        </span>
+        {item.diff_from_prev && (
+          <span className="text-[11px] ui-ink-muted">· 수정 반영</span>
+        )}
+      </div>
+      <h2
+        id="modal-patch-title"
+        className="text-lg sm:text-xl font-bold tracking-tight ui-ink leading-snug"
+      >
+        {item.title}
+      </h2>
+    </div>
+  );
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="modal-patch-title"
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#13284a]/30 dark:bg-[#050a18]/70 backdrop-blur-sm p-4 sm:p-6"
+    <ModalDialogShell
+      open={Boolean(item)}
+      contentKey={item.id}
+      labelledBy="modal-patch-title"
+      header={header}
+      onClose={onClose}
+      onPrev={onPrev}
+      onNext={onNext}
+      currentIndex={currentIndex}
+      totalCount={totalCount}
+      transitionDirection={transitionDirection}
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="modal-perimeter-ring w-full max-w-3xl"
-        style={{ ["--scroll-ratio" as string]: scrollRatio >= 1 ? 1.005 : scrollRatio }}
-      >
-        <div
-          onScroll={handleScroll}
-          className="modal-shell modal-scroll-hidden w-full max-h-[85vh] overflow-y-auto"
-        >
-          {/* Sticky Dock Header matching main page */}
-          <div className="ui-dock-top sticky top-0 z-10 px-6 sm:px-8 py-4 flex items-start justify-between gap-4">
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--accent)]">
-                  {CATEGORY_LABEL[item.category]}
-                </span>
-                {item.diff_from_prev && (
-                  <span className="text-[11px] ui-ink-muted">· 수정 반영</span>
-                )}
-              </div>
-              <h2
-                id="modal-patch-title"
-                className="text-lg sm:text-xl font-bold tracking-tight ui-ink leading-snug"
-              >
-                {item.title}
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 ui-ink-muted hover:ui-ink transition-colors cursor-pointer shrink-0"
-              aria-label="닫기"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
-
-        {/* Body */}
-        <div className="px-6 sm:px-8 py-6 space-y-6">
+      {/* Body */}
+      <div className="px-5 sm:px-8 py-5 sm:py-6 space-y-6">
           <p className="text-sm sm:text-base leading-relaxed ui-ink-sub">
             {item.summary}
           </p>
@@ -232,9 +195,7 @@ export function PatchDetailModal({
               )}
             </section>
           )}
-        </div>
-        </div>
       </div>
-    </div>
+    </ModalDialogShell>
   );
 }

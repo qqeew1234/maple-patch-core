@@ -149,14 +149,12 @@
   transition: color 0.18s, text-shadow 0.2s, transform 0.15s;
 }
 
-.obs-trigger-btn:hover,
 .obs-trigger-btn:focus-visible,
 .obs-trigger-btn[aria-expanded="true"],
 .obs-trigger-btn[data-active="true"] {
   color: var(--ink-primary);
 }
 
-:root.dark .obs-trigger-btn:hover,
 :root.dark .obs-trigger-btn:focus-visible,
 :root.dark .obs-trigger-btn[aria-expanded="true"],
 :root.dark .obs-trigger-btn[data-active="true"] {
@@ -179,12 +177,27 @@
   background: linear-gradient(90deg, #3b5887, #706881);
 }
 
-.obs-trigger-btn:hover .obs-trigger-indicator,
 .obs-trigger-btn:focus-visible .obs-trigger-indicator,
 .obs-trigger-btn[aria-expanded="true"] .obs-trigger-indicator,
 .obs-trigger-btn[data-active="true"] .obs-trigger-indicator {
   opacity: 1;
   transform: scaleX(1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .obs-trigger-btn:hover {
+    color: var(--ink-primary);
+  }
+
+  :root.dark .obs-trigger-btn:hover {
+    color: #ffffff;
+    text-shadow: 0 0 12px var(--accent-glow);
+  }
+
+  .obs-trigger-btn:hover .obs-trigger-indicator {
+    opacity: 1;
+    transform: scaleX(1);
+  }
 }
 
 /* YunYun Hub horizontal sliding theme drawer */
@@ -273,13 +286,15 @@
   font-weight: 500;
 }
 
-.drawer-off:hover {
-  color: var(--ink-primary);
-}
+@media (hover: hover) and (pointer: fine) {
+  .drawer-off:hover {
+    color: var(--ink-primary);
+  }
 
-.drawer-off:hover::after {
-  opacity: 0.45;
-  transform: translateX(-50%) scaleX(0.8);
+  .drawer-off:hover::after {
+    opacity: 0.45;
+    transform: translateX(-50%) scaleX(0.8);
+  }
 }
 
 .footer-ghost-btn {
@@ -311,12 +326,10 @@
   background: linear-gradient(90deg, #3b5887, #706881);
 }
 
-.footer-ghost-btn:hover,
 .footer-ghost-btn:focus-visible {
   color: var(--ink-primary);
 }
 
-.footer-ghost-btn:hover::after,
 .footer-ghost-btn:focus-visible::after {
   opacity: 1;
   transform: scaleX(1);
@@ -330,8 +343,19 @@
   transition: border-color 0.35s ease, box-shadow 0.4s ease;
 }
 
-.axios-article:hover {
-  border-color: var(--line-strong);
+@media (hover: hover) and (pointer: fine) {
+  .footer-ghost-btn:hover {
+    color: var(--ink-primary);
+  }
+
+  .footer-ghost-btn:hover::after {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+
+  .axios-article:hover {
+    border-color: var(--line-strong);
+  }
 }
 
 .axios-article:focus {
@@ -442,4 +466,41 @@ body::-webkit-scrollbar,
 :root.dark #scroll-progress-bar {
   background: linear-gradient(90deg, #d6f8e7 0%, #8eb7ff 52%, #d8c5ff 100%);
   box-shadow: 0 0 10px rgba(181, 216, 255, 0.7);
+}
+
+/* Slide site header up when an article/overview modal is expanded */
+html[data-modal-open="true"] #site-header {
+  transform: translateY(-100%);
+  pointer-events: none;
+}
+
+/* Directional slide-in animation for modal article navigation */
+@keyframes modal-slide-from-right {
+  from {
+    opacity: 0.72;
+    transform: translateX(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes modal-slide-from-left {
+  from {
+    opacity: 0.72;
+    transform: translateX(-22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.modal-enter-next {
+  animation: modal-slide-from-right 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.modal-enter-prev {
+  animation: modal-slide-from-left 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }

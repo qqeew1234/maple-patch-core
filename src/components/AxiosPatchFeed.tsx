@@ -1,10 +1,12 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { sortPatchItemsByBaseScore } from "@/algorithms/patchScoring";
 import { CATEGORY_FILTER_ORDER } from "@/lib/labels";
 import type { Category, PatchSummary } from "@/lib/schema";
 import { AxiosStoryItem } from "./AxiosStoryItem";
 import { PatchDetailModal } from "./PatchDetailModal";
 import { PatchOverviewModal } from "./PatchOverviewModal";
+
+type FeedSlide = { type: "overview" } | { type: "item"; id: string };
 
 interface AxiosPatchFeedProps {
   patch: PatchSummary;
@@ -15,6 +17,9 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
   const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
   const [overviewOpen, setOverviewOpen] = useState(false);
+  const [transitionDirection, setTransitionDirection] = useState<
+    "prev" | "next" | null
+  >(null);
 
   const activeItemId =
     expandedItemId ?? (overviewOpen ? "__overview__" : hoveredItemId);
@@ -29,10 +34,83 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
     return sortedAll.filter((item) => item.category === category);
   }, [sortedAll, category]);
 
+  const slides = useMemo<FeedSlide[]>(() => {
+    const itemSlides: FeedSlide[] = filtered.map((item) => ({
+      type: "item",
+      id: item.id,
+    }));
+    if (category === "all") {
+      return [{ type: "overview" }, ...itemSlides];
+    }
+    return itemSlides;
+  }, [category, filtered]);
+
   const expandedItem = useMemo(
     () => sortedAll.find((i) => i.id === expandedItemId) ?? null,
     [sortedAll, expandedItemId],
   );
+
+  const currentSlideIndex = useMemo(() => {
+    if (overviewOpen) {
+      return slides.findIndex((s) => s.type === "overview");
+    }
+    if (expandedItemId) {
+      return slides.findIndex(
+        (s) => s.type === "item" && s.id === expandedItemId,
+      );
+    }
+    return -1;
+  }, [overviewOpen, expandedItemId, slides]);
+
+  const isAnyModalOpen = overviewOpen || Boolean(expandedItem);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    if (isAnyModalOpen) {
+      document.documentElement.setAttribute("data-modal-open", "true");
+      setHoveredItemId(null);
+      const win = window as Window & { __closeHeaderMenus?: () => void };
+      win.__closeHeaderMenus?.();
+    } else {
+      document.documentElement.removeAttribute("data-modal-open");
+    }
+    return () => {
+      document.documentElement.removeAttribute("data-modal-open");
+    };
+  }, [isAnyModalOpen]);
+
+  const goToSlide = useCallback(
+    (idx: number, direction: "prev" | "next") => {
+      const target = slides[idx];
+      if (!target) return;
+      setTransitionDirection(direction);
+      if (target.type === "overview") {
+        setExpandedItemId(null);
+        setOverviewOpen(true);
+      } else {
+        setOverviewOpen(false);
+        setExpandedItemId(target.id);
+      }
+    },
+    [slides],
+  );
+
+  const handleCloseModal = useCallback(() => {
+    setTransitionDirection(null);
+    setOverviewOpen(false);
+    setExpandedItemId(null);
+    setHoveredItemId(null);
+  }, []);
+
+  const handlePrev =
+    currentSlideIndex > 0
+      ? () => goToSlide(currentSlideIndex - 1, "prev")
+      : undefined;
+
+  const handleNext =
+    currentSlideIndex >= 0 && currentSlideIndex < slides.length - 1
+      ? () => goToSlide(currentSlideIndex + 1, "next")
+      : undefined;
 
   return (
     <div className="space-y-6">
@@ -98,15 +176,21 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
             data-focused={
               overviewOpen || activeItemId === "__overview__" ? "true" : "false"
             }
-            onMouseEnter={() => setHoveredItemId("__overview__")}
-            onMouseLeave={() => setHoveredItemId(null)}
+            onPointerEnter={(e) => {
+              if (e.pointerType === "mouse") setHoveredItemId("__overview__");
+            }}
+            onPointerLeave={(e) => {
+              if (e.pointerType === "mouse") setHoveredItemId(null);
+            }}
             onClick={(e) => {
               e.currentTarget.blur();
+              setTransitionDirection(null);
               setOverviewOpen(true);
             }}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
+                setTransitionDirection(null);
                 setOverviewOpen(true);
               }
             }}
@@ -161,7 +245,10 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
               onHoverChange={(hovered) =>
                 setHoveredItemId(hovered ? item.id : null)
               }
-              onOpenDetail={() => setExpandedItemId(item.id)}
+              onOpenDetail={() => {
+                setTransitionDirection(null);
+                setExpandedItemId(item.id);
+              }}
             />
           ))
         )}
@@ -172,8 +259,14 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
         open={overviewOpen}
         patch={patch}
         items={sortedAll}
-        onClose={() => setOverviewOpen(false)}
+        onClose={handleCloseModal}
+        onPrev={handlePrev}
+        onNext={handleNext}
+        currentIndex={currentSlideIndex >= 0 ? currentSlideIndex + 1 : undefined}
+        totalCount={slides.length}
+        transitionDirection={transitionDirection}
         onSelectItem={(itemId) => {
+          setTransitionDirection("next");
           setOverviewOpen(false);
           setExpandedItemId(itemId);
         }}
@@ -183,7 +276,12 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
       <PatchDetailModal
         item={expandedItem}
         sourceUrl={patch.sourceUrl}
-        onClose={() => setExpandedItemId(null)}
+        onClose={handleCloseModal}
+        onPrev={handlePrev}
+        onNext={handleNext}
+        currentIndex={currentSlideIndex >= 0 ? currentSlideIndex + 1 : undefined}
+        totalCount={slides.length}
+        transitionDirection={transitionDirection}
       />
     </div>
   );
