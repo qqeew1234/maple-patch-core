@@ -1,5 +1,5 @@
-import { useCallback, useRef, useState } from "react";
-import type { RefObject, TouchEvent } from "react";
+import { useEffect, useRef } from "react";
+import type { RefObject } from "react";
 
 export const SWIPE_CONFIG = {
   EDGE_GUARD_PX: 16,
@@ -14,6 +14,7 @@ export const SWIPE_CONFIG = {
 
 export type SwipeAxis = "horizontal" | "vertical" | null;
 export type SwipeDirection = "prev" | "next";
+export type SwipeCommitAction = SwipeDirection | "cancel";
 
 export interface EvaluateSwipeParams {
   dx: number;
@@ -61,20 +62,24 @@ export function computeDampedDragX(
   dx: number,
   hasPrev: boolean,
   hasNext: boolean,
+  maxDistance = 420,
 ): number {
   const canMoveInDirection = (dx > 0 && hasPrev) || (dx < 0 && hasNext);
   if (canMoveInDirection) {
-    return Math.max(-140, Math.min(140, dx * 0.52));
+    return Math.max(-maxDistance, Math.min(maxDistance, dx));
   }
-  return Math.max(-28, Math.min(28, dx * 0.16));
+  return Math.max(-56, Math.min(56, dx * 0.22));
 }
 
-interface UseModalSwipeOptions {
+interface UseModalDeckSwipeOptions {
+  enabled: boolean;
   hasPrev: boolean;
   hasNext: boolean;
-  onPrev?: () => void;
-  onNext?: () => void;
-  containerRef: RefObject<HTMLElement | null>;
+  stageRef: RefObject<HTMLElement | null>;
+  trackRef: RefObject<HTMLElement | null>;
+  isAnimatingRef: RefObject<boolean>;
+  onDragStart?: () => void;
+  onCommit: (action: SwipeCommitAction) => void;
 }
 
 interface TouchTrackState {
@@ -87,68 +92,63 @@ interface TouchTrackState {
   lastDy: number;
 }
 
-const INITIAL_TRACK: TouchTrackState = {
-  active: false,
-  startX: 0,
-  startY: 0,
-  startTime: 0,
-  axis: null,
-  lastDx: 0,
-  lastDy: 0,
-};
-
-export function useModalSwipe({
+export function useModalDeckSwipe({
+  enabled,
   hasPrev,
   hasNext,
-  onPrev,
-  onNext,
-  containerRef,
-}: UseModalSwipeOptions) {
-  const [dragX, setDragX] = useState(0);
-  const [isDragging, setIsDragging] = useState(false);
-  const trackRef = useRef<TouchTrackState>({ ...INITIAL_TRACK });
+  stageRef,
+  trackRef,
+  isAnimatingRef,
+  onDragStart,
+  onCommit,
+}: UseModalDeckSwipeOptions) {
+  const callbacksRef = useRef({ onDragStart, onCommit });
+  callbacksRef.current = { onDragStart, onCommit };
 
-  const reset = useCallback(() => {
-    trackRef.current = { ...INITIAL_TRACK };
-    setDragX(0);
-    setIsDragging(false);
-  }, []);
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!enabled || !stage) return;
 
-  const onTouchStart = useCallback(
-    (e: TouchEvent) => {
-      if (e.touches.length !== 1) {
-        reset();
+    const state: TouchTrackState = {
+      active: false,
+      startX: 0,
+      startY: 0,
+      startTime: 0,
+      axis: null,
+      lastDx: 0,
+      lastDy: 0,
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (isAnimatingRef.current || e.touches.length !== 1) {
+        state.active = false;
         return;
       }
       const touch = e.touches[0];
-      const vw = typeof window !== "undefined" ? window.innerWidth : 0;
+      const vw = window.innerWidth;
       if (
         vw > 0 &&
         (touch.clientX < SWIPE_CONFIG.EDGE_GUARD_PX ||
           touch.clientX > vw - SWIPE_CONFIG.EDGE_GUARD_PX)
       ) {
-        reset();
+        state.active = false;
         return;
       }
-      trackRef.current = {
-        active: true,
-        startX: touch.clientX,
-        startY: touch.clientY,
-        startTime: Date.now(),
-        axis: null,
-        lastDx: 0,
-        lastDy: 0,
-      };
-    },
-    [reset],
-  );
+      state.active = true;
+      state.startX = touch.clientX;
+      state.startY = touch.clientY;
+      state.startTime = Date.now();
+      state.axis = null;
+      state.lastDx = 0;
+      state.lastDy = 0;
+    };
 
-  const onTouchMove = useCallback(
-    (e: TouchEvent) => {
-      const state = trackRef.current;
-      if (!state.active) return;
+    const onTouchMove = (e: TouchEvent) => {
+      if (!state.active || isAnimatingRef.current) return;
       if (e.touches.length !== 1) {
-        reset();
+        const wasHorizontal = state.axis === "horizontal";
+        state.active = false;
+        if (wasHorizontal) callbacksRef.current.onCommit("cancel");
         return;
       }
 
@@ -166,57 +166,72 @@ export function useModalSwipe({
           Math.abs(dx) > Math.abs(dy) * SWIPE_CONFIG.HORIZONTAL_LOCK_RATIO
             ? "horizontal"
             : "vertical";
+
+        if (state.axis === "horizontal") {
+          callbacksRef.current.onDragStart?.();
+          if (trackRef.current) {
+            trackRef.current.style.transition = "none";
+          }
+        }
       }
 
       if (state.axis === "vertical") {
         return;
       }
 
-      setIsDragging(true);
-      setDragX(computeDampedDragX(dx, hasPrev, hasNext));
-    },
-    [hasPrev, hasNext, reset],
-  );
+      if (e.cancelable) {
+        e.preventDefault();
+      }
 
-  const onTouchEnd = useCallback(() => {
-    const state = trackRef.current;
-    if (!state.active) return;
+      const track = trackRef.current;
+      if (track) {
+        const stageWidth = stage.clientWidth || 360;
+        const offset = computeDampedDragX(dx, hasPrev, hasNext, stageWidth + 16);
+        track.style.transform = `translate3d(${offset}px, 0, 0)`;
+      }
+    };
 
-    const { axis, lastDx, lastDy, startTime } = state;
-    const containerWidth = containerRef.current?.clientWidth ?? 360;
-    const elapsedMs = Math.max(1, Date.now() - startTime);
+    const onTouchEnd = () => {
+      if (!state.active) return;
+      const { axis, lastDx, lastDy, startTime } = state;
+      state.active = false;
 
-    reset();
+      if (axis !== "horizontal") return;
 
-    const decision = evaluateSwipeGesture({
-      dx: lastDx,
-      dy: lastDy,
-      elapsedMs,
-      containerWidth,
-      axis,
-      hasPrev,
-      hasNext,
-    });
+      const stageWidth = stage.clientWidth || 360;
+      const elapsedMs = Math.max(1, Date.now() - startTime);
+      const decision = evaluateSwipeGesture({
+        dx: lastDx,
+        dy: lastDy,
+        elapsedMs,
+        containerWidth: stageWidth,
+        axis,
+        hasPrev,
+        hasNext,
+      });
 
-    if (decision === "prev") {
-      onPrev?.();
-    } else if (decision === "next") {
-      onNext?.();
-    }
-  }, [containerRef, hasPrev, hasNext, onPrev, onNext, reset]);
+      callbacksRef.current.onCommit(decision ?? "cancel");
+    };
 
-  const onTouchCancel = useCallback(() => {
-    reset();
-  }, [reset]);
+    const onTouchCancel = () => {
+      if (!state.active) return;
+      const wasHorizontal = state.axis === "horizontal";
+      state.active = false;
+      if (wasHorizontal) {
+        callbacksRef.current.onCommit("cancel");
+      }
+    };
 
-  return {
-    dragX,
-    isDragging,
-    swipeHandlers: {
-      onTouchStart,
-      onTouchMove,
-      onTouchEnd,
-      onTouchCancel,
-    },
-  };
+    stage.addEventListener("touchstart", onTouchStart, { passive: true });
+    stage.addEventListener("touchmove", onTouchMove, { passive: false });
+    stage.addEventListener("touchend", onTouchEnd, { passive: true });
+    stage.addEventListener("touchcancel", onTouchCancel, { passive: true });
+
+    return () => {
+      stage.removeEventListener("touchstart", onTouchStart);
+      stage.removeEventListener("touchmove", onTouchMove);
+      stage.removeEventListener("touchend", onTouchEnd);
+      stage.removeEventListener("touchcancel", onTouchCancel);
+    };
+  }, [enabled, hasPrev, hasNext, stageRef, trackRef, isAnimatingRef]);
 }

@@ -134,12 +134,13 @@ describe("evaluateSwipeGesture", () => {
 });
 
 describe("computeDampedDragX", () => {
-  it("applies stronger rubber-band resistance at boundaries", () => {
+  it("tracks 1:1 when neighbor exists and applies rubber-band resistance at boundaries", () => {
     const allowed = computeDampedDragX(-100, true, true);
     const blocked = computeDampedDragX(-100, true, false);
+    expect(allowed).toBe(-100);
+    expect(blocked).toBe(-22);
     expect(Math.abs(allowed)).toBeGreaterThan(Math.abs(blocked));
-    expect(blocked).toBe(-16);
-    expect(computeDampedDragX(-300, true, false)).toBe(-28);
-    expect(computeDampedDragX(400, true, true)).toBe(140);
+    expect(computeDampedDragX(-400, true, false)).toBe(-56);
+    expect(computeDampedDragX(600, true, true, 400)).toBe(400);
   });
 });

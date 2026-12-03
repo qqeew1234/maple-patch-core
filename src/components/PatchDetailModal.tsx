@@ -5,26 +5,12 @@ import {
   formatKrw,
 } from "@/lib/labels";
 import type { PatchItem } from "@/lib/schema";
-import { ModalDialogShell, type ModalNavigationProps } from "./ModalDialogShell";
+import type { ModalSlideData } from "./ModalDialogShell";
 
-interface PatchDetailModalProps extends ModalNavigationProps {
-  item: PatchItem | null;
-  sourceUrl: string;
-  onClose: () => void;
-}
-
-export function PatchDetailModal({
-  item,
-  sourceUrl,
-  onClose,
-  onPrev,
-  onNext,
-  currentIndex,
-  totalCount,
-  transitionDirection,
-}: PatchDetailModalProps) {
-  if (!item) return null;
-
+export function buildPatchDetailSlide(
+  item: PatchItem,
+  sourceUrl: string,
+): ModalSlideData {
   const header = (
     <div className="space-y-1">
       <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -36,7 +22,7 @@ export function PatchDetailModal({
         )}
       </div>
       <h2
-        id="modal-patch-title"
+        id={`modal-patch-title-${item.id}`}
         className="text-lg sm:text-xl font-bold tracking-tight ui-ink leading-snug"
       >
         {item.title}
@@ -44,21 +30,8 @@ export function PatchDetailModal({
     </div>
   );
 
-  return (
-    <ModalDialogShell
-      open={Boolean(item)}
-      contentKey={item.id}
-      labelledBy="modal-patch-title"
-      header={header}
-      onClose={onClose}
-      onPrev={onPrev}
-      onNext={onNext}
-      currentIndex={currentIndex}
-      totalCount={totalCount}
-      transitionDirection={transitionDirection}
-    >
-      {/* Body */}
-      <div className="px-5 sm:px-8 py-5 sm:py-6 space-y-6">
+  const body = (
+    <div className="px-5 sm:px-8 py-5 sm:py-6 space-y-6">
           <p className="text-sm sm:text-base leading-relaxed ui-ink-sub">
             {item.summary}
           </p>
@@ -195,7 +168,13 @@ export function PatchDetailModal({
               )}
             </section>
           )}
-      </div>
-    </ModalDialogShell>
+    </div>
   );
+
+  return {
+    key: item.id,
+    labelledBy: `modal-patch-title-${item.id}`,
+    header,
+    body,
+  };
 }

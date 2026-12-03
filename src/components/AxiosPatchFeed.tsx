@@ -3,8 +3,9 @@ import { sortPatchItemsByBaseScore } from "@/algorithms/patchScoring";
 import { CATEGORY_FILTER_ORDER } from "@/lib/labels";
 import type { Category, PatchSummary } from "@/lib/schema";
 import { AxiosStoryItem } from "./AxiosStoryItem";
-import { PatchDetailModal } from "./PatchDetailModal";
-import { PatchOverviewModal } from "./PatchOverviewModal";
+import { ModalDialogShell, type ModalSlideData } from "./ModalDialogShell";
+import { buildPatchDetailSlide } from "./PatchDetailModal";
+import { buildPatchOverviewSlide } from "./PatchOverviewModal";
 
 type FeedSlide = { type: "overview" } | { type: "item"; id: string };
 
@@ -17,9 +18,6 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
   const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
   const [overviewOpen, setOverviewOpen] = useState(false);
-  const [transitionDirection, setTransitionDirection] = useState<
-    "prev" | "next" | null
-  >(null);
 
   const activeItemId =
     expandedItemId ?? (overviewOpen ? "__overview__" : hoveredItemId);
@@ -27,6 +25,11 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
   const sortedAll = useMemo(
     () => sortPatchItemsByBaseScore(patch.items),
     [patch.items],
+  );
+
+  const itemMap = useMemo(
+    () => new Map(sortedAll.map((item) => [item.id, item])),
+    [sortedAll],
   );
 
   const filtered = useMemo(() => {
@@ -45,11 +48,6 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
     return itemSlides;
   }, [category, filtered]);
 
-  const expandedItem = useMemo(
-    () => sortedAll.find((i) => i.id === expandedItemId) ?? null,
-    [sortedAll, expandedItemId],
-  );
-
   const currentSlideIndex = useMemo(() => {
     if (overviewOpen) {
       return slides.findIndex((s) => s.type === "overview");
@@ -62,7 +60,7 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
     return -1;
   }, [overviewOpen, expandedItemId, slides]);
 
-  const isAnyModalOpen = overviewOpen || Boolean(expandedItem);
+  const isAnyModalOpen = currentSlideIndex >= 0;
 
   useEffect(() => {
     if (typeof document === "undefined") return;
@@ -80,10 +78,9 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
   }, [isAnyModalOpen]);
 
   const goToSlide = useCallback(
-    (idx: number, direction: "prev" | "next") => {
+    (idx: number) => {
       const target = slides[idx];
       if (!target) return;
-      setTransitionDirection(direction);
       if (target.type === "overview") {
         setExpandedItemId(null);
         setOverviewOpen(true);
@@ -96,20 +93,57 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
   );
 
   const handleCloseModal = useCallback(() => {
-    setTransitionDirection(null);
     setOverviewOpen(false);
     setExpandedItemId(null);
     setHoveredItemId(null);
   }, []);
 
+  const handleSelectFromOverview = useCallback((itemId: string) => {
+    setOverviewOpen(false);
+    setExpandedItemId(itemId);
+  }, []);
+
+  const buildSlideAt = useCallback(
+    (idx: number): ModalSlideData | null => {
+      const slide = slides[idx];
+      if (!slide) return null;
+      if (slide.type === "overview") {
+        return buildPatchOverviewSlide(
+          patch,
+          sortedAll,
+          handleSelectFromOverview,
+        );
+      }
+      const item = itemMap.get(slide.id);
+      return item ? buildPatchDetailSlide(item, patch.sourceUrl) : null;
+    },
+    [slides, patch, sortedAll, handleSelectFromOverview, itemMap],
+  );
+
+  const currentSlide = useMemo(
+    () => (currentSlideIndex >= 0 ? buildSlideAt(currentSlideIndex) : null),
+    [currentSlideIndex, buildSlideAt],
+  );
+
+  const prevSlide = useMemo(
+    () => (currentSlideIndex > 0 ? buildSlideAt(currentSlideIndex - 1) : null),
+    [currentSlideIndex, buildSlideAt],
+  );
+
+  const nextSlide = useMemo(
+    () =>
+      currentSlideIndex >= 0 && currentSlideIndex < slides.length - 1
+        ? buildSlideAt(currentSlideIndex + 1)
+        : null,
+    [currentSlideIndex, slides.length, buildSlideAt],
+  );
+
   const handlePrev =
-    currentSlideIndex > 0
-      ? () => goToSlide(currentSlideIndex - 1, "prev")
-      : undefined;
+    currentSlideIndex > 0 ? () => goToSlide(currentSlideIndex - 1) : undefined;
 
   const handleNext =
     currentSlideIndex >= 0 && currentSlideIndex < slides.length - 1
-      ? () => goToSlide(currentSlideIndex + 1, "next")
+      ? () => goToSlide(currentSlideIndex + 1)
       : undefined;
 
   return (
@@ -184,13 +218,11 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
             }}
             onClick={(e) => {
               e.currentTarget.blur();
-              setTransitionDirection(null);
               setOverviewOpen(true);
             }}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
-                setTransitionDirection(null);
                 setOverviewOpen(true);
               }
             }}
@@ -246,7 +278,6 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
                 setHoveredItemId(hovered ? item.id : null)
               }
               onOpenDetail={() => {
-                setTransitionDirection(null);
                 setExpandedItemId(item.id);
               }}
             />
@@ -254,34 +285,17 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
         )}
       </section>
 
-      {/* Expanded Borderless Patch Overview Modal */}
-      <PatchOverviewModal
-        open={overviewOpen}
-        patch={patch}
-        items={sortedAll}
-        onClose={handleCloseModal}
-        onPrev={handlePrev}
-        onNext={handleNext}
+      {/* Unified 3-Slot Card Deck Modal (Overview + Detail Items) */}
+      <ModalDialogShell
+        open={isAnyModalOpen}
+        currentSlide={currentSlide}
+        prevSlide={prevSlide}
+        nextSlide={nextSlide}
         currentIndex={currentSlideIndex >= 0 ? currentSlideIndex + 1 : undefined}
         totalCount={slides.length}
-        transitionDirection={transitionDirection}
-        onSelectItem={(itemId) => {
-          setTransitionDirection("next");
-          setOverviewOpen(false);
-          setExpandedItemId(itemId);
-        }}
-      />
-
-      {/* Expanded Borderless Original Full Text Modal */}
-      <PatchDetailModal
-        item={expandedItem}
-        sourceUrl={patch.sourceUrl}
         onClose={handleCloseModal}
-        onPrev={handlePrev}
-        onNext={handleNext}
-        currentIndex={currentSlideIndex >= 0 ? currentSlideIndex + 1 : undefined}
-        totalCount={slides.length}
-        transitionDirection={transitionDirection}
+        onCommitPrev={handlePrev}
+        onCommitNext={handleNext}
       />
     </div>
   );

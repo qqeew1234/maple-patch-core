@@ -1,58 +1,172 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import type { ReactNode, UIEvent } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { useModalSwipe } from "@/lib/useModalSwipe";
+import {
+  useModalDeckSwipe,
+  type SwipeCommitAction,
+} from "@/lib/useModalSwipe";
 
-export interface ModalNavigationProps {
-  onPrev?: () => void;
-  onNext?: () => void;
-  currentIndex?: number;
-  totalCount?: number;
-  transitionDirection?: "prev" | "next" | null;
-}
+const CARD_GAP_PX = 16;
+const SLIDE_DURATION_MS = 280;
+const CANCEL_DURATION_MS = 220;
 
-interface ModalDialogShellProps extends ModalNavigationProps {
-  open: boolean;
-  contentKey: string;
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
+export interface ModalSlideData {
+  key: string;
   labelledBy: string;
   header: ReactNode;
-  children: ReactNode;
+  body: ReactNode;
+}
+
+interface ModalDialogShellProps {
+  open: boolean;
+  currentSlide: ModalSlideData | null;
+  prevSlide?: ModalSlideData | null;
+  nextSlide?: ModalSlideData | null;
+  currentIndex?: number;
+  totalCount?: number;
   onClose: () => void;
+  onCommitPrev?: () => void;
+  onCommitNext?: () => void;
 }
 
 export function ModalDialogShell({
   open,
-  contentKey,
-  labelledBy,
-  header,
-  children,
-  onClose,
-  onPrev,
-  onNext,
+  currentSlide,
+  prevSlide = null,
+  nextSlide = null,
   currentIndex,
   totalCount,
-  transitionDirection = null,
+  onClose,
+  onCommitPrev,
+  onCommitNext,
 }: ModalDialogShellProps) {
-  const [scrollRatio, setScrollRatio] = useState(0);
   const [showSwipeHint, setShowSwipeHint] = useState(false);
-  const cardRef = useRef<HTMLDivElement>(null);
+
+  const stageRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const ringRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const isAnimatingRef = useRef(false);
+  const animTimerRef = useRef<number | null>(null);
+  const transitionCleanupRef = useRef<(() => void) | null>(null);
 
   const hasNav = Boolean(totalCount && totalCount > 1);
-  const hasPrev = Boolean(onPrev);
-  const hasNext = Boolean(onNext);
+  const hasPrev = Boolean(onCommitPrev && prevSlide);
+  const hasNext = Boolean(onCommitNext && nextSlide);
 
-  const { dragX, isDragging, swipeHandlers } = useModalSwipe({
-    hasPrev,
-    hasNext,
-    onPrev,
-    onNext,
-    containerRef: cardRef,
-  });
+  const clearPendingAnimation = useCallback(() => {
+    if (animTimerRef.current !== null) {
+      window.clearTimeout(animTimerRef.current);
+      animTimerRef.current = null;
+    }
+    if (transitionCleanupRef.current) {
+      transitionCleanupRef.current();
+      transitionCleanupRef.current = null;
+    }
+  }, []);
 
+  const animateTo = useCallback(
+    (action: SwipeCommitAction) => {
+      const track = trackRef.current;
+      const stage = stageRef.current;
+      if (!track || !stage) return;
+
+      const prefersReducedMotion =
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+      if (action === "cancel") {
+        track.style.transition = prefersReducedMotion
+          ? "none"
+          : `transform ${CANCEL_DURATION_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+        track.style.transform = "translate3d(0, 0, 0)";
+        return;
+      }
+
+      if (isAnimatingRef.current) return;
+      if ((action === "prev" && !hasPrev) || (action === "next" && !hasNext)) {
+        track.style.transition = prefersReducedMotion
+          ? "none"
+          : `transform ${CANCEL_DURATION_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+        track.style.transform = "translate3d(0, 0, 0)";
+        return;
+      }
+
+      setShowSwipeHint(false);
+
+      if (prefersReducedMotion) {
+        track.style.transition = "none";
+        track.style.transform = "translate3d(0, 0, 0)";
+        if (action === "prev") onCommitPrev?.();
+        else onCommitNext?.();
+        return;
+      }
+
+      clearPendingAnimation();
+      isAnimatingRef.current = true;
+
+      const stageWidth = stage.clientWidth || 360;
+      const targetX =
+        action === "next"
+          ? -(stageWidth + CARD_GAP_PX)
+          : stageWidth + CARD_GAP_PX;
+
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        clearPendingAnimation();
+        if (action === "prev") onCommitPrev?.();
+        else onCommitNext?.();
+      };
+
+      const onEnd = (e: TransitionEvent) => {
+        if (e.target === track && e.propertyName === "transform") {
+          finish();
+        }
+      };
+
+      track.addEventListener("transitionend", onEnd);
+      transitionCleanupRef.current = () => {
+        track.removeEventListener("transitionend", onEnd);
+      };
+      animTimerRef.current = window.setTimeout(finish, SLIDE_DURATION_MS + 60);
+
+      track.style.transition = `transform ${SLIDE_DURATION_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+      track.style.transform = `translate3d(${targetX}px, 0, 0)`;
+    },
+    [clearPendingAnimation, hasNext, hasPrev, onCommitNext, onCommitPrev],
+  );
+
+  // Synchronously reset track position, scroll position, and progress ring before paint when slide commits
+  useIsomorphicLayoutEffect(() => {
+    clearPendingAnimation();
+    isAnimatingRef.current = false;
+    if (trackRef.current) {
+      trackRef.current.style.transition = "none";
+      trackRef.current.style.transform = "translate3d(0, 0, 0)";
+    }
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = 0;
+    }
+    if (ringRef.current) {
+      ringRef.current.style.setProperty("--scroll-ratio", "0");
+    }
+  }, [currentSlide?.key, open, clearPendingAnimation]);
+
+  // Brief swipe hint on initial modal open
   useEffect(() => {
-    if (!open || !hasNav || transitionDirection !== null) {
+    if (!open || !hasNav) {
       setShowSwipeHint(false);
       return;
     }
@@ -61,21 +175,21 @@ export function ModalDialogShell({
       setShowSwipeHint(false);
     }, 2400);
     return () => window.clearTimeout(timer);
-  }, [open, hasNav, transitionDirection]);
+  }, [open, hasNav]);
 
-  useEffect(() => {
-    if (isDragging) {
-      setShowSwipeHint(false);
-    }
-  }, [isDragging]);
+  // Native non-passive touch swipe on stage
+  useModalDeckSwipe({
+    enabled: open && Boolean(currentSlide),
+    hasPrev,
+    hasNext,
+    stageRef,
+    trackRef,
+    isAnimatingRef,
+    onDragStart: () => setShowSwipeHint(false),
+    onCommit: animateTo,
+  });
 
-  useEffect(() => {
-    setScrollRatio(0);
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = 0;
-    }
-  }, [open, contentKey]);
-
+  // Body scroll lock & keyboard shortcuts
   useEffect(() => {
     if (!open) return;
 
@@ -96,12 +210,12 @@ export function ModalDialogShell({
         return;
       }
 
-      if (e.key === "ArrowLeft" && onPrev) {
+      if (e.key === "ArrowLeft" && hasPrev) {
         e.preventDefault();
-        onPrev();
-      } else if (e.key === "ArrowRight" && onNext) {
+        animateTo("prev");
+      } else if (e.key === "ArrowRight" && hasNext) {
         e.preventDefault();
-        onNext();
+        animateTo("next");
       }
     };
 
@@ -112,41 +226,173 @@ export function ModalDialogShell({
     return () => {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKeyDown);
+      clearPendingAnimation();
     };
-  }, [open, onClose, onPrev, onNext]);
+  }, [open, onClose, hasPrev, hasNext, animateTo, clearPendingAnimation]);
 
-  if (!open || typeof document === "undefined") return null;
+  if (!open || !currentSlide || typeof document === "undefined") return null;
 
   const handleScroll = (e: UIEvent<HTMLDivElement>) => {
+    const ring = ringRef.current;
+    if (!ring) return;
     const el = e.currentTarget;
     const max = el.scrollHeight - el.clientHeight;
     if (max <= 0) {
-      setScrollRatio(0);
+      ring.style.setProperty("--scroll-ratio", "0");
       return;
     }
     const ratio =
       max - el.scrollTop <= 2
         ? 1
         : Math.min(1, Math.max(0, el.scrollTop / max));
-    setScrollRatio(ratio);
+    ring.style.setProperty(
+      "--scroll-ratio",
+      String(ratio >= 1 ? 1.005 : ratio),
+    );
   };
 
-  const cardAnimClass =
-    transitionDirection === "next"
-      ? "modal-card-enter-next"
-      : transitionDirection === "prev"
-        ? "modal-card-enter-prev"
-        : "modal-card-open";
+  const renderCard = (
+    slide: ModalSlideData,
+    mode: "current" | "prev" | "next",
+  ) => {
+    const isCurrent = mode === "current";
+    const slotIndex =
+      typeof currentIndex === "number"
+        ? mode === "prev"
+          ? currentIndex - 1
+          : mode === "next"
+            ? currentIndex + 1
+            : currentIndex
+        : undefined;
+    const slotHasPrev =
+      typeof slotIndex === "number" ? slotIndex > 1 : hasPrev;
+    const slotHasNext =
+      typeof slotIndex === "number" && typeof totalCount === "number"
+        ? slotIndex < totalCount
+        : hasNext;
 
-  const dragRotate = (dragX / 140) * 2.2;
-  const dragScale = 1 - Math.min(0.03, Math.abs(dragX) / 3600);
-  const dragOpacity = 1 - Math.min(0.22, Math.abs(dragX) / 520);
+    const slotStyle =
+      mode === "prev"
+        ? { transform: `translate3d(calc(-100% - ${CARD_GAP_PX}px), 0, 0)` }
+        : mode === "next"
+          ? { transform: `translate3d(calc(100% + ${CARD_GAP_PX}px), 0, 0)` }
+          : undefined;
+
+    return (
+      <div
+        key={`${mode}-${slide.key}`}
+        aria-hidden={!isCurrent || undefined}
+        style={slotStyle}
+        className={`absolute inset-0 w-full h-full ${
+          isCurrent
+            ? ""
+            : "pointer-events-none select-none modal-deck-slot-preview"
+        }`}
+      >
+        <div
+          ref={isCurrent ? ringRef : undefined}
+          className="modal-perimeter-ring w-full h-full"
+          style={{ ["--scroll-ratio" as string]: 0 }}
+        >
+          <div className="modal-shell relative w-full h-full flex flex-col overflow-hidden">
+            {/* Fixed Dock Header */}
+            <div className="modal-dock-top shrink-0 px-5 sm:px-8 py-3.5 sm:py-4 flex items-start justify-between gap-4">
+              <div className="min-w-0 flex-1">{slide.header}</div>
+              <button
+                type="button"
+                tabIndex={isCurrent ? 0 : -1}
+                onClick={isCurrent ? onClose : undefined}
+                className="p-1.5 ui-ink-muted hover:ui-ink transition-colors cursor-pointer shrink-0"
+                aria-label="닫기"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Scrollable Body */}
+            <div
+              ref={isCurrent ? scrollRef : undefined}
+              onScroll={isCurrent ? handleScroll : undefined}
+              className={`modal-scroll-hidden flex-1 min-h-0 ${
+                isCurrent
+                  ? "overflow-y-auto overscroll-contain touch-pan-y"
+                  : "overflow-hidden"
+              }`}
+            >
+              {slide.body}
+            </div>
+
+            {/* Brief swipe hint pill on initial open */}
+            {isCurrent && hasNav && (
+              <div
+                role="status"
+                aria-live="polite"
+                className={`absolute bottom-14 left-1/2 -translate-x-1/2 z-20 pointer-events-none transition-all duration-300 ${
+                  showSwipeHint
+                    ? "opacity-100 translate-y-0"
+                    : "opacity-0 translate-y-2"
+                }`}
+              >
+                <div className="ui-surface-strong px-3.5 py-1.5 rounded-full text-[11px] font-medium ui-ink flex items-center gap-2 whitespace-nowrap shadow-lg">
+                  <span className="text-[var(--accent)]" aria-hidden="true">
+                    ⇄
+                  </span>
+                  <span>좌우로 스와이프해 글을 넘길 수 있어요</span>
+                </div>
+              </div>
+            )}
+
+            {/* Compact Bottom Navigation Bar */}
+            {hasNav && (
+              <div className="modal-dock-bottom shrink-0 px-4 sm:px-8 py-2.5 flex items-center justify-between gap-3 text-xs">
+                <button
+                  type="button"
+                  tabIndex={isCurrent ? 0 : -1}
+                  onClick={isCurrent ? () => animateTo("prev") : undefined}
+                  disabled={!slotHasPrev}
+                  className={`inline-flex items-center gap-1 py-1 px-2 -ml-2 rounded-lg font-medium transition-opacity ${
+                    slotHasPrev
+                      ? "ui-ink cursor-pointer active:opacity-70"
+                      : "ui-ink-muted opacity-35 pointer-events-none"
+                  }`}
+                >
+                  <ChevronLeft className="h-4 w-4 shrink-0" />
+                  <span>이전 글</span>
+                </button>
+
+                {typeof slotIndex === "number" && (
+                  <span className="font-mono text-[11px] ui-ink-muted tabular-nums">
+                    {slotIndex} / {totalCount}
+                  </span>
+                )}
+
+                <button
+                  type="button"
+                  tabIndex={isCurrent ? 0 : -1}
+                  onClick={isCurrent ? () => animateTo("next") : undefined}
+                  disabled={!slotHasNext}
+                  className={`inline-flex items-center gap-1 py-1 px-2 -mr-2 rounded-lg font-medium transition-opacity ${
+                    slotHasNext
+                      ? "ui-ink cursor-pointer active:opacity-70"
+                      : "ui-ink-muted opacity-35 pointer-events-none"
+                  }`}
+                >
+                  <span>다음 글</span>
+                  <ChevronRight className="h-4 w-4 shrink-0" />
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   return createPortal(
     <div
       role="dialog"
       aria-modal="true"
-      aria-labelledby={labelledBy}
+      aria-labelledby={currentSlide.labelledBy}
       onClick={onClose}
       className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#13284a]/35 dark:bg-[#050a18]/72 backdrop-blur-sm px-3 sm:px-16 md:px-20 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:py-10"
     >
@@ -156,7 +402,7 @@ export function ModalDialogShell({
           type="button"
           onClick={(e) => {
             e.stopPropagation();
-            onPrev?.();
+            animateTo("prev");
           }}
           disabled={!hasPrev}
           aria-label="이전 글"
@@ -176,7 +422,7 @@ export function ModalDialogShell({
           type="button"
           onClick={(e) => {
             e.stopPropagation();
-            onNext?.();
+            animateTo("next");
           }}
           disabled={!hasNext}
           aria-label="다음 글"
@@ -190,112 +436,19 @@ export function ModalDialogShell({
         </button>
       )}
 
-      {/* Fixed-height Stage Wrapper for uniform margins & swipe tracking */}
+      {/* Fixed-height 3-slot Deck Stage */}
       <div
-        ref={cardRef}
+        ref={stageRef}
         onClick={(e) => e.stopPropagation()}
-        {...swipeHandlers}
-        className="w-full max-w-3xl h-full"
+        className="modal-card-open relative w-full max-w-3xl h-full"
       >
-        <div key={contentKey} className={`w-full h-full ${cardAnimClass}`}>
-          {/* Modal Card with Perimeter Scroll Ring & Physical Drag Motion */}
-          <div
-            className="modal-perimeter-ring w-full h-full"
-            style={{
-              ["--scroll-ratio" as string]: scrollRatio >= 1 ? 1.005 : scrollRatio,
-              transform:
-                dragX !== 0
-                  ? `translate3d(${dragX}px, 0, 0) rotate(${dragRotate}deg) scale(${dragScale})`
-                  : undefined,
-              opacity: dragX !== 0 ? dragOpacity : undefined,
-              transition: isDragging
-                ? "none"
-                : "transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease",
-            }}
-          >
-            <div className="modal-shell relative w-full h-full flex flex-col overflow-hidden">
-              {/* Fixed Dock Header */}
-              <div className="ui-dock-top shrink-0 px-5 sm:px-8 py-3.5 sm:py-4 flex items-start justify-between gap-4">
-                <div className="min-w-0 flex-1">{header}</div>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="p-1.5 ui-ink-muted hover:ui-ink transition-colors cursor-pointer shrink-0"
-                  aria-label="닫기"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-
-              {/* Scrollable Body */}
-              <div
-                ref={scrollRef}
-                onScroll={handleScroll}
-                className="modal-scroll-hidden flex-1 min-h-0 overflow-y-auto overscroll-contain"
-              >
-                {children}
-              </div>
-
-              {/* Brief swipe hint pill on initial open */}
-              {hasNav && (
-                <div
-                  role="status"
-                  aria-live="polite"
-                  className={`absolute bottom-14 left-1/2 -translate-x-1/2 z-20 pointer-events-none transition-all duration-300 ${
-                    showSwipeHint
-                      ? "opacity-100 translate-y-0"
-                      : "opacity-0 translate-y-2"
-                  }`}
-                >
-                  <div className="ui-surface-strong px-3.5 py-1.5 rounded-full text-[11px] font-medium ui-ink flex items-center gap-2 whitespace-nowrap shadow-lg">
-                    <span className="text-[var(--accent)]" aria-hidden="true">
-                      ⇄
-                    </span>
-                    <span>좌우로 스와이프해 글을 넘길 수 있어요</span>
-                  </div>
-                </div>
-              )}
-
-              {/* Compact Bottom Navigation Bar (one-handed portrait & universal touch support) */}
-              {hasNav && (
-                <div className="ui-dock-bottom shrink-0 px-4 sm:px-8 py-2.5 flex items-center justify-between gap-3 text-xs">
-                  <button
-                    type="button"
-                    onClick={onPrev}
-                    disabled={!hasPrev}
-                    className={`inline-flex items-center gap-1 py-1 px-2 -ml-2 rounded-lg font-medium transition-opacity ${
-                      hasPrev
-                        ? "ui-ink cursor-pointer active:opacity-70"
-                        : "ui-ink-muted opacity-35 pointer-events-none"
-                    }`}
-                  >
-                    <ChevronLeft className="h-4 w-4 shrink-0" />
-                    <span>이전 글</span>
-                  </button>
-
-                  {typeof currentIndex === "number" && (
-                    <span className="font-mono text-[11px] ui-ink-muted tabular-nums">
-                      {currentIndex} / {totalCount}
-                    </span>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={onNext}
-                    disabled={!hasNext}
-                    className={`inline-flex items-center gap-1 py-1 px-2 -mr-2 rounded-lg font-medium transition-opacity ${
-                      hasNext
-                        ? "ui-ink cursor-pointer active:opacity-70"
-                        : "ui-ink-muted opacity-35 pointer-events-none"
-                    }`}
-                  >
-                    <span>다음 글</span>
-                    <ChevronRight className="h-4 w-4 shrink-0" />
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
+        <div
+          ref={trackRef}
+          className="relative w-full h-full will-change-transform"
+        >
+          {prevSlide && renderCard(prevSlide, "prev")}
+          {renderCard(currentSlide, "current")}
+          {nextSlide && renderCard(nextSlide, "next")}
         </div>
       </div>
     </div>,

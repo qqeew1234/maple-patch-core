@@ -1,29 +1,12 @@
 import { CATEGORY_LABEL } from "@/lib/labels";
 import type { PatchItem, PatchSummary } from "@/lib/schema";
-import { ModalDialogShell, type ModalNavigationProps } from "./ModalDialogShell";
+import type { ModalSlideData } from "./ModalDialogShell";
 
-interface PatchOverviewModalProps extends ModalNavigationProps {
-  open: boolean;
-  patch: PatchSummary;
-  items: PatchItem[];
-  onClose: () => void;
-  onSelectItem: (itemId: string) => void;
-}
-
-export function PatchOverviewModal({
-  open,
-  patch,
-  items,
-  onClose,
-  onSelectItem,
-  onPrev,
-  onNext,
-  currentIndex,
-  totalCount,
-  transitionDirection,
-}: PatchOverviewModalProps) {
-  if (!open) return null;
-
+export function buildPatchOverviewSlide(
+  patch: PatchSummary,
+  items: PatchItem[],
+  onSelectItem: (itemId: string) => void,
+): ModalSlideData {
   const header = (
     <div className="space-y-1">
       <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] ui-ink-muted">
@@ -48,21 +31,8 @@ export function PatchOverviewModal({
     </div>
   );
 
-  return (
-    <ModalDialogShell
-      open={open}
-      contentKey="__overview__"
-      labelledBy="modal-overview-title"
-      header={header}
-      onClose={onClose}
-      onPrev={onPrev}
-      onNext={onNext}
-      currentIndex={currentIndex}
-      totalCount={totalCount}
-      transitionDirection={transitionDirection}
-    >
-      {/* Body */}
-      <div className="px-5 sm:px-8 py-5 sm:py-6 space-y-6">
+  const body = (
+    <div className="px-5 sm:px-8 py-5 sm:py-6 space-y-6">
           {/* Full 3-line summary */}
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-2">
@@ -136,7 +106,13 @@ export function PatchOverviewModal({
               ))}
             </ul>
           </section>
-      </div>
-    </ModalDialogShell>
+    </div>
   );
+
+  return {
+    key: "__overview__",
+    labelledBy: "modal-overview-title",
+    header,
+    body,
+  };
 }

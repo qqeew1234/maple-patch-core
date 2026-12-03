@@ -474,29 +474,30 @@ html[data-modal-open="true"] #site-header {
   pointer-events: none;
 }
 
-/* Card-turning motion for modal article navigation */
-@keyframes modal-card-enter-next {
-  0% {
-    opacity: 0;
-    transform: translate3d(56px, 0, 0) scale(0.96) rotate(1.1deg);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
-  }
+/* Lightweight modal internal dock bars (avoid expensive backdrop-filter blur on moving cards) */
+.modal-dock-top {
+  background: rgba(255, 255, 255, 0.72);
+  border-bottom: 1px solid var(--dock-border);
 }
 
-@keyframes modal-card-enter-prev {
-  0% {
-    opacity: 0;
-    transform: translate3d(-56px, 0, 0) scale(0.96) rotate(-1.1deg);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
-  }
+:root.dark .modal-dock-top {
+  background: rgba(19, 40, 74, 0.78);
 }
 
+.modal-dock-bottom {
+  background: rgba(255, 255, 255, 0.72);
+  border-top: 1px solid var(--dock-border);
+}
+
+:root.dark .modal-dock-bottom {
+  background: rgba(19, 40, 74, 0.78);
+}
+
+.modal-deck-slot-preview {
+  contain: layout style paint;
+}
+
+/* Modal initial open animation */
 @keyframes modal-card-open {
   0% {
     opacity: 0;
@@ -517,24 +518,12 @@ html[data-modal-open="true"] #site-header {
   }
 }
 
-.modal-card-enter-next {
-  animation: modal-card-enter-next 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
-}
-
-.modal-card-enter-prev {
-  animation: modal-card-enter-prev 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
-}
-
 .modal-card-open {
   animation: modal-card-open 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .modal-card-enter-next,
-  .modal-card-enter-prev,
   .modal-card-open {
     animation: modal-card-fade 0.12s ease-out both;
   }
