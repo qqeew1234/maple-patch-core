@@ -79,7 +79,6 @@ interface UseModalDeckSwipeOptions {
   gestureTargetRef?: RefObject<HTMLElement | null>;
   trackRef: RefObject<HTMLElement | null>;
   isAnimatingRef: RefObject<boolean>;
-  suppressClickRef?: RefObject<boolean>;
   onDragStart?: () => void;
   onCommit: (action: SwipeCommitAction) => void;
 }
@@ -102,7 +101,6 @@ export function useModalDeckSwipe({
   gestureTargetRef,
   trackRef,
   isAnimatingRef,
-  suppressClickRef,
   onDragStart,
   onCommit,
 }: UseModalDeckSwipeOptions) {
@@ -294,13 +292,6 @@ export function useModalDeckSwipe({
       mouseState.active = false;
       if (axis !== "horizontal") return;
 
-      if (suppressClickRef) {
-        suppressClickRef.current = true;
-        window.setTimeout(() => {
-          suppressClickRef.current = false;
-        }, 0);
-      }
-
       const stageWidth = getStageWidth();
       const elapsedMs = Math.max(1, Date.now() - startTime);
       const decision = evaluateSwipeGesture({
@@ -380,6 +371,5 @@ export function useModalDeckSwipe({
     gestureTargetRef,
     trackRef,
     isAnimatingRef,
-    suppressClickRef,
   ]);
 }

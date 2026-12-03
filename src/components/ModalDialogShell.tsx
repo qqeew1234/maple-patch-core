@@ -55,21 +55,47 @@ export function ModalDialogShell({
   const overlayRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
+  const prevSlotRef = useRef<HTMLDivElement>(null);
+  const nextSlotRef = useRef<HTMLDivElement>(null);
   const ringRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const isAnimatingRef = useRef(false);
-  const suppressBackdropClickRef = useRef(false);
   const animTimerRef = useRef<number | null>(null);
+  const cancelHideTimerRef = useRef<number | null>(null);
   const transitionCleanupRef = useRef<(() => void) | null>(null);
 
   const hasNav = Boolean(totalCount && totalCount > 1);
   const hasPrev = Boolean(onCommitPrev && prevSlide);
   const hasNext = Boolean(onCommitNext && nextSlide);
 
+  const setAdjacentSlotsVisible = useCallback(
+    (visible: boolean, animateOpacity = false) => {
+      for (const slot of [prevSlotRef.current, nextSlotRef.current]) {
+        if (!slot) continue;
+        if (visible) {
+          slot.style.transition = animateOpacity
+            ? "opacity 120ms ease-out"
+            : "none";
+          slot.style.visibility = "visible";
+          slot.style.opacity = "1";
+        } else {
+          slot.style.transition = "none";
+          slot.style.opacity = "0";
+          slot.style.visibility = "hidden";
+        }
+      }
+    },
+    [],
+  );
+
   const clearPendingAnimation = useCallback(() => {
     if (animTimerRef.current !== null) {
       window.clearTimeout(animTimerRef.current);
       animTimerRef.current = null;
+    }
+    if (cancelHideTimerRef.current !== null) {
+      window.clearTimeout(cancelHideTimerRef.current);
+      cancelHideTimerRef.current = null;
     }
     if (transitionCleanupRef.current) {
       transitionCleanupRef.current();
@@ -87,11 +113,26 @@ export function ModalDialogShell({
         typeof window !== "undefined" &&
         window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
+      const scheduleCancelHide = () => {
+        if (cancelHideTimerRef.current !== null) {
+          window.clearTimeout(cancelHideTimerRef.current);
+        }
+        if (prefersReducedMotion) {
+          setAdjacentSlotsVisible(false);
+          return;
+        }
+        cancelHideTimerRef.current = window.setTimeout(() => {
+          cancelHideTimerRef.current = null;
+          setAdjacentSlotsVisible(false);
+        }, CANCEL_DURATION_MS);
+      };
+
       if (action === "cancel") {
         track.style.transition = prefersReducedMotion
           ? "none"
           : `transform ${CANCEL_DURATION_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`;
         track.style.transform = "translate3d(0, 0, 0)";
+        scheduleCancelHide();
         return;
       }
 
@@ -101,6 +142,7 @@ export function ModalDialogShell({
           ? "none"
           : `transform ${CANCEL_DURATION_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`;
         track.style.transform = "translate3d(0, 0, 0)";
+        scheduleCancelHide();
         return;
       }
 
@@ -109,12 +151,14 @@ export function ModalDialogShell({
       if (prefersReducedMotion) {
         track.style.transition = "none";
         track.style.transform = "translate3d(0, 0, 0)";
+        setAdjacentSlotsVisible(false);
         if (action === "prev") onCommitPrev?.();
         else onCommitNext?.();
         return;
       }
 
       clearPendingAnimation();
+      setAdjacentSlotsVisible(true, false);
       isAnimatingRef.current = true;
 
       const stageWidth = stage.clientWidth || 360;
@@ -147,10 +191,17 @@ export function ModalDialogShell({
       track.style.transition = `transform ${SLIDE_DURATION_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`;
       track.style.transform = `translate3d(${targetX}px, 0, 0)`;
     },
-    [clearPendingAnimation, hasNext, hasPrev, onCommitNext, onCommitPrev],
+    [
+      clearPendingAnimation,
+      hasNext,
+      hasPrev,
+      onCommitNext,
+      onCommitPrev,
+      setAdjacentSlotsVisible,
+    ],
   );
 
-  // Synchronously reset track position, scroll position, and progress ring before paint when slide commits
+  // Synchronously reset track position, adjacent slot visibility, scroll position, and progress ring before paint when slide commits
   useIsomorphicLayoutEffect(() => {
     clearPendingAnimation();
     isAnimatingRef.current = false;
@@ -158,13 +209,14 @@ export function ModalDialogShell({
       trackRef.current.style.transition = "none";
       trackRef.current.style.transform = "translate3d(0, 0, 0)";
     }
+    setAdjacentSlotsVisible(false);
     if (scrollRef.current) {
       scrollRef.current.scrollTop = 0;
     }
     if (ringRef.current) {
       ringRef.current.style.setProperty("--scroll-ratio", "0");
     }
-  }, [currentSlide?.key, open, clearPendingAnimation]);
+  }, [currentSlide?.key, open, clearPendingAnimation, setAdjacentSlotsVisible]);
 
   // Brief swipe hint on initial modal open
   useEffect(() => {
@@ -188,8 +240,14 @@ export function ModalDialogShell({
     gestureTargetRef: overlayRef,
     trackRef,
     isAnimatingRef,
-    suppressClickRef: suppressBackdropClickRef,
-    onDragStart: () => setShowSwipeHint(false),
+    onDragStart: () => {
+      if (cancelHideTimerRef.current !== null) {
+        window.clearTimeout(cancelHideTimerRef.current);
+        cancelHideTimerRef.current = null;
+      }
+      setShowSwipeHint(false);
+      setAdjacentSlotsVisible(true, true);
+    },
     onCommit: animateTo,
   });
 
@@ -277,14 +335,29 @@ export function ModalDialogShell({
 
     const slotStyle =
       mode === "prev"
-        ? { transform: `translate3d(calc(-100% - ${CARD_GAP_PX}px), 0, 0)` }
+        ? {
+            transform: `translate3d(calc(-100% - ${CARD_GAP_PX}px), 0, 0)`,
+            opacity: 0,
+            visibility: "hidden" as const,
+          }
         : mode === "next"
-          ? { transform: `translate3d(calc(100% + ${CARD_GAP_PX}px), 0, 0)` }
+          ? {
+              transform: `translate3d(calc(100% + ${CARD_GAP_PX}px), 0, 0)`,
+              opacity: 0,
+              visibility: "hidden" as const,
+            }
           : undefined;
 
     return (
       <div
         key={`${mode}-${slide.key}`}
+        ref={
+          mode === "prev"
+            ? prevSlotRef
+            : mode === "next"
+              ? nextSlotRef
+              : undefined
+        }
         aria-hidden={!isCurrent || undefined}
         style={slotStyle}
         className={`absolute inset-0 w-full h-full ${
@@ -398,16 +471,9 @@ export function ModalDialogShell({
       role="dialog"
       aria-modal="true"
       aria-labelledby={currentSlide.labelledBy}
-      onClick={() => {
-        if (suppressBackdropClickRef.current) {
-          suppressBackdropClickRef.current = false;
-          return;
-        }
-        onClose();
-      }}
       className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#13284a]/35 dark:bg-[#050a18]/72 backdrop-blur-sm px-3 sm:px-20 md:px-28 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:py-10"
     >
-      {/* Full-height borderless left click strip for landscape & desktop */}
+      {/* Full-height gradient + hairline left click strip for landscape & desktop */}
       {hasNav && (
         <button
           type="button"
@@ -417,10 +483,10 @@ export function ModalDialogShell({
           }}
           disabled={!hasPrev}
           aria-label="이전 글"
-          className={`hidden sm:flex fixed left-0 inset-y-0 z-50 w-16 sm:w-20 md:w-28 lg:w-36 bg-transparent border-0 items-center justify-center ui-ink transition-all ${
+          className={`hidden sm:flex fixed left-0 inset-y-0 z-50 w-16 sm:w-20 md:w-28 lg:w-36 modal-edge-zone-left items-center justify-center ui-ink transition-all ${
             hasPrev
-              ? "cursor-pointer opacity-70 hover:opacity-100 active:scale-95 group"
-              : "opacity-20 pointer-events-none"
+              ? "cursor-pointer opacity-75 hover:opacity-100 active:scale-95 group"
+              : "opacity-25 pointer-events-none"
           }`}
         >
           <ChevronLeft
@@ -430,7 +496,7 @@ export function ModalDialogShell({
         </button>
       )}
 
-      {/* Full-height borderless right click strip for landscape & desktop */}
+      {/* Full-height gradient + hairline right click strip for landscape & desktop */}
       {hasNav && (
         <button
           type="button"
@@ -440,10 +506,10 @@ export function ModalDialogShell({
           }}
           disabled={!hasNext}
           aria-label="다음 글"
-          className={`hidden sm:flex fixed right-0 inset-y-0 z-50 w-16 sm:w-20 md:w-28 lg:w-36 bg-transparent border-0 items-center justify-center ui-ink transition-all ${
+          className={`hidden sm:flex fixed right-0 inset-y-0 z-50 w-16 sm:w-20 md:w-28 lg:w-36 modal-edge-zone-right items-center justify-center ui-ink transition-all ${
             hasNext
-              ? "cursor-pointer opacity-70 hover:opacity-100 active:scale-95 group"
-              : "opacity-20 pointer-events-none"
+              ? "cursor-pointer opacity-75 hover:opacity-100 active:scale-95 group"
+              : "opacity-25 pointer-events-none"
           }`}
         >
           <ChevronRight
@@ -453,11 +519,10 @@ export function ModalDialogShell({
         </button>
       )}
 
-      {/* Fixed-height 3-slot Deck Stage */}
+      {/* Fixed-height 3-slot Deck Stage (unclipped so adjacent cards glide across backdrop during transitions) */}
       <div
         ref={stageRef}
-        onClick={(e) => e.stopPropagation()}
-        className="modal-card-open relative w-full max-w-3xl h-full overflow-hidden rounded-2xl shadow-[0_24px_60px_rgba(19,40,74,0.45)]"
+        className="modal-card-open relative w-full max-w-3xl h-full"
       >
         <div
           ref={trackRef}
