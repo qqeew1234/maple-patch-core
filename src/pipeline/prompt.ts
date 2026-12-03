@@ -141,6 +141,7 @@ export const PATCH_SUMMARY_RESPONSE_SCHEMA: Schema = {
             ],
           },
           title: { type: Type.STRING },
+          subtitle: { type: Type.STRING },
           summary: { type: Type.STRING },
           details: { type: Type.ARRAY, items: { type: Type.STRING } },
           original_text: { type: Type.STRING },

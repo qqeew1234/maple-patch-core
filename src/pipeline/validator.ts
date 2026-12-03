@@ -26,15 +26,55 @@ function hasBugfixImpactKeyword(item: PatchItem): boolean {
   return BUGFIX_PROMOTION_KEYWORDS.some((kw) => haystack.includes(kw));
 }
 
+const TRAILING_PAREN_RE = /^(.+?)\s*\(([^()]+)\)\s*$/;
+const PRICE_SUBTITLE_RE = /원|캐시|메포|천장|누적\s*보상|풀수령/;
+
+function normalizeItemTitle(
+  item: PatchItem,
+  notes: string[],
+): { title: string; subtitle?: string } {
+  let title = item.title.trim();
+  let subtitle = item.subtitle?.trim() || undefined;
+
+  const match = title.match(TRAILING_PAREN_RE);
+  if (match) {
+    const cleanTitle = match[1].trim();
+    const parenText = match[2].trim();
+    if (cleanTitle && parenText) {
+      if (PRICE_SUBTITLE_RE.test(parenText)) {
+        title = cleanTitle;
+        if (!subtitle) {
+          subtitle = parenText.replace(/\s*\/\s*/g, " · ");
+        }
+        notes.push(
+          `[제목 가격 부제 분리] ${item.id}: "${item.title}" → "${title}" / "${subtitle}"`,
+        );
+      } else {
+        title = cleanTitle;
+        notes.push(
+          `[제목 괄호 상세 제거] ${item.id}: "${item.title}" → "${title}"`,
+        );
+      }
+    }
+  }
+
+  return subtitle ? { title, subtitle } : { title };
+}
+
 export function validateAndNormalizePatch(raw: unknown): ValidationResult {
   const parsed = PatchSummarySchema.parse(raw);
   const notes: string[] = [];
 
   const normalizedItems = parsed.items.map((item) => {
+    const titleFields = normalizeItemTitle(item, notes);
     const next: PatchItem = {
       ...item,
+      ...titleFields,
       warnings: normalizeWarnings(item.warnings),
     };
+    if (!titleFields.subtitle) {
+      delete next.subtitle;
+    }
 
     // Deterministic BM milestone total cross-check
     if (next.bm_cost_breakdown) {

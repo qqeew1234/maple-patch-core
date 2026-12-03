@@ -12,21 +12,26 @@ export function buildPatchDetailSlide(
   sourceUrl: string,
 ): ModalSlideData {
   const header = (
-    <div className="space-y-1">
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--accent)]">
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs sm:text-[13px] font-bold tracking-tight text-[var(--accent)]">
           {CATEGORY_LABEL[item.category]}
         </span>
         {item.diff_from_prev && (
-          <span className="text-[11px] ui-ink-muted">· 수정 반영</span>
+          <span className="text-xs ui-ink-muted">· 수정 반영</span>
         )}
       </div>
       <h2
         id={`modal-patch-title-${item.id}`}
-        className="text-lg sm:text-xl font-bold tracking-tight ui-ink leading-snug"
+        className="text-xl sm:text-2xl font-bold tracking-tight ui-ink leading-snug"
       >
         {item.title}
       </h2>
+      {item.subtitle && (
+        <p className="text-sm sm:text-base font-semibold text-[var(--accent)] leading-snug">
+          {item.subtitle}
+        </p>
+      )}
     </div>
   );
 

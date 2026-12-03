@@ -249,8 +249,10 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
             aria-label="패치 전체 요약 자세히 보기"
             className="axios-article lg:col-span-2 rounded-2xl p-5 sm:p-6 space-y-4 cursor-pointer text-left"
           >
-            <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--accent)]">
-              패치 전체 요약
+            <div>
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs sm:text-[13px] font-bold tracking-tight text-[var(--accent)]">
+                패치 전체 요약
+              </span>
             </div>
 
             <ol className="space-y-2 text-sm sm:text-[15px] leading-relaxed ui-ink">

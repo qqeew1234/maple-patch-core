@@ -62,4 +62,44 @@ describe("validateAndNormalizePatch", () => {
 
     expect(notes.length).toBe(2);
   });
+
+  it("strips verbose detail parentheticals from title and moves price parentheticals to subtitle", () => {
+    const { patch } = validateAndNormalizePatch({
+      ...basePatch,
+      items: [
+        {
+          id: "balance-verbose",
+          baseScore: 85,
+          metrics: { focusSeconds: 0, focusViews: 0 },
+          category: "balance" as const,
+          title: "보우마스터 스킬 하향 (공격력 -40 · 애로우 레인 -20%)",
+          summary: "스킬 하향",
+          details: [],
+          persona_impacts: [],
+          warnings: [],
+          diff_from_prev: null,
+        },
+        {
+          id: "bm-price",
+          baseScore: 74,
+          metrics: { focusSeconds: 0, focusViews: 0 },
+          category: "bm" as const,
+          title: "블루 아카이브 코디·굿즈 컬렉션 Vol.1 (누적 보상 풀수령 총 247,500원)",
+          summary: "누적 보상",
+          details: [],
+          persona_impacts: [],
+          warnings: [],
+          diff_from_prev: null,
+        },
+      ],
+    });
+
+    const bal = patch.items.find((i) => i.id === "balance-verbose")!;
+    expect(bal.title).toBe("보우마스터 스킬 하향");
+    expect(bal.subtitle).toBeUndefined();
+
+    const bm = patch.items.find((i) => i.id === "bm-price")!;
+    expect(bm.title).toBe("블루 아카이브 코디·굿즈 컬렉션 Vol.1");
+    expect(bm.subtitle).toBe("누적 보상 풀수령 총 247,500원");
+  });
 });

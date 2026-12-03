@@ -52,12 +52,12 @@ export function AxiosStoryItem({
     >
       <div className="space-y-3">
         {/* Eyebrow */}
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--accent)]">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs sm:text-[13px] font-bold tracking-tight text-[var(--accent)]">
             {CATEGORY_LABEL[item.category]}
           </span>
           {item.diff_from_prev && (
-            <span className="text-[11px] font-medium ui-ink-muted">
+            <span className="text-xs font-medium ui-ink-muted">
               · 수정 반영
             </span>
           )}
@@ -65,10 +65,15 @@ export function AxiosStoryItem({
 
         {/* Headline & Summary */}
         <div>
-          <h2 className="text-lg font-bold tracking-tight ui-ink leading-snug">
+          <h2 className="text-[19px] sm:text-[21px] font-bold tracking-tight ui-ink leading-snug">
             {item.title}
           </h2>
-          <p className="mt-1.5 text-sm leading-relaxed ui-ink-sub">
+          {item.subtitle && (
+            <p className="mt-1 text-sm sm:text-[15px] font-semibold text-[var(--accent)] leading-snug">
+              {item.subtitle}
+            </p>
+          )}
+          <p className="mt-2 text-sm leading-relaxed ui-ink-sub">
             {item.summary}
           </p>
         </div>

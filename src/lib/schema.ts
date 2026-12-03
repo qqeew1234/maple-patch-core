@@ -74,6 +74,7 @@ export const PatchItemSchema = z.object({
   metrics: FocusMetricsSchema.default({ focusSeconds: 0, focusViews: 0 }),
   category: CategorySchema,
   title: z.string(),
+  subtitle: z.string().optional(),
   summary: z.string(),
   details: z.array(z.string()),
   original_text: z.string().optional(),

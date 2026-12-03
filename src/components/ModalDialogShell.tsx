@@ -440,7 +440,7 @@ export function ModalDialogShell({
       <div
         ref={stageRef}
         onClick={(e) => e.stopPropagation()}
-        className="modal-card-open relative w-full max-w-3xl h-full"
+        className="modal-card-open relative w-full max-w-3xl h-full overflow-hidden rounded-2xl shadow-[0_24px_60px_rgba(19,40,74,0.45)]"
       >
         <div
           ref={trackRef}

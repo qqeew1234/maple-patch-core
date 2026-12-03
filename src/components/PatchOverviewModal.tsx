@@ -30,7 +30,7 @@ export function buildPatchOverviewSlide(
       </div>
       <h2
         id="modal-overview-title"
-        className="text-lg sm:text-xl font-bold tracking-tight ui-ink leading-snug"
+        className="text-xl sm:text-2xl font-bold tracking-tight ui-ink leading-snug"
       >
         {patch.title}
       </h2>
@@ -101,8 +101,15 @@ export function buildPatchOverviewSlide(
                     onClick={() => onSelectItem(item.id)}
                     className="w-full py-2.5 flex items-baseline justify-between gap-3 text-left group cursor-pointer"
                   >
-                    <span className="text-sm ui-ink group-hover:text-[var(--accent)] transition-colors">
-                      {item.title}
+                    <span className="min-w-0">
+                      <span className="block text-sm ui-ink group-hover:text-[var(--accent)] transition-colors">
+                        {item.title}
+                      </span>
+                      {item.subtitle && (
+                        <span className="block text-xs font-medium text-[var(--accent)]">
+                          {item.subtitle}
+                        </span>
+                      )}
                     </span>
                     <span className="font-mono text-[11px] ui-ink-muted shrink-0">
                       {CATEGORY_LABEL[item.category]}
