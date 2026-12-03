@@ -9,18 +9,24 @@ export function buildPatchOverviewSlide(
 ): ModalSlideData {
   const header = (
     <div className="space-y-1">
-      <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] ui-ink-muted">
-        <span className="font-semibold text-[var(--accent)]">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-y-0.5 sm:gap-x-2 font-mono text-[11px] ui-ink-muted">
+        <span className="font-semibold text-[var(--accent)] whitespace-nowrap">
           v{patch.version} · {patch.server === "live" ? "LIVE" : "TEST"}
         </span>
-        <span>/</span>
-        <span>적용일 {patch.publishedAt}</span>
-        {patch.updatedAt !== patch.publishedAt && (
-          <>
-            <span>/</span>
-            <span>수정 반영 {patch.updatedAt}</span>
-          </>
-        )}
+        <span className="hidden sm:inline" aria-hidden="true">
+          /
+        </span>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span className="whitespace-nowrap">적용일 {patch.publishedAt}</span>
+          {patch.updatedAt !== patch.publishedAt && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="whitespace-nowrap">
+                수정 반영 {patch.updatedAt}
+              </span>
+            </>
+          )}
+        </div>
       </div>
       <h2
         id="modal-overview-title"
