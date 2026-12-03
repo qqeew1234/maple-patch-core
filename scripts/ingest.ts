@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
   fetchLivePatchNoticeWithFallback,
@@ -91,6 +91,27 @@ async function readIfExists(filePath: string): Promise<string | null> {
   }
 }
 
+async function appendStepSummary(markdown: string): Promise<void> {
+  const summaryPath = process.env.GITHUB_STEP_SUMMARY?.trim();
+  if (!summaryPath) return;
+  try {
+    await appendFile(summaryPath, `${markdown.trim()}\n\n`, "utf-8");
+  } catch {
+    // Non-fatal: ignore summary write errors
+  }
+}
+
+function formatSummaryTable(rows: Array<[string, string]>): string {
+  const lines = [
+    "### 🍁 패치 수집 결과 요약",
+    "",
+    "| 항목 | 내용 |",
+    "|---|---|",
+    ...rows.map(([k, v]) => `| **${k}** | ${v.replace(/\|/g, "\\|").replace(/\n/g, " ")} |`),
+  ];
+  return lines.join("\n");
+}
+
 async function main() {
   try {
     process.loadEnvFile?.(".env");
@@ -158,6 +179,18 @@ async function main() {
       console.log(
         `[ingest] 원문 해시 동일 (${fetched.sha256.slice(0, 10)}). 변경 없음 — 분석 생략 (--force로 강제 재실행 가능).`,
       );
+      await appendStepSummary(
+        formatSummaryTable([
+          ["상태", "변경 없음 (Gemini 미호출 · 비용 0원)"],
+          ["패치 ID", `\`${patchId}\``],
+          [
+            "수집 방식",
+            `\`${fetched.source ?? "unknown"}\`${fetched.noticeId ? ` (notice_id: \`${fetched.noticeId}\`)` : ""}`,
+          ],
+          ["원문 링크", fetched.sourceUrl],
+          ["SHA-256", `\`${fetched.sha256.slice(0, 12)}\``],
+        ]),
+      );
       return;
     }
     console.log(`[ingest] 사후 수정 공지 감지! 기존 해시와 달라 재분석을 진행합니다.`);
@@ -189,6 +222,18 @@ async function main() {
 
   if (args.dryRun) {
     console.log(`[ingest] --dry-run 완료. 원문 스냅샷 저장됨: ${rawPath}`);
+    await appendStepSummary(
+      formatSummaryTable([
+        ["상태", "드라이런 완료 (Gemini 분석 생략)"],
+        ["패치 ID", `\`${patchId}\``],
+        [
+          "수집 방식",
+          `\`${fetched.source ?? "unknown"}\`${fetched.noticeId ? ` (notice_id: \`${fetched.noticeId}\`)` : ""}`,
+        ],
+        ["본문 길이", `${fetched.bodyText.length.toLocaleString("en-US")}자`],
+        ["SHA-256", `\`${fetched.sha256.slice(0, 12)}\``],
+      ]),
+    );
     return;
   }
 
@@ -245,9 +290,39 @@ async function main() {
 
   await writeFile(indexPath, JSON.stringify(merged, null, 2), "utf-8");
   console.log(`[ingest] 완료! 저장됨: ${outPath} (총 ${patch.items.length}개 항목)`);
+
+  const statusLabel = existingMetaRaw
+    ? "사후 수정 공지 재분석 완료"
+    : "새 패치 반영 완료";
+  const tokenSummary = `총 \`${llm.usage.totalTokenCount?.toLocaleString("en-US") ?? "?"}\` (입력 \`${llm.usage.promptTokenCount?.toLocaleString("en-US") ?? "?"}\` / 출력 \`${llm.usage.candidatesTokenCount?.toLocaleString("en-US") ?? "?"}\` / thinking \`${llm.usage.thoughtsTokenCount?.toLocaleString("en-US") ?? "?"}\`)`;
+  await appendStepSummary(
+    formatSummaryTable([
+      ["상태", statusLabel],
+      ["패치 ID", `\`${patch.id}\` (${publishedAt})`],
+      ["제목", patch.title],
+      [
+        "수집 방식",
+        `\`${fetched.source ?? "unknown"}\`${fetched.noticeId ? ` (notice_id: \`${fetched.noticeId}\`)` : ""}`,
+      ],
+      ["원문 링크", fetched.sourceUrl],
+      [
+        "사용 모델",
+        `\`${llm.requestedModel}\` (응답: \`${llm.modelVersion ?? "unknown"}\`, \`${llm.tier}\` — ${llm.routingReason})`,
+      ],
+      ["토큰 사용량", tokenSummary],
+      ["추출 항목", `${patch.items.length}개`],
+    ]),
+  );
 }
 
-main().catch((err) => {
+main().catch(async (err) => {
+  const message = err instanceof Error ? err.message : String(err);
   console.error("[ingest] 오류:", err);
+  await appendStepSummary(
+    formatSummaryTable([
+      ["상태", "❌ 실패"],
+      ["오류 내용", message],
+    ]),
+  );
   process.exit(1);
 });

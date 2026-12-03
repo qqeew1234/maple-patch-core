@@ -85,12 +85,14 @@ jobs:
           if git diff --cached --quiet; then
             echo "변경된 패치 데이터가 없습니다."
             echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "- **Git / 배포**: 변경된 파일 없음 (배포 생략)" >> "$GITHUB_STEP_SUMMARY"
           else
             SERVER="${{ inputs.server || 'live' }}"
             LABEL="${{ inputs.version || 'latest' }}-$SERVER"
             git commit -m "chore(data): sync patch $LABEL"
             git push
             echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "- **Git / 배포**: \`chore(data): sync patch $LABEL\` 커밋·푸시 완료 → \`deploy.yml\` 자동 실행" >> "$GITHUB_STEP_SUMMARY"
           fi
 
   deploy:
