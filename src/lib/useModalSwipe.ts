@@ -76,8 +76,10 @@ interface UseModalDeckSwipeOptions {
   hasPrev: boolean;
   hasNext: boolean;
   stageRef: RefObject<HTMLElement | null>;
+  gestureTargetRef?: RefObject<HTMLElement | null>;
   trackRef: RefObject<HTMLElement | null>;
   isAnimatingRef: RefObject<boolean>;
+  suppressClickRef?: RefObject<boolean>;
   onDragStart?: () => void;
   onCommit: (action: SwipeCommitAction) => void;
 }
@@ -97,8 +99,10 @@ export function useModalDeckSwipe({
   hasPrev,
   hasNext,
   stageRef,
+  gestureTargetRef,
   trackRef,
   isAnimatingRef,
+  suppressClickRef,
   onDragStart,
   onCommit,
 }: UseModalDeckSwipeOptions) {
@@ -106,8 +110,11 @@ export function useModalDeckSwipe({
   callbacksRef.current = { onDragStart, onCommit };
 
   useEffect(() => {
-    const stage = stageRef.current;
-    if (!enabled || !stage) return;
+    const gestureTarget = gestureTargetRef?.current ?? stageRef.current;
+    if (!enabled || !gestureTarget) return;
+
+    const getStageWidth = () =>
+      stageRef.current?.clientWidth || gestureTarget.clientWidth || 360;
 
     const state: TouchTrackState = {
       active: false,
@@ -185,7 +192,7 @@ export function useModalDeckSwipe({
 
       const track = trackRef.current;
       if (track) {
-        const stageWidth = stage.clientWidth || 360;
+        const stageWidth = getStageWidth();
         const offset = computeDampedDragX(dx, hasPrev, hasNext, stageWidth + 16);
         track.style.transform = `translate3d(${offset}px, 0, 0)`;
       }
@@ -198,7 +205,7 @@ export function useModalDeckSwipe({
 
       if (axis !== "horizontal") return;
 
-      const stageWidth = stage.clientWidth || 360;
+      const stageWidth = getStageWidth();
       const elapsedMs = Math.max(1, Date.now() - startTime);
       const decision = evaluateSwipeGesture({
         dx: lastDx,
@@ -275,7 +282,7 @@ export function useModalDeckSwipe({
 
       const track = trackRef.current;
       if (track) {
-        const stageWidth = stage.clientWidth || 360;
+        const stageWidth = getStageWidth();
         const offset = computeDampedDragX(dx, hasPrev, hasNext, stageWidth + 16);
         track.style.transform = `translate3d(${offset}px, 0, 0)`;
       }
@@ -287,7 +294,14 @@ export function useModalDeckSwipe({
       mouseState.active = false;
       if (axis !== "horizontal") return;
 
-      const stageWidth = stage.clientWidth || 360;
+      if (suppressClickRef) {
+        suppressClickRef.current = true;
+        window.setTimeout(() => {
+          suppressClickRef.current = false;
+        }, 0);
+      }
+
+      const stageWidth = getStageWidth();
       const elapsedMs = Math.max(1, Date.now() - startTime);
       const decision = evaluateSwipeGesture({
         dx: lastDx,
@@ -336,27 +350,36 @@ export function useModalDeckSwipe({
       }
     };
 
-    stage.addEventListener("touchstart", onTouchStart, { passive: true });
-    stage.addEventListener("touchmove", onTouchMove, { passive: false });
-    stage.addEventListener("touchend", onTouchEnd, { passive: true });
-    stage.addEventListener("touchcancel", onTouchCancel, { passive: true });
-    stage.addEventListener("mousedown", onMouseDown);
-    stage.addEventListener("wheel", onWheel, { passive: false });
+    gestureTarget.addEventListener("touchstart", onTouchStart, { passive: true });
+    gestureTarget.addEventListener("touchmove", onTouchMove, { passive: false });
+    gestureTarget.addEventListener("touchend", onTouchEnd, { passive: true });
+    gestureTarget.addEventListener("touchcancel", onTouchCancel, { passive: true });
+    gestureTarget.addEventListener("mousedown", onMouseDown);
+    gestureTarget.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("mousemove", onMouseMove);
     window.addEventListener("mouseup", finishMouseDrag);
     window.addEventListener("blur", finishMouseDrag);
 
     return () => {
       if (wheelResetTimer !== null) window.clearTimeout(wheelResetTimer);
-      stage.removeEventListener("touchstart", onTouchStart);
-      stage.removeEventListener("touchmove", onTouchMove);
-      stage.removeEventListener("touchend", onTouchEnd);
-      stage.removeEventListener("touchcancel", onTouchCancel);
-      stage.removeEventListener("mousedown", onMouseDown);
-      stage.removeEventListener("wheel", onWheel);
+      gestureTarget.removeEventListener("touchstart", onTouchStart);
+      gestureTarget.removeEventListener("touchmove", onTouchMove);
+      gestureTarget.removeEventListener("touchend", onTouchEnd);
+      gestureTarget.removeEventListener("touchcancel", onTouchCancel);
+      gestureTarget.removeEventListener("mousedown", onMouseDown);
+      gestureTarget.removeEventListener("wheel", onWheel);
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("mouseup", finishMouseDrag);
       window.removeEventListener("blur", finishMouseDrag);
     };
-  }, [enabled, hasPrev, hasNext, stageRef, trackRef, isAnimatingRef]);
+  }, [
+    enabled,
+    hasPrev,
+    hasNext,
+    stageRef,
+    gestureTargetRef,
+    trackRef,
+    isAnimatingRef,
+    suppressClickRef,
+  ]);
 }

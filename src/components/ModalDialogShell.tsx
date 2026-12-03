@@ -52,11 +52,13 @@ export function ModalDialogShell({
 }: ModalDialogShellProps) {
   const [showSwipeHint, setShowSwipeHint] = useState(false);
 
+  const overlayRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const ringRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const isAnimatingRef = useRef(false);
+  const suppressBackdropClickRef = useRef(false);
   const animTimerRef = useRef<number | null>(null);
   const transitionCleanupRef = useRef<(() => void) | null>(null);
 
@@ -177,14 +179,16 @@ export function ModalDialogShell({
     return () => window.clearTimeout(timer);
   }, [open, hasNav]);
 
-  // Native non-passive touch swipe on stage
+  // Native non-passive touch, mouse-drag, and trackpad swipe across entire overlay (card + side backdrop)
   useModalDeckSwipe({
     enabled: open && Boolean(currentSlide),
     hasPrev,
     hasNext,
     stageRef,
+    gestureTargetRef: overlayRef,
     trackRef,
     isAnimatingRef,
+    suppressClickRef: suppressBackdropClickRef,
     onDragStart: () => setShowSwipeHint(false),
     onCommit: animateTo,
   });
@@ -390,13 +394,20 @@ export function ModalDialogShell({
 
   return createPortal(
     <div
+      ref={overlayRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby={currentSlide.labelledBy}
-      onClick={onClose}
+      onClick={() => {
+        if (suppressBackdropClickRef.current) {
+          suppressBackdropClickRef.current = false;
+          return;
+        }
+        onClose();
+      }}
       className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#13284a]/35 dark:bg-[#050a18]/72 backdrop-blur-sm px-3 sm:px-20 md:px-28 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:py-10"
     >
-      {/* Expanded borderless left click zone for landscape & desktop */}
+      {/* Full-height borderless left click strip for landscape & desktop */}
       {hasNav && (
         <button
           type="button"
@@ -406,7 +417,7 @@ export function ModalDialogShell({
           }}
           disabled={!hasPrev}
           aria-label="이전 글"
-          className={`hidden sm:flex fixed left-0 top-1/2 -translate-y-1/2 z-50 w-16 sm:w-20 md:w-28 lg:w-36 h-[68dvh] bg-transparent border-0 items-center justify-center ui-ink transition-all ${
+          className={`hidden sm:flex fixed left-0 inset-y-0 z-50 w-16 sm:w-20 md:w-28 lg:w-36 bg-transparent border-0 items-center justify-center ui-ink transition-all ${
             hasPrev
               ? "cursor-pointer opacity-70 hover:opacity-100 active:scale-95 group"
               : "opacity-20 pointer-events-none"
@@ -419,7 +430,7 @@ export function ModalDialogShell({
         </button>
       )}
 
-      {/* Expanded borderless right click zone for landscape & desktop */}
+      {/* Full-height borderless right click strip for landscape & desktop */}
       {hasNav && (
         <button
           type="button"
@@ -429,7 +440,7 @@ export function ModalDialogShell({
           }}
           disabled={!hasNext}
           aria-label="다음 글"
-          className={`hidden sm:flex fixed right-0 top-1/2 -translate-y-1/2 z-50 w-16 sm:w-20 md:w-28 lg:w-36 h-[68dvh] bg-transparent border-0 items-center justify-center ui-ink transition-all ${
+          className={`hidden sm:flex fixed right-0 inset-y-0 z-50 w-16 sm:w-20 md:w-28 lg:w-36 bg-transparent border-0 items-center justify-center ui-ink transition-all ${
             hasNext
               ? "cursor-pointer opacity-70 hover:opacity-100 active:scale-95 group"
               : "opacity-20 pointer-events-none"
