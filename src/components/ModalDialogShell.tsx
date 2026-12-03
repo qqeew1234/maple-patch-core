@@ -35,6 +35,7 @@ export function ModalDialogShell({
   transitionDirection = null,
 }: ModalDialogShellProps) {
   const [scrollRatio, setScrollRatio] = useState(0);
+  const [showSwipeHint, setShowSwipeHint] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -49,6 +50,24 @@ export function ModalDialogShell({
     onNext,
     containerRef: cardRef,
   });
+
+  useEffect(() => {
+    if (!open || !hasNav || transitionDirection !== null) {
+      setShowSwipeHint(false);
+      return;
+    }
+    setShowSwipeHint(true);
+    const timer = window.setTimeout(() => {
+      setShowSwipeHint(false);
+    }, 2400);
+    return () => window.clearTimeout(timer);
+  }, [open, hasNav, transitionDirection]);
+
+  useEffect(() => {
+    if (isDragging) {
+      setShowSwipeHint(false);
+    }
+  }, [isDragging]);
 
   useEffect(() => {
     setScrollRatio(0);
@@ -112,12 +131,16 @@ export function ModalDialogShell({
     setScrollRatio(ratio);
   };
 
-  const enterAnimClass =
+  const cardAnimClass =
     transitionDirection === "next"
-      ? "modal-enter-next"
+      ? "modal-card-enter-next"
       : transitionDirection === "prev"
-        ? "modal-enter-prev"
-        : "";
+        ? "modal-card-enter-prev"
+        : "modal-card-open";
+
+  const dragRotate = (dragX / 140) * 2.2;
+  const dragScale = 1 - Math.min(0.03, Math.abs(dragX) / 3600);
+  const dragOpacity = 1 - Math.min(0.22, Math.abs(dragX) / 520);
 
   return createPortal(
     <div
@@ -125,7 +148,7 @@ export function ModalDialogShell({
       aria-modal="true"
       aria-labelledby={labelledBy}
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#13284a]/35 dark:bg-[#050a18]/72 backdrop-blur-sm px-3 sm:px-16 md:px-20 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#13284a]/35 dark:bg-[#050a18]/72 backdrop-blur-sm px-3 sm:px-16 md:px-20 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:py-10"
     >
       {/* Left side button for landscape & large screens */}
       {hasNav && (
@@ -167,83 +190,112 @@ export function ModalDialogShell({
         </button>
       )}
 
-      {/* Modal Card with Perimeter Scroll Ring & Swipe Support */}
+      {/* Fixed-height Stage Wrapper for uniform margins & swipe tracking */}
       <div
         ref={cardRef}
         onClick={(e) => e.stopPropagation()}
         {...swipeHandlers}
-        className="modal-perimeter-ring w-full max-w-3xl"
-        style={{
-          ["--scroll-ratio" as string]: scrollRatio >= 1 ? 1.005 : scrollRatio,
-          transform: dragX !== 0 ? `translateX(${dragX}px)` : undefined,
-          transition: isDragging
-            ? "none"
-            : "transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)",
-        }}
+        className="w-full max-w-3xl h-full"
       >
-        <div className="modal-shell w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[86dvh] flex flex-col overflow-hidden">
-          {/* Fixed Dock Header */}
-          <div className="ui-dock-top shrink-0 px-5 sm:px-8 py-3.5 sm:py-4 flex items-start justify-between gap-4">
-            <div className="min-w-0 flex-1">{header}</div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 ui-ink-muted hover:ui-ink transition-colors cursor-pointer shrink-0"
-              aria-label="닫기"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
-
-          {/* Scrollable Body */}
+        <div key={contentKey} className={`w-full h-full ${cardAnimClass}`}>
+          {/* Modal Card with Perimeter Scroll Ring & Physical Drag Motion */}
           <div
-            ref={scrollRef}
-            onScroll={handleScroll}
-            className="modal-scroll-hidden flex-1 min-h-0 overflow-y-auto overscroll-contain"
+            className="modal-perimeter-ring w-full h-full"
+            style={{
+              ["--scroll-ratio" as string]: scrollRatio >= 1 ? 1.005 : scrollRatio,
+              transform:
+                dragX !== 0
+                  ? `translate3d(${dragX}px, 0, 0) rotate(${dragRotate}deg) scale(${dragScale})`
+                  : undefined,
+              opacity: dragX !== 0 ? dragOpacity : undefined,
+              transition: isDragging
+                ? "none"
+                : "transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease",
+            }}
           >
-            <div key={contentKey} className={enterAnimClass}>
-              {children}
-            </div>
-          </div>
+            <div className="modal-shell relative w-full h-full flex flex-col overflow-hidden">
+              {/* Fixed Dock Header */}
+              <div className="ui-dock-top shrink-0 px-5 sm:px-8 py-3.5 sm:py-4 flex items-start justify-between gap-4">
+                <div className="min-w-0 flex-1">{header}</div>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="p-1.5 ui-ink-muted hover:ui-ink transition-colors cursor-pointer shrink-0"
+                  aria-label="닫기"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
 
-          {/* Compact Bottom Navigation Bar (one-handed portrait & universal touch support) */}
-          {hasNav && (
-            <div className="ui-dock-bottom shrink-0 px-4 sm:px-8 py-2.5 flex items-center justify-between gap-3 text-xs">
-              <button
-                type="button"
-                onClick={onPrev}
-                disabled={!hasPrev}
-                className={`inline-flex items-center gap-1 py-1 px-2 -ml-2 rounded-lg font-medium transition-opacity ${
-                  hasPrev
-                    ? "ui-ink cursor-pointer active:opacity-70"
-                    : "ui-ink-muted opacity-35 pointer-events-none"
-                }`}
+              {/* Scrollable Body */}
+              <div
+                ref={scrollRef}
+                onScroll={handleScroll}
+                className="modal-scroll-hidden flex-1 min-h-0 overflow-y-auto overscroll-contain"
               >
-                <ChevronLeft className="h-4 w-4 shrink-0" />
-                <span>이전 글</span>
-              </button>
+                {children}
+              </div>
 
-              {typeof currentIndex === "number" && (
-                <span className="font-mono text-[11px] ui-ink-muted tabular-nums">
-                  {currentIndex} / {totalCount}
-                </span>
+              {/* Brief swipe hint pill on initial open */}
+              {hasNav && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className={`absolute bottom-14 left-1/2 -translate-x-1/2 z-20 pointer-events-none transition-all duration-300 ${
+                    showSwipeHint
+                      ? "opacity-100 translate-y-0"
+                      : "opacity-0 translate-y-2"
+                  }`}
+                >
+                  <div className="ui-surface-strong px-3.5 py-1.5 rounded-full text-[11px] font-medium ui-ink flex items-center gap-2 whitespace-nowrap shadow-lg">
+                    <span className="text-[var(--accent)]" aria-hidden="true">
+                      ⇄
+                    </span>
+                    <span>좌우로 스와이프해 글을 넘길 수 있어요</span>
+                  </div>
+                </div>
               )}
 
-              <button
-                type="button"
-                onClick={onNext}
-                disabled={!hasNext}
-                className={`inline-flex items-center gap-1 py-1 px-2 -mr-2 rounded-lg font-medium transition-opacity ${
-                  hasNext
-                    ? "ui-ink cursor-pointer active:opacity-70"
-                    : "ui-ink-muted opacity-35 pointer-events-none"
-                }`}
-              >
-                <span>다음 글</span>
-                <ChevronRight className="h-4 w-4 shrink-0" />
-              </button>
+              {/* Compact Bottom Navigation Bar (one-handed portrait & universal touch support) */}
+              {hasNav && (
+                <div className="ui-dock-bottom shrink-0 px-4 sm:px-8 py-2.5 flex items-center justify-between gap-3 text-xs">
+                  <button
+                    type="button"
+                    onClick={onPrev}
+                    disabled={!hasPrev}
+                    className={`inline-flex items-center gap-1 py-1 px-2 -ml-2 rounded-lg font-medium transition-opacity ${
+                      hasPrev
+                        ? "ui-ink cursor-pointer active:opacity-70"
+                        : "ui-ink-muted opacity-35 pointer-events-none"
+                    }`}
+                  >
+                    <ChevronLeft className="h-4 w-4 shrink-0" />
+                    <span>이전 글</span>
+                  </button>
+
+                  {typeof currentIndex === "number" && (
+                    <span className="font-mono text-[11px] ui-ink-muted tabular-nums">
+                      {currentIndex} / {totalCount}
+                    </span>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={onNext}
+                    disabled={!hasNext}
+                    className={`inline-flex items-center gap-1 py-1 px-2 -mr-2 rounded-lg font-medium transition-opacity ${
+                      hasNext
+                        ? "ui-ink cursor-pointer active:opacity-70"
+                        : "ui-ink-muted opacity-35 pointer-events-none"
+                    }`}
+                  >
+                    <span>다음 글</span>
+                    <ChevronRight className="h-4 w-4 shrink-0" />
+                  </button>
+                </div>
+              )}
             </div>
-          )}
+          </div>
         </div>
       </div>
     </div>,

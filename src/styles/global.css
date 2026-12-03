@@ -474,33 +474,68 @@ html[data-modal-open="true"] #site-header {
   pointer-events: none;
 }
 
-/* Directional slide-in animation for modal article navigation */
-@keyframes modal-slide-from-right {
-  from {
-    opacity: 0.72;
-    transform: translateX(22px);
+/* Card-turning motion for modal article navigation */
+@keyframes modal-card-enter-next {
+  0% {
+    opacity: 0;
+    transform: translate3d(56px, 0, 0) scale(0.96) rotate(1.1deg);
   }
-  to {
+  100% {
     opacity: 1;
-    transform: translateX(0);
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
   }
 }
 
-@keyframes modal-slide-from-left {
-  from {
-    opacity: 0.72;
-    transform: translateX(-22px);
+@keyframes modal-card-enter-prev {
+  0% {
+    opacity: 0;
+    transform: translate3d(-56px, 0, 0) scale(0.96) rotate(-1.1deg);
   }
-  to {
+  100% {
     opacity: 1;
-    transform: translateX(0);
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
   }
 }
 
-.modal-enter-next {
-  animation: modal-slide-from-right 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+@keyframes modal-card-open {
+  0% {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
-.modal-enter-prev {
-  animation: modal-slide-from-left 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+@keyframes modal-card-fade {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.modal-card-enter-next {
+  animation: modal-card-enter-next 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.modal-card-enter-prev {
+  animation: modal-card-enter-prev 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.modal-card-open {
+  animation: modal-card-open 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-card-enter-next,
+  .modal-card-enter-prev,
+  .modal-card-open {
+    animation: modal-card-fade 0.12s ease-out both;
+  }
 }
