@@ -507,6 +507,20 @@ export function ModalDialogShell({
         </button>
       )}
 
+      {/* Opaque gutters hide adjacent cards that travel beyond the navigation controls */}
+      {hasNav && (
+        <>
+          <div
+            aria-hidden="true"
+            className="hidden sm:block fixed left-0 inset-y-0 z-40 w-20 md:w-28 lg:w-36 modal-edge-mask"
+          />
+          <div
+            aria-hidden="true"
+            className="hidden sm:block fixed right-0 inset-y-0 z-40 w-20 md:w-28 lg:w-36 modal-edge-mask"
+          />
+        </>
+      )}
+
       {/* Fixed-height 3-slot Deck Stage (unclipped so adjacent cards glide across backdrop during transitions) */}
       <div
         ref={stageRef}

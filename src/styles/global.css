@@ -505,6 +505,14 @@ html[data-modal-open="true"] #site-header {
   visibility: visible;
 }
 
+.modal-edge-mask {
+  background: #13284a;
+}
+
+:root.dark .modal-edge-mask {
+  background: #050a18;
+}
+
 .modal-edge-zone-left {
   background: linear-gradient(
     90deg,
