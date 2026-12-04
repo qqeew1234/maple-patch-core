@@ -1,0 +1,26 @@
+{
+  "patchId": "1.2.421-live",
+  "source": "nexon-api",
+  "noticeId": 816,
+  "sourceUrl": "https://maplestory.nexon.com/news/update/816",
+  "title": "클라이언트 1.2.421 업데이트 안내",
+  "publishedAt": "2026-11-19",
+  "sha256": "66c7328f30e75d27156c1662df25c0a5f242ac959ed75237329276b7329f29a0",
+  "fetchedAt": "2026-12-04T07:02:17.918Z",
+  "revisionNotes": [],
+  "imageCount": 1,
+  "llm": {
+    "requestedModel": "gemini-3.8-flash",
+    "modelVersion": "gemini-3.8-flash",
+    "tier": "main",
+    "routingReason": "일반/대형 공지 (68,487자 > 12,000자)",
+    "charCount": 68487,
+    "threshold": 12000,
+    "usage": {
+      "promptTokenCount": 44933,
+      "candidatesTokenCount": 6618,
+      "thoughtsTokenCount": 956,
+      "totalTokenCount": 52507
+    }
+  }
+}
