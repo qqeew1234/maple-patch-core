@@ -236,8 +236,7 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
       </section>
 
       {/* Main Feed: Top full-width Patch Overview + 1–2 col uniform story grid */}
-      <section className="grid grid-cols-1 lg:grid-cols-2 items-stretch gap-5">
-        {category === "all" && (
+      {category === "all" && (
           <article
             data-focused={
               overviewOpen || activeItemId === "__overview__" ? "true" : "false"
@@ -261,7 +260,7 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
             role="button"
             tabIndex={0}
             aria-label="패치 전체 요약 자세히 보기"
-            className="axios-article group lg:col-span-2 rounded-2xl p-5 sm:p-6 space-y-4 cursor-pointer text-left"
+            className="axios-article group rounded-2xl p-5 sm:p-6 space-y-4 cursor-pointer text-left"
           >
             <div className="flex items-start justify-between gap-2">
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs sm:text-[13px] font-bold tracking-tight text-[var(--accent)]">
@@ -272,9 +271,6 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
                 className="mt-0.5 inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium ui-ink-muted transition-colors group-hover:text-[var(--accent)]"
               >
                 자세히 보기
-                <span className="inline-block transition-transform group-hover:translate-x-0.5">
-                  →
-                </span>
               </span>
             </div>
 
@@ -307,6 +303,7 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
           </article>
         )}
 
+      <section className="grid grid-cols-1 lg:grid-cols-2 items-stretch lg:auto-rows-fr gap-5">
         {filtered.length === 0 ? (
           <div className="axios-article lg:col-span-2 rounded-2xl p-8 text-center text-sm ui-ink-muted">
             선택한 카테고리에 해당하는 패치 항목이 없습니다.

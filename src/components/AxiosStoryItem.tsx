@@ -68,9 +68,6 @@ export function AxiosStoryItem({
             className="mt-0.5 inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium ui-ink-muted transition-colors group-hover:text-[var(--accent)]"
           >
             자세히 보기
-            <span className="inline-block transition-transform group-hover:translate-x-0.5">
-              →
-            </span>
           </span>
         </div>
 
@@ -117,7 +114,7 @@ export function AxiosStoryItem({
 
       {/* Compact single-line scannable metadata (full prose lives in modal) */}
       {hasMeta && (
-        <div className="mt-auto pt-3 border-t ui-divider space-y-2 text-xs lg:min-h-[4.5rem]">
+        <div className="mt-auto pt-3 border-t ui-divider space-y-2 text-xs lg:h-[5.5rem] lg:overflow-hidden">
           {item.balance_analysis && (
             <div className="grid grid-cols-[3rem_1fr] items-baseline gap-x-2 ui-ink-sub">
               <strong className="shrink-0 whitespace-nowrap font-semibold ui-ink">
