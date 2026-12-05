@@ -1,8 +1,8 @@
 import {
   CATEGORY_LABEL,
   IMPACT_LABEL,
-  PERSONA_GROUP_LABEL,
   formatKrw,
+  personaWhoLabel,
 } from "@/lib/labels";
 import type { PatchItem } from "@/lib/schema";
 
@@ -11,6 +11,7 @@ interface AxiosStoryItemProps {
   isFocused: boolean;
   onHoverChange: (hovered: boolean) => void;
   onOpenDetail: () => void;
+  onRegisterElement?: (id: string, el: HTMLElement | null) => void;
 }
 
 export function AxiosStoryItem({
@@ -18,6 +19,7 @@ export function AxiosStoryItem({
   isFocused,
   onHoverChange,
   onOpenDetail,
+  onRegisterElement,
 }: AxiosStoryItemProps) {
   const hasMeta =
     Boolean(item.balance_analysis) ||
@@ -27,6 +29,9 @@ export function AxiosStoryItem({
 
   return (
     <article
+      ref={(el) => {
+        onRegisterElement?.(item.id, el);
+      }}
       id={`item-${item.id}`}
       data-focused={isFocused ? "true" : "false"}
       onPointerEnter={(e) => {
@@ -169,10 +174,7 @@ export function AxiosStoryItem({
               <div className="min-w-0 ko-wrap leading-relaxed lg:line-clamp-1">
                 {item.persona_impacts.map((pi, idx) => {
                   const imp = IMPACT_LABEL[pi.impact];
-                  const who =
-                    pi.group === "job_specific" && pi.job
-                      ? pi.job
-                      : PERSONA_GROUP_LABEL[pi.group];
+                  const who = personaWhoLabel(pi);
                   return (
                     <span key={idx} className="inline-flex items-baseline gap-1">
                       {idx > 0 && <span className="mr-1.5 ui-ink-muted">·</span>}

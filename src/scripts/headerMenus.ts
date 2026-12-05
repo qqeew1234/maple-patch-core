@@ -1,0 +1,144 @@
+import { isThemeMode, setThemeMode } from "./theme";
+
+function closeThemeDrawer(): void {
+  const drawer = document.getElementById("theme-drawer");
+  const trigger = document.getElementById("theme-toggle-btn");
+  if (!drawer || !trigger) return;
+  if (drawer.getAttribute("data-open") === "true") {
+    drawer.setAttribute("data-open", "false");
+    trigger.setAttribute("aria-expanded", "false");
+    if (document.activeElement === trigger) trigger.blur();
+  }
+}
+
+function closeVersionMenu(): void {
+  const menu = document.getElementById("version-menu");
+  const btn = document.getElementById("version-toggle-btn");
+  if (!menu || !btn) return;
+  if (!menu.classList.contains("hidden")) {
+    menu.classList.add("hidden");
+    btn.setAttribute("aria-expanded", "false");
+    if (document.activeElement === btn) btn.blur();
+  }
+}
+
+export function closeHeaderMenus(): void {
+  closeThemeDrawer();
+  closeVersionMenu();
+}
+
+function toggleVersionMenu(): void {
+  const menu = document.getElementById("version-menu");
+  const btn = document.getElementById("version-toggle-btn");
+  if (!menu || !btn) return;
+  const willOpen = menu.classList.contains("hidden");
+  if (willOpen) closeThemeDrawer();
+  menu.classList.toggle("hidden", !willOpen);
+  btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+}
+
+function toggleThemeDrawer(): void {
+  const drawer = document.getElementById("theme-drawer");
+  const trigger = document.getElementById("theme-toggle-btn");
+  if (!drawer || !trigger) return;
+  const nextOpen = drawer.getAttribute("data-open") !== "true";
+  if (nextOpen) closeVersionMenu();
+  drawer.setAttribute("data-open", nextOpen ? "true" : "false");
+  trigger.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+}
+
+export function initHeaderMenus(): void {
+  document
+    .getElementById("version-toggle-btn")
+    ?.addEventListener("click", toggleVersionMenu);
+  document
+    .getElementById("theme-toggle-btn")
+    ?.addEventListener("click", toggleThemeDrawer);
+
+  document
+    .querySelectorAll<HTMLElement>("[data-theme-mode]")
+    .forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const mode = btn.getAttribute("data-theme-mode");
+        if (isThemeMode(mode)) setThemeMode(mode);
+      });
+    });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") {
+      closeThemeDrawer();
+      closeVersionMenu();
+    }
+  });
+
+  // Version menu (ARIA menu pattern): ArrowUp/Down/Home/End roving focus
+  document.addEventListener("keydown", function (e) {
+    const menu = document.getElementById("version-menu");
+    const toggle = document.getElementById("version-toggle-btn");
+    if (!menu || !toggle) return;
+    const items = Array.from(
+      menu.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+    );
+    if (items.length === 0) return;
+
+    if (
+      document.activeElement === toggle &&
+      (e.key === "ArrowDown" || e.key === "ArrowUp")
+    ) {
+      e.preventDefault();
+      if (menu.classList.contains("hidden")) toggleVersionMenu();
+      items[e.key === "ArrowDown" ? 0 : items.length - 1].focus();
+      return;
+    }
+
+    if (!menu.contains(document.activeElement)) return;
+    const currentIndex = items.indexOf(
+      document.activeElement as HTMLElement,
+    );
+    if (currentIndex === -1) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      items[(currentIndex + 1) % items.length].focus();
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      items[(currentIndex - 1 + items.length) % items.length].focus();
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      items[0].focus();
+    } else if (e.key === "End") {
+      e.preventDefault();
+      items[items.length - 1].focus();
+    } else if (e.key === "Escape") {
+      toggle.focus();
+    }
+  });
+
+  document.addEventListener("pointerdown", function (e) {
+    const themeWrap = document.getElementById("theme-control-wrap");
+    if (
+      themeWrap &&
+      e.target instanceof Node &&
+      !themeWrap.contains(e.target)
+    )
+      closeThemeDrawer();
+    const verWrap = document.getElementById("version-control-wrap");
+    if (verWrap && e.target instanceof Node && !verWrap.contains(e.target))
+      closeVersionMenu();
+  });
+  document.addEventListener("focusin", function (e) {
+    const themeWrap = document.getElementById("theme-control-wrap");
+    if (
+      themeWrap &&
+      e.target instanceof Node &&
+      !themeWrap.contains(e.target)
+    )
+      closeThemeDrawer();
+    const verWrap = document.getElementById("version-control-wrap");
+    if (verWrap && e.target instanceof Node && !verWrap.contains(e.target))
+      closeVersionMenu();
+  });
+  window.addEventListener("blur", function () {
+    closeThemeDrawer();
+    closeVersionMenu();
+  });
+}

@@ -1,4 +1,4 @@
-import type { Category, PersonaGroup } from "./schema";
+import type { Category, PersonaGroup, PersonaImpact } from "./schema";
 
 export const CATEGORY_LABEL: Record<Category, string> = {
   economy: "경제·메소",
@@ -61,4 +61,11 @@ export const IMPACT_LABEL: Record<
 
 export function formatKrw(amount: number): string {
   return `${amount.toLocaleString("ko-KR")}원`;
+}
+
+/** 페르소나 영향의 대상 표기: 직업별 영향이면 직업명을, 아니면 그룹 라벨을 반환합니다. */
+export function personaWhoLabel(pi: PersonaImpact): string {
+  return pi.group === "job_specific" && pi.job
+    ? pi.job
+    : PERSONA_GROUP_LABEL[pi.group];
 }

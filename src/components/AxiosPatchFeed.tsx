@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { sortPatchItemsByBaseScore } from "@/algorithms/patchScoring";
 import { CATEGORY_FILTER_ORDER } from "@/lib/labels";
-import type { Category, PatchSummary } from "@/lib/schema";
+import { useFocusTracker } from "@/lib/focusTracker";
+import { rankPatchItems } from "@/lib/ranking";
+import type { Category, FocusMetrics, PatchSummary } from "@/lib/schema";
+import { closeHeaderMenus } from "@/scripts/headerMenus";
 import { AxiosStoryItem } from "./AxiosStoryItem";
 import { ModalDialogShell, type ModalSlideData } from "./ModalDialogShell";
 import { buildPatchDetailSlide } from "./PatchDetailModal";
@@ -18,13 +20,39 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
   const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
   const [overviewOpen, setOverviewOpen] = useState(false);
+  const [remoteMetrics, setRemoteMetrics] = useState<
+    Record<string, Partial<FocusMetrics>>
+  >({});
+
+  const { registerElement, onCardEnter, onCardLeave } = useFocusTracker({
+    patchId: patch.id,
+    expandedItemId,
+  });
+
+  // 서버 누적 포커스 지표 조회 (실패 시 기본 정렬 유지, UI에 영향 없음)
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/focus?patchId=${encodeURIComponent(patch.id)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: unknown) => {
+        if (cancelled || !data || typeof data !== "object") return;
+        const items = (
+          data as { items?: Record<string, Partial<FocusMetrics>> }
+        ).items;
+        if (items) setRemoteMetrics(items);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [patch.id]);
 
   const activeItemId =
     expandedItemId ?? (overviewOpen ? "__overview__" : hoveredItemId);
 
   const sortedAll = useMemo(
-    () => sortPatchItemsByBaseScore(patch.items),
-    [patch.items],
+    () => rankPatchItems(patch.items, remoteMetrics),
+    [patch.items, remoteMetrics],
   );
 
   const itemMap = useMemo(
@@ -67,8 +95,7 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
     if (isAnyModalOpen) {
       document.documentElement.setAttribute("data-modal-open", "true");
       setHoveredItemId(null);
-      const win = window as Window & { __closeHeaderMenus?: () => void };
-      win.__closeHeaderMenus?.();
+      closeHeaderMenus();
     } else {
       document.documentElement.removeAttribute("data-modal-open");
     }
@@ -314,12 +341,19 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
               key={item.id}
               item={item}
               isFocused={activeItemId === item.id}
-              onHoverChange={(hovered) =>
-                setHoveredItemId(hovered ? item.id : null)
-              }
+              onHoverChange={(hovered) => {
+                if (hovered) {
+                  setHoveredItemId(item.id);
+                  onCardEnter(item.id);
+                } else {
+                  setHoveredItemId(null);
+                  onCardLeave();
+                }
+              }}
               onOpenDetail={() => {
                 setExpandedItemId(item.id);
               }}
+              onRegisterElement={registerElement}
             />
           ))
         )}

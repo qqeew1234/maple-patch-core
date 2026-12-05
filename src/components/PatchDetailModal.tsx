@@ -1,8 +1,8 @@
 import {
   CATEGORY_LABEL,
   IMPACT_LABEL,
-  PERSONA_GROUP_LABEL,
   formatKrw,
+  personaWhoLabel,
 } from "@/lib/labels";
 import type { PatchItem } from "@/lib/schema";
 import type { ModalSlideData } from "./ModalDialogShell";
@@ -142,10 +142,7 @@ export function buildPatchDetailSlide(
                   <div className="space-y-1">
                     {item.persona_impacts.map((pi, idx) => {
                       const imp = IMPACT_LABEL[pi.impact];
-                      const who =
-                        pi.group === "job_specific" && pi.job
-                          ? pi.job
-                          : PERSONA_GROUP_LABEL[pi.group];
+                      const who = personaWhoLabel(pi);
                       return (
                         <div
                           key={idx}
