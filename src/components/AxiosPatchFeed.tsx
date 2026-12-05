@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CATEGORY_FILTER_ORDER } from "@/lib/labels";
 import { useFocusTracker } from "@/lib/focusTracker";
 import { rankPatchItems } from "@/lib/ranking";
@@ -10,6 +10,7 @@ import { buildPatchDetailSlide } from "./PatchDetailModal";
 import { buildPatchOverviewSlide } from "./PatchOverviewModal";
 
 type FeedSlide = { type: "overview" } | { type: "item"; id: string };
+type FeedItem = PatchSummary["items"][number];
 
 interface AxiosPatchFeedProps {
   patch: PatchSummary;
@@ -47,13 +48,65 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
     };
   }, [patch.id]);
 
+  // 포커스 랭킹 적용 시점 제어 (레이아웃 점프·오클릭 방지):
+  // 지표 도착 즉시 재정렬하지 않고, 사용자가 카드를 겨냥/조작 중(hover·모달·포커스·스크롤)이면
+  // 보류했다가 idle 상태에서만 적용한다. 무조작 상태로 도착한 지표는 즉시 적용(초기 로딩 구간).
+  const [appliedItems, setAppliedItems] = useState<FeedItem[]>(() =>
+    rankPatchItems(patch.items, {}),
+  );
+  const [isFeedFocused, setIsFeedFocused] = useState(false);
+  const [isScrolling, setIsScrolling] = useState(false);
+  const hasInteractedRef = useRef(false);
+  const scrollingRef = useRef(false);
+
+  useEffect(() => {
+    let timer: number | undefined;
+    const onScroll = () => {
+      hasInteractedRef.current = true;
+      if (!scrollingRef.current) {
+        scrollingRef.current = true;
+        setIsScrolling(true);
+      }
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        scrollingRef.current = false;
+        setIsScrolling(false);
+      }, 800);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  const isBusy =
+    hoveredItemId !== null ||
+    expandedItemId !== null ||
+    overviewOpen ||
+    isFeedFocused ||
+    isScrolling;
+
+  useEffect(() => {
+    if (Object.keys(remoteMetrics).length === 0) return;
+    const ranked = rankPatchItems(patch.items, remoteMetrics);
+    const sameOrder =
+      ranked.length === appliedItems.length &&
+      ranked.every((item, idx) => item.id === appliedItems[idx]?.id);
+    if (sameOrder) return;
+    if (isBusy) return;
+    if (!hasInteractedRef.current) {
+      setAppliedItems(ranked);
+      return;
+    }
+    const timer = window.setTimeout(() => setAppliedItems(ranked), 600);
+    return () => window.clearTimeout(timer);
+  }, [remoteMetrics, patch.items, appliedItems, isBusy]);
+
   const activeItemId =
     expandedItemId ?? (overviewOpen ? "__overview__" : hoveredItemId);
 
-  const sortedAll = useMemo(
-    () => rankPatchItems(patch.items, remoteMetrics),
-    [patch.items, remoteMetrics],
-  );
+  const sortedAll = appliedItems;
 
   const itemMap = useMemo(
     () => new Map(sortedAll.map((item) => [item.id, item])),
@@ -187,7 +240,21 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
       : undefined;
 
   return (
-    <div className="space-y-6">
+    <div
+      className="space-y-6"
+      onFocusCapture={() => {
+        hasInteractedRef.current = true;
+        setIsFeedFocused(true);
+      }}
+      onBlurCapture={(e) => {
+        if (
+          !(e.relatedTarget instanceof Node) ||
+          !e.currentTarget.contains(e.relatedTarget)
+        ) {
+          setIsFeedFocused(false);
+        }
+      }}
+    >
       {/* Patch Header Strip (Axios Masthead Style) */}
       <section className="space-y-3 border-b ui-divider pb-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3 text-xs">
@@ -251,7 +318,10 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
                 type="button"
                 data-active={active ? "true" : "false"}
                 aria-pressed={active}
-                onClick={() => setCategory(c.id)}
+                onClick={() => {
+                  hasInteractedRef.current = true;
+                  setCategory(c.id);
+                }}
                 className="obs-trigger-btn inline-flex flex-col items-center gap-1 text-xs sm:text-[13px] font-semibold tracking-tight whitespace-nowrap cursor-pointer"
               >
                 <span className="leading-none">{c.label}</span>
@@ -269,17 +339,22 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
               overviewOpen || activeItemId === "__overview__" ? "true" : "false"
             }
             onPointerEnter={(e) => {
-              if (e.pointerType === "mouse") setHoveredItemId("__overview__");
+              if (e.pointerType === "mouse") {
+                hasInteractedRef.current = true;
+                setHoveredItemId("__overview__");
+              }
             }}
             onPointerLeave={(e) => {
               if (e.pointerType === "mouse") setHoveredItemId(null);
             }}
             onClick={(e) => {
+              hasInteractedRef.current = true;
               e.currentTarget.blur();
               setOverviewOpen(true);
             }}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
+                hasInteractedRef.current = true;
                 e.preventDefault();
                 setOverviewOpen(true);
               }
@@ -343,6 +418,7 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
               isFocused={activeItemId === item.id}
               onHoverChange={(hovered) => {
                 if (hovered) {
+                  hasInteractedRef.current = true;
                   setHoveredItemId(item.id);
                   onCardEnter(item.id);
                 } else {
@@ -351,6 +427,7 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
                 }
               }}
               onOpenDetail={() => {
+                hasInteractedRef.current = true;
                 setExpandedItemId(item.id);
               }}
               onRegisterElement={registerElement}
