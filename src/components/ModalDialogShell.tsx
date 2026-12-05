@@ -48,7 +48,6 @@ export function ModalDialogShell({
   prevSlide = null,
   nextSlide = null,
   nextNextSlide = null,
-  currentIndex,
   totalCount,
   onClose,
   onCommitPrev,
@@ -424,24 +423,6 @@ export function ModalDialogShell({
     mode: "prev2" | "prev" | "current" | "next" | "next2",
   ) => {
     const isCurrent = mode === "current";
-    const offsetDelta =
-      mode === "prev2"
-        ? -2
-        : mode === "prev"
-          ? -1
-          : mode === "next"
-            ? 1
-            : mode === "next2"
-              ? 2
-              : 0;
-    const slotIndex =
-      typeof currentIndex === "number" ? currentIndex + offsetDelta : undefined;
-    const slotHasPrev =
-      typeof slotIndex === "number" ? slotIndex > 1 : hasPrev;
-    const slotHasNext =
-      typeof slotIndex === "number" && typeof totalCount === "number"
-        ? slotIndex < totalCount
-        : hasNext;
 
     const slotStyle =
       mode === "prev2"
@@ -506,7 +487,7 @@ export function ModalDialogShell({
               <div
                 role="status"
                 aria-live="polite"
-                className={`absolute bottom-14 left-1/2 -translate-x-1/2 z-20 pointer-events-none transition-all duration-300 ${
+                className={`absolute bottom-4 left-1/2 -translate-x-1/2 z-20 pointer-events-none transition-all duration-300 ${
                   showSwipeHint
                     ? "opacity-100 translate-y-0"
                     : "opacity-0 translate-y-2"
@@ -521,46 +502,6 @@ export function ModalDialogShell({
               </div>
             )}
 
-            {/* Compact Bottom Navigation Bar */}
-            {hasNav && (
-              <div className="modal-dock-bottom shrink-0 px-4 sm:px-8 py-2.5 flex items-center justify-between gap-3 text-xs">
-                <button
-                  type="button"
-                  tabIndex={isCurrent ? 0 : -1}
-                  onClick={isCurrent ? () => animateTo("prev") : undefined}
-                  disabled={!slotHasPrev}
-                  className={`inline-flex items-center gap-1 py-1 px-2 -ml-2 rounded-lg font-medium transition-opacity ${
-                    slotHasPrev
-                      ? "ui-ink cursor-pointer active:opacity-70"
-                      : "ui-ink-muted opacity-35 pointer-events-none"
-                  }`}
-                >
-                  <ChevronLeft className="h-4 w-4 shrink-0" />
-                  <span>이전 글</span>
-                </button>
-
-                {typeof slotIndex === "number" && (
-                  <span className="font-mono text-[11px] ui-ink-muted tabular-nums">
-                    {slotIndex} / {totalCount}
-                  </span>
-                )}
-
-                <button
-                  type="button"
-                  tabIndex={isCurrent ? 0 : -1}
-                  onClick={isCurrent ? () => animateTo("next") : undefined}
-                  disabled={!slotHasNext}
-                  className={`inline-flex items-center gap-1 py-1 px-2 -mr-2 rounded-lg font-medium transition-opacity ${
-                    slotHasNext
-                      ? "ui-ink cursor-pointer active:opacity-70"
-                      : "ui-ink-muted opacity-35 pointer-events-none"
-                  }`}
-                >
-                  <span>다음 글</span>
-                  <ChevronRight className="h-4 w-4 shrink-0" />
-                </button>
-              </div>
-            )}
           </div>
         </div>
       </div>
