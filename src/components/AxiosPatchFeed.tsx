@@ -236,7 +236,7 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
       </section>
 
       {/* Main Feed: Top full-width Patch Overview + 1–2 col uniform story grid */}
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <section className="grid grid-cols-1 lg:grid-cols-2 items-stretch gap-5">
         {category === "all" && (
           <article
             data-focused={
@@ -261,11 +261,20 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
             role="button"
             tabIndex={0}
             aria-label="패치 전체 요약 자세히 보기"
-            className="axios-article lg:col-span-2 rounded-2xl p-5 sm:p-6 space-y-4 cursor-pointer text-left"
+            className="axios-article group lg:col-span-2 rounded-2xl p-5 sm:p-6 space-y-4 cursor-pointer text-left"
           >
-            <div>
+            <div className="flex items-start justify-between gap-2">
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs sm:text-[13px] font-bold tracking-tight text-[var(--accent)]">
                 패치 전체 요약
+              </span>
+              <span
+                aria-hidden="true"
+                className="mt-0.5 inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium ui-ink-muted transition-colors group-hover:text-[var(--accent)]"
+              >
+                자세히 보기
+                <span className="inline-block transition-transform group-hover:translate-x-0.5">
+                  →
+                </span>
               </span>
             </div>
 
