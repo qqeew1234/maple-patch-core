@@ -62,7 +62,7 @@ export function buildPatchOverviewSlide(
                   <span className="font-mono text-xs font-bold text-[var(--accent)] pt-0.5 shrink-0">
                     0{idx + 1}
                   </span>
-                  <span>{line}</span>
+                  <span className="min-w-0 ko-wrap">{line}</span>
                 </li>
               ))}
             </ol>

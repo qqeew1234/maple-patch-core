@@ -103,71 +103,87 @@ export function AxiosStoryItem({
 
       {/* Compact single-line scannable metadata (full prose lives in modal) */}
       {hasMeta && (
-        <div className="mt-4 pt-3 border-t ui-divider space-y-1.5 text-xs">
+        <div className="mt-4 pt-3 border-t ui-divider space-y-2 text-xs">
           {item.balance_analysis && (
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 ui-ink-sub">
-              <strong className="font-semibold ui-ink">수치</strong>
-              {item.balance_analysis.theoretical_damage_delta_pct !== null && (
-                <span className="font-mono font-semibold ui-ink">
-                  이론 총딜{" "}
-                  {item.balance_analysis.theoretical_damage_delta_pct > 0
-                    ? "+"
-                    : ""}
-                  {item.balance_analysis.theoretical_damage_delta_pct}%
-                </span>
-              )}
-              {item.balance_analysis.structural_tags.map((tag, i) => (
-                <span key={i}>
-                  <span className="mr-2 ui-ink-muted">·</span>
-                  {tag}
-                </span>
-              ))}
+            <div className="grid grid-cols-[3rem_1fr] items-baseline gap-x-2 ui-ink-sub">
+              <strong className="shrink-0 whitespace-nowrap font-semibold ui-ink">
+                수치
+              </strong>
+              <div className="min-w-0 ko-wrap leading-relaxed">
+                {item.balance_analysis.theoretical_damage_delta_pct !== null && (
+                  <span className="font-mono font-semibold ui-ink">
+                    이론 총딜{" "}
+                    {item.balance_analysis.theoretical_damage_delta_pct > 0
+                      ? "+"
+                      : ""}
+                    {item.balance_analysis.theoretical_damage_delta_pct}%
+                  </span>
+                )}
+                {item.balance_analysis.structural_tags.map((tag, i) => (
+                  <span key={i}>
+                    <span className="mr-2 ui-ink-muted">·</span>
+                    {tag}
+                  </span>
+                ))}
+              </div>
             </div>
           )}
 
           {item.bm_cost_breakdown && (
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 ui-ink-sub">
-              <strong className="font-semibold ui-ink">비용</strong>
-              <span className="font-mono font-semibold ui-ink">
-                총 {formatKrw(item.bm_cost_breakdown.max_milestone_total)}
-              </span>
-              <span className="ui-ink-muted">
-                ({formatKrw(item.bm_cost_breakdown.unit_price)} ×{" "}
-                {item.bm_cost_breakdown.max_milestone_count}회 ·{" "}
-                {item.bm_cost_breakdown.maple_point_allowed
-                  ? "메포 가능"
-                  : "메포 불가"}{" "}
-                · {item.bm_cost_breakdown.tradable ? "거래 가능" : "교환 불가"})
-              </span>
+            <div className="grid grid-cols-[3rem_1fr] items-baseline gap-x-2 ui-ink-sub">
+              <strong className="shrink-0 whitespace-nowrap font-semibold ui-ink">
+                비용
+              </strong>
+              <div className="min-w-0 ko-wrap leading-relaxed">
+                <span className="font-mono font-semibold ui-ink">
+                  총 {formatKrw(item.bm_cost_breakdown.max_milestone_total)}
+                </span>{" "}
+                <span className="ui-ink-muted">
+                  ({formatKrw(item.bm_cost_breakdown.unit_price)} ×{" "}
+                  {item.bm_cost_breakdown.max_milestone_count}회 ·{" "}
+                  {item.bm_cost_breakdown.maple_point_allowed
+                    ? "메포 가능"
+                    : "메포 불가"}{" "}
+                  · {item.bm_cost_breakdown.tradable ? "거래 가능" : "교환 불가"})
+                </span>
+              </div>
             </div>
           )}
 
           {item.persona_impacts.length > 0 && (
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 ui-ink-sub">
-              <strong className="font-semibold ui-ink">대상</strong>
-              {item.persona_impacts.map((pi, idx) => {
-                const imp = IMPACT_LABEL[pi.impact];
-                const who =
-                  pi.group === "job_specific" && pi.job
-                    ? pi.job
-                    : PERSONA_GROUP_LABEL[pi.group];
-                return (
-                  <span key={idx} className="inline-flex items-center gap-1">
-                    {idx > 0 && <span className="mr-1.5 ui-ink-muted">·</span>}
-                    <span className={`font-semibold ${imp.toneClass}`}>
-                      [{imp.label}]
+            <div className="grid grid-cols-[3rem_1fr] items-baseline gap-x-2 ui-ink-sub">
+              <strong className="shrink-0 whitespace-nowrap font-semibold ui-ink">
+                대상
+              </strong>
+              <div className="min-w-0 ko-wrap leading-relaxed">
+                {item.persona_impacts.map((pi, idx) => {
+                  const imp = IMPACT_LABEL[pi.impact];
+                  const who =
+                    pi.group === "job_specific" && pi.job
+                      ? pi.job
+                      : PERSONA_GROUP_LABEL[pi.group];
+                  return (
+                    <span key={idx} className="inline-flex items-baseline gap-1">
+                      {idx > 0 && <span className="mr-1.5 ui-ink-muted">·</span>}
+                      <span className={`font-semibold ${imp.toneClass}`}>
+                        [{imp.label}]
+                      </span>
+                      <span className="ui-ink">{who}</span>
                     </span>
-                    <span className="ui-ink">{who}</span>
-                  </span>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           )}
 
           {item.warnings.length > 0 && (
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 ui-ink-muted">
-              <strong className="font-semibold ui-ink">주의</strong>
-              <span>{item.warnings.join(" · ")}</span>
+            <div className="grid grid-cols-[3rem_1fr] items-baseline gap-x-2 ui-ink-muted">
+              <strong className="shrink-0 whitespace-nowrap font-semibold ui-ink">
+                주의
+              </strong>
+              <span className="min-w-0 ko-wrap leading-relaxed">
+                {item.warnings.join(" · ")}
+              </span>
             </div>
           )}
         </div>

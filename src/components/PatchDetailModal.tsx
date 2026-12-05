@@ -95,7 +95,7 @@ export function buildPatchDetailSlide(
                   </span>
                 )}
               </div>
-              <p className="text-xs ui-ink-muted">
+              <p className="text-xs ui-ink-muted ko-wrap leading-relaxed">
                 {item.balance_analysis.structural_tags.join(" · ")}
               </p>
               <p className="text-sm ui-ink-sub leading-relaxed">
@@ -115,7 +115,7 @@ export function buildPatchDetailSlide(
                   {formatKrw(item.bm_cost_breakdown.max_milestone_total)}
                 </span>
               </div>
-              <p className="text-xs ui-ink-muted">
+              <p className="text-xs ui-ink-muted ko-wrap leading-relaxed">
                 {formatKrw(item.bm_cost_breakdown.unit_price)} ×{" "}
                 {item.bm_cost_breakdown.max_milestone_count}회 ·{" "}
                 {item.bm_cost_breakdown.maple_point_allowed
@@ -149,12 +149,14 @@ export function buildPatchDetailSlide(
                       return (
                         <div
                           key={idx}
-                          className="flex items-start gap-2 ui-ink-sub leading-relaxed"
+                          className="grid grid-cols-[5rem_1fr] items-baseline gap-x-2 ui-ink-sub leading-relaxed"
                         >
-                          <span className={`shrink-0 font-semibold ${imp.toneClass}`}>
+                          <span
+                            className={`shrink-0 whitespace-nowrap font-semibold ${imp.toneClass}`}
+                          >
                             [{imp.label}]
                           </span>
-                          <span>
+                          <span className="min-w-0 ko-wrap">
                             <strong className="font-semibold ui-ink">{who}</strong>{" "}
                             — {pi.reason}
                           </span>
@@ -166,9 +168,13 @@ export function buildPatchDetailSlide(
               )}
 
               {item.warnings.length > 0 && (
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1 ui-ink-muted">
-                  <strong className="font-semibold ui-ink">주의 조건:</strong>
-                  <span>{item.warnings.join(" · ")}</span>
+                <div className="grid grid-cols-[4.5rem_1fr] items-baseline gap-x-2 pt-1 ui-ink-muted">
+                  <strong className="shrink-0 whitespace-nowrap font-semibold ui-ink">
+                    주의 조건:
+                  </strong>
+                  <span className="min-w-0 ko-wrap leading-relaxed">
+                    {item.warnings.join(" · ")}
+                  </span>
                 </div>
               )}
             </section>

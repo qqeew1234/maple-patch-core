@@ -110,6 +110,12 @@
 .ui-ink {
   color: var(--ink-primary);
 }
+/* 한국어 본문 줄바꿈: 단어 단위 유지 + 마지막 줄 외톨이 단어 완화 */
+.ko-wrap {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  text-wrap: pretty;
+}
 .ui-ink-sub {
   color: var(--ink-secondary);
 }
