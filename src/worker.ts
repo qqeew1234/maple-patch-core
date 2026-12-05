@@ -42,6 +42,7 @@ function withSecurityHeaders(response: Response): Response {
     "Permissions-Policy",
     "camera=(), microphone=(), geolocation=()",
   );
+  headers.set("Content-Security-Policy", "frame-ancestors 'self'");
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,

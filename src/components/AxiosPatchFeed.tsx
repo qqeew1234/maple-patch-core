@@ -223,6 +223,7 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
                 key={c.id}
                 type="button"
                 data-active={active ? "true" : "false"}
+                aria-pressed={active}
                 onClick={() => setCategory(c.id)}
                 className="obs-trigger-btn inline-flex flex-col items-center gap-1 text-xs sm:text-[13px] font-semibold tracking-tight whitespace-nowrap cursor-pointer"
               >

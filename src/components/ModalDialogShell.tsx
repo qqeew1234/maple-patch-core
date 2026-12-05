@@ -66,6 +66,14 @@ export function ModalDialogShell({
   const cancelHideTimerRef = useRef<number | null>(null);
   const transitionCleanupRef = useRef<(() => void) | null>(null);
 
+  // Modal history / focus management refs
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const openRef = useRef(false);
+  const pushedStateRef = useRef(false);
+  const lastFocusedRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   const hasNav = Boolean(totalCount && totalCount > 1);
   const hasPrev = Boolean(onCommitPrev && prevSlide);
   const hasNext = Boolean(onCommitNext && nextSlide);
@@ -244,13 +252,108 @@ export function ModalDialogShell({
     onCommit: animateTo,
   });
 
-  // Body scroll lock & keyboard shortcuts
+  // Close request that keeps browser history in sync (X / ESC / backdrop click)
+  const requestClose = useCallback(() => {
+    if (pushedStateRef.current) {
+      // Consume the history entry we pushed on open; popstate will call onClose.
+      pushedStateRef.current = false;
+      history.back();
+    } else {
+      onCloseRef.current();
+    }
+  }, []);
+
+  // History integration: push a state on open, close on browser back (popstate)
+  useEffect(() => {
+    if (!open) {
+      openRef.current = false;
+      return;
+    }
+    openRef.current = true;
+    if (!pushedStateRef.current) {
+      try {
+        history.pushState(
+          { ...(history.state || {}), __mapleModal: true },
+          "",
+        );
+        pushedStateRef.current = true;
+      } catch {
+        pushedStateRef.current = false;
+      }
+    }
+
+    const onPopState = () => {
+      if (!openRef.current) return;
+      pushedStateRef.current = false;
+      onCloseRef.current();
+    };
+    window.addEventListener("popstate", onPopState);
+
+    return () => {
+      window.removeEventListener("popstate", onPopState);
+      openRef.current = false;
+      // If the modal closed without consuming the pushed entry, remove it.
+      if (pushedStateRef.current) {
+        pushedStateRef.current = false;
+        try {
+          history.back();
+        } catch {
+          /* ignore */
+        }
+      }
+    };
+  }, [open]);
+
+  // Body scroll lock, background inert, focus management & keyboard shortcuts
   useEffect(() => {
     if (!open) return;
 
+    lastFocusedRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+
+    const overlay = overlayRef.current;
+    const backgroundEls = overlay
+      ? Array.from(document.body.children).filter(
+          (el) => el !== overlay && !el.contains(overlay),
+        )
+      : [];
+    backgroundEls.forEach((el) => el.setAttribute("inert", ""));
+
+    const focusTimer = window.setTimeout(() => {
+      closeBtnRef.current?.focus();
+    }, 0);
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        onClose();
+        e.preventDefault();
+        requestClose();
+        return;
+      }
+
+      if (e.key === "Tab") {
+        const root = overlayRef.current;
+        if (!root) return;
+        const focusable = Array.from(
+          root.querySelectorAll(
+            'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+          ),
+        ).filter(
+          (el) =>
+            el instanceof HTMLElement &&
+            (el.offsetParent !== null || el === document.activeElement),
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0] as HTMLElement;
+        const last = focusable[focusable.length - 1] as HTMLElement;
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
         return;
       }
 
@@ -279,11 +382,21 @@ export function ModalDialogShell({
     window.addEventListener("keydown", onKeyDown);
 
     return () => {
+      window.clearTimeout(focusTimer);
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKeyDown);
+      backgroundEls.forEach((el) => el.removeAttribute("inert"));
       clearPendingAnimation();
+      const last = lastFocusedRef.current;
+      if (last && document.contains(last)) {
+        try {
+          last.focus();
+        } catch {
+          /* ignore */
+        }
+      }
     };
-  }, [open, onClose, hasPrev, hasNext, animateTo, clearPendingAnimation]);
+  }, [open, hasPrev, hasNext, animateTo, clearPendingAnimation, requestClose]);
 
   if (!open || !currentSlide || typeof document === "undefined") return null;
 
@@ -365,8 +478,9 @@ export function ModalDialogShell({
               <div className="min-w-0 flex-1">{slide.header}</div>
               <button
                 type="button"
+                ref={isCurrent ? closeBtnRef : undefined}
                 tabIndex={isCurrent ? 0 : -1}
-                onClick={isCurrent ? onClose : undefined}
+                onClick={isCurrent ? requestClose : undefined}
                 className="p-1.5 ui-ink-muted hover:ui-ink transition-colors cursor-pointer shrink-0"
                 aria-label="닫기"
               >
@@ -459,6 +573,9 @@ export function ModalDialogShell({
       role="dialog"
       aria-modal="true"
       aria-labelledby={currentSlide.labelledBy}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) requestClose();
+      }}
       className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#13284a]/35 dark:bg-[#050a18]/72 backdrop-blur-sm px-3 sm:px-20 md:px-28 lg:px-36 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:py-10"
     >
       {/* Full-height gradient + hairline left click strip for landscape & desktop */}
