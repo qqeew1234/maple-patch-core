@@ -124,6 +124,21 @@ export function useModalDeckSwipe({
       lastDy: 0,
     };
 
+    // Horizontal swipe/drag settles on pointerup/touchend, after which the
+    // browser fires a compatibility click. Swallow that trailing click so
+    // backdrop-click-to-close handlers do not close the modal mid-swipe.
+    let suppressClickUntil = 0;
+    const suppressNextClick = () => {
+      suppressClickUntil = Date.now() + 500;
+    };
+    const onClickCapture = (e: MouseEvent) => {
+      if (Date.now() <= suppressClickUntil) {
+        suppressClickUntil = 0;
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+
     const onTouchStart = (e: TouchEvent) => {
       if (isAnimatingRef.current || e.touches.length !== 1) {
         state.active = false;
@@ -153,7 +168,10 @@ export function useModalDeckSwipe({
       if (e.touches.length !== 1) {
         const wasHorizontal = state.axis === "horizontal";
         state.active = false;
-        if (wasHorizontal) callbacksRef.current.onCommit("cancel");
+        if (wasHorizontal) {
+          suppressNextClick();
+          callbacksRef.current.onCommit("cancel");
+        }
         return;
       }
 
@@ -204,6 +222,7 @@ export function useModalDeckSwipe({
       state.active = false;
 
       if (axis !== "horizontal") return;
+      suppressNextClick();
 
       const stageWidth = getStageWidth();
       const elapsedMs = Math.max(1, Date.now() - startTime);
@@ -225,6 +244,7 @@ export function useModalDeckSwipe({
       const wasHorizontal = state.axis === "horizontal";
       state.active = false;
       if (wasHorizontal) {
+        suppressNextClick();
         callbacksRef.current.onCommit("cancel");
       }
     };
@@ -295,6 +315,7 @@ export function useModalDeckSwipe({
       const { axis, lastDx, lastDy, startTime } = mouseState;
       mouseState.active = false;
       if (axis !== "horizontal") return;
+      suppressNextClick();
 
       const stageWidth = getStageWidth();
       const elapsedMs = Math.max(1, Date.now() - startTime);
@@ -351,6 +372,9 @@ export function useModalDeckSwipe({
     gestureTarget.addEventListener("touchcancel", onTouchCancel, { passive: true });
     gestureTarget.addEventListener("mousedown", onMouseDown);
     gestureTarget.addEventListener("wheel", onWheel, { passive: false });
+    gestureTarget.addEventListener("click", onClickCapture, {
+      capture: true,
+    });
     window.addEventListener("mousemove", onMouseMove);
     window.addEventListener("mouseup", finishMouseDrag);
     window.addEventListener("blur", finishMouseDrag);
@@ -363,6 +387,9 @@ export function useModalDeckSwipe({
       gestureTarget.removeEventListener("touchcancel", onTouchCancel);
       gestureTarget.removeEventListener("mousedown", onMouseDown);
       gestureTarget.removeEventListener("wheel", onWheel);
+      gestureTarget.removeEventListener("click", onClickCapture, {
+        capture: true,
+      });
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("mouseup", finishMouseDrag);
       window.removeEventListener("blur", finishMouseDrag);
