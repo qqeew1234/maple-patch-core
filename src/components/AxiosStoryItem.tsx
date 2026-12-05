@@ -47,7 +47,7 @@ export function AxiosStoryItem({
       }}
       role="button"
       tabIndex={0}
-      aria-label={`${item.title} 원본 전문 보기`}
+      aria-labelledby={`item-title-${item.id}`}
       className="axios-article flex flex-col justify-between rounded-2xl p-5 sm:p-6 cursor-pointer text-left"
     >
       <div className="space-y-3">
@@ -65,7 +65,10 @@ export function AxiosStoryItem({
 
         {/* Headline & Summary */}
         <div>
-          <h2 className="text-[19px] sm:text-[21px] font-bold tracking-tight ui-ink leading-snug">
+          <h2
+            id={`item-title-${item.id}`}
+            className="text-[19px] sm:text-[21px] font-bold tracking-tight ui-ink leading-snug"
+          >
             {item.title}
           </h2>
           {item.subtitle && (
