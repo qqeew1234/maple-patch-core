@@ -1,12 +1,14 @@
 import type { Category, PersonaGroup, PersonaImpact } from "./schema";
 
 export const CATEGORY_LABEL: Record<Category, string> = {
-  economy: "경제·메소",
+  economy: "경제",
+  meso: "메소",
   balance: "밸런스",
   bugfix_impact: "오류 수정",
   qol: "편의성",
   reward: "보상",
-  bm: "캐시·BM",
+  cash: "캐시",
+  bm: "BM",
   event_routine: "이벤트",
   cosmetic: "코디",
   pcbang: "PC방",
@@ -15,12 +17,14 @@ export const CATEGORY_LABEL: Record<Category, string> = {
 
 export const CATEGORY_FILTER_ORDER: Array<{ id: Category | "all"; label: string }> = [
   { id: "all", label: "전체" },
-  { id: "economy", label: "경제·메소" },
+  { id: "economy", label: "경제" },
+  { id: "meso", label: "메소" },
   { id: "balance", label: "밸런스" },
   { id: "bugfix_impact", label: "오류 수정" },
   { id: "qol", label: "편의성" },
   { id: "reward", label: "보상" },
-  { id: "bm", label: "캐시·BM" },
+  { id: "cash", label: "캐시" },
+  { id: "bm", label: "BM" },
   { id: "event_routine", label: "이벤트" },
   { id: "cosmetic", label: "코디" },
   { id: "pcbang", label: "PC방" },
@@ -69,4 +73,14 @@ export function personaWhoLabel(pi: PersonaImpact): string {
   return pi.group === "job_specific" && pi.job
     ? pi.job
     : PERSONA_GROUP_LABEL[pi.group];
+}
+
+/** 수정 공지 변경점 카테고리 키(예: "bm")를 한글 라벨로 변환합니다. 매핑이 없으면 원문 반환. */
+export function formatDiffCategoryLabel(raw: string): string {
+  return raw in CATEGORY_LABEL ? CATEGORY_LABEL[raw as Category] : raw;
+}
+
+/** 밸런스 구조 태그의 언더스코어(예: "패시브_공격력_감소")를 공백으로 읽기 좋게 정리합니다. */
+export function formatStructuralTag(tag: string): string {
+  return tag.replaceAll("_", " ");
 }

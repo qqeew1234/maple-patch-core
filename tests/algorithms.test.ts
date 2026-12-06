@@ -13,7 +13,7 @@ const makeItem = (id: string, baseScore: number): PatchItem => ({
   id,
   baseScore,
   metrics: { focusSeconds: 0, focusViews: 0 },
-  category: "economy",
+  categories: ["economy"],
   title: id,
   summary: id,
   details: [],
@@ -36,6 +36,10 @@ describe("Algorithm single-source-of-truth configs", () => {
     for (const rule of CATEGORY_CLASSIFICATION_RULES) {
       expect(SYSTEM_PROMPT).toContain(rule.category);
     }
+    expect(
+      CATEGORY_CLASSIFICATION_RULES.map((r) => r.category),
+    ).toEqual(expect.arrayContaining(["economy", "meso", "cash", "bm"]));
+    expect(SYSTEM_PROMPT).toContain("다중 태그");
     for (const tier of IMPORTANCE_TIERS) {
       expect(SYSTEM_PROMPT).toContain(tier.range);
     }

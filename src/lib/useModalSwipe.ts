@@ -106,6 +106,8 @@ export function useModalDeckSwipe({
 }: UseModalDeckSwipeOptions) {
   const callbacksRef = useRef({ onDragStart, onCommit });
   callbacksRef.current = { onDragStart, onCommit };
+  const navRef = useRef({ hasPrev, hasNext });
+  navRef.current = { hasPrev, hasNext };
 
   useEffect(() => {
     const gestureTarget = gestureTargetRef?.current ?? stageRef.current;
@@ -209,7 +211,8 @@ export function useModalDeckSwipe({
       const track = trackRef.current;
       if (track) {
         const stageWidth = getStageWidth();
-        const offset = computeDampedDragX(dx, hasPrev, hasNext, stageWidth + 16);
+        const { hasPrev: canPrev, hasNext: canNext } = navRef.current;
+        const offset = computeDampedDragX(dx, canPrev, canNext, stageWidth + 16);
         if (offset < 0) track.setAttribute("data-sliding", "next");
         else if (offset > 0) track.setAttribute("data-sliding", "prev");
         track.style.transform = `translate3d(${offset}px, 0, 0)`;
@@ -226,14 +229,15 @@ export function useModalDeckSwipe({
 
       const stageWidth = getStageWidth();
       const elapsedMs = Math.max(1, Date.now() - startTime);
+      const { hasPrev: canPrev, hasNext: canNext } = navRef.current;
       const decision = evaluateSwipeGesture({
         dx: lastDx,
         dy: lastDy,
         elapsedMs,
         containerWidth: stageWidth,
         axis,
-        hasPrev,
-        hasNext,
+        hasPrev: canPrev,
+        hasNext: canNext,
       });
 
       callbacksRef.current.onCommit(decision ?? "cancel");
@@ -260,8 +264,34 @@ export function useModalDeckSwipe({
       lastDy: 0,
     };
 
+    const finishMouseDrag = () => {
+      if (!mouseState.active) return;
+      const { axis, lastDx, lastDy, startTime } = mouseState;
+      mouseState.active = false;
+      mouseState.axis = null;
+      if (axis !== "horizontal") return;
+      suppressNextClick();
+
+      const stageWidth = getStageWidth();
+      const elapsedMs = Math.max(1, Date.now() - startTime);
+      const { hasPrev: canPrev, hasNext: canNext } = navRef.current;
+      const decision = evaluateSwipeGesture({
+        dx: lastDx,
+        dy: lastDy,
+        elapsedMs,
+        containerWidth: stageWidth,
+        axis,
+        hasPrev: canPrev,
+        hasNext: canNext,
+      });
+      callbacksRef.current.onCommit(decision ?? "cancel");
+    };
+
     const onMouseDown = (e: MouseEvent) => {
-      if (isAnimatingRef.current || e.button !== 0) return;
+      if (mouseState.active) {
+        finishMouseDrag();
+      }
+      if (isAnimatingRef.current || e.button !== 0 || e.detail > 1) return;
       const target = e.target as HTMLElement | null;
       if (target?.closest("button, a, input, textarea, select")) return;
       mouseState.active = true;
@@ -274,7 +304,17 @@ export function useModalDeckSwipe({
     };
 
     const onMouseMove = (e: MouseEvent) => {
-      if (!mouseState.active || isAnimatingRef.current) return;
+      if (!mouseState.active) return;
+      // Primary button already released (e.g. outside viewport, dragstart, or context menu)
+      if ((e.buttons & 1) === 0) {
+        finishMouseDrag();
+        return;
+      }
+      if (isAnimatingRef.current) {
+        mouseState.active = false;
+        mouseState.axis = null;
+        return;
+      }
       const dx = e.clientX - mouseState.startX;
       const dy = e.clientY - mouseState.startY;
       mouseState.lastDx = dx;
@@ -303,32 +343,33 @@ export function useModalDeckSwipe({
       const track = trackRef.current;
       if (track) {
         const stageWidth = getStageWidth();
-        const offset = computeDampedDragX(dx, hasPrev, hasNext, stageWidth + 16);
+        const { hasPrev: canPrev, hasNext: canNext } = navRef.current;
+        const offset = computeDampedDragX(dx, canPrev, canNext, stageWidth + 16);
         if (offset < 0) track.setAttribute("data-sliding", "next");
         else if (offset > 0) track.setAttribute("data-sliding", "prev");
         track.style.transform = `translate3d(${offset}px, 0, 0)`;
       }
     };
 
-    const finishMouseDrag = () => {
+    const onDragStart = (e: DragEvent) => {
       if (!mouseState.active) return;
-      const { axis, lastDx, lastDy, startTime } = mouseState;
-      mouseState.active = false;
-      if (axis !== "horizontal") return;
-      suppressNextClick();
+      if (mouseState.axis === "horizontal") {
+        e.preventDefault();
+      }
+      finishMouseDrag();
+    };
 
-      const stageWidth = getStageWidth();
-      const elapsedMs = Math.max(1, Date.now() - startTime);
-      const decision = evaluateSwipeGesture({
-        dx: lastDx,
-        dy: lastDy,
-        elapsedMs,
-        containerWidth: stageWidth,
-        axis,
-        hasPrev,
-        hasNext,
-      });
-      callbacksRef.current.onCommit(decision ?? "cancel");
+    const onContextMenu = () => {
+      if (mouseState.active) {
+        finishMouseDrag();
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        if (mouseState.active) finishMouseDrag();
+        if (state.active) onTouchCancel();
+      }
     };
 
     // Trackpad horizontal wheel swipe
@@ -357,9 +398,10 @@ export function useModalDeckSwipe({
         const direction: SwipeDirection = wheelAccumX > 0 ? "next" : "prev";
         wheelAccumX = 0;
         wheelCooldownUntil = now + 450;
+        const { hasPrev: canPrev, hasNext: canNext } = navRef.current;
         if (
-          (direction === "prev" && hasPrev) ||
-          (direction === "next" && hasNext)
+          (direction === "prev" && canPrev) ||
+          (direction === "next" && canNext)
         ) {
           callbacksRef.current.onCommit(direction);
         }
@@ -371,6 +413,7 @@ export function useModalDeckSwipe({
     gestureTarget.addEventListener("touchend", onTouchEnd, { passive: true });
     gestureTarget.addEventListener("touchcancel", onTouchCancel, { passive: true });
     gestureTarget.addEventListener("mousedown", onMouseDown);
+    gestureTarget.addEventListener("dragstart", onDragStart);
     gestureTarget.addEventListener("wheel", onWheel, { passive: false });
     gestureTarget.addEventListener("click", onClickCapture, {
       capture: true,
@@ -378,14 +421,27 @@ export function useModalDeckSwipe({
     window.addEventListener("mousemove", onMouseMove);
     window.addEventListener("mouseup", finishMouseDrag);
     window.addEventListener("blur", finishMouseDrag);
+    window.addEventListener("contextmenu", onContextMenu);
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
       if (wheelResetTimer !== null) window.clearTimeout(wheelResetTimer);
+      const hadHorizontalDrag =
+        (state.active && state.axis === "horizontal") ||
+        (mouseState.active && mouseState.axis === "horizontal");
+      state.active = false;
+      state.axis = null;
+      mouseState.active = false;
+      mouseState.axis = null;
+      if (hadHorizontalDrag) {
+        callbacksRef.current.onCommit("cancel");
+      }
       gestureTarget.removeEventListener("touchstart", onTouchStart);
       gestureTarget.removeEventListener("touchmove", onTouchMove);
       gestureTarget.removeEventListener("touchend", onTouchEnd);
       gestureTarget.removeEventListener("touchcancel", onTouchCancel);
       gestureTarget.removeEventListener("mousedown", onMouseDown);
+      gestureTarget.removeEventListener("dragstart", onDragStart);
       gestureTarget.removeEventListener("wheel", onWheel);
       gestureTarget.removeEventListener("click", onClickCapture, {
         capture: true,
@@ -393,11 +449,11 @@ export function useModalDeckSwipe({
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("mouseup", finishMouseDrag);
       window.removeEventListener("blur", finishMouseDrag);
+      window.removeEventListener("contextmenu", onContextMenu);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [
     enabled,
-    hasPrev,
-    hasNext,
     stageRef,
     gestureTargetRef,
     trackRef,

@@ -13,10 +13,12 @@ export const PersonaGroupSchema = z.enum([
 
 export const CategorySchema = z.enum([
   "economy",
+  "meso",
   "balance",
   "bugfix_impact",
   "qol",
   "reward",
+  "cash",
   "bm",
   "event_routine",
   "cosmetic",
@@ -62,7 +64,7 @@ export const CosmeticMetaSchema = z.object({
 });
 
 export const DiffEntrySchema = z.object({
-  category: z.string(),
+  categories: z.array(z.string()).min(1),
   summary: z.string(),
   detail: z.string(),
   severity: z.enum(["critical", "major", "minor"]),
@@ -72,7 +74,7 @@ export const PatchItemSchema = z.object({
   id: z.string(),
   baseScore: z.number().min(0).max(100).default(50),
   metrics: FocusMetricsSchema.default({ focusSeconds: 0, focusViews: 0 }),
-  category: CategorySchema,
+  categories: z.array(CategorySchema).min(1),
   title: z.string(),
   subtitle: z.string().optional(),
   summary: z.string(),

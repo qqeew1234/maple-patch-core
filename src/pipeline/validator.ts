@@ -1,5 +1,10 @@
 import { BUGFIX_PROMOTION } from "../algorithms/patchScoring";
-import { PatchSummarySchema, type PatchItem, type PatchSummary } from "@/lib/schema";
+import {
+  PatchSummarySchema,
+  type Category,
+  type PatchItem,
+  type PatchSummary,
+} from "@/lib/schema";
 
 export const BUGFIX_PROMOTION_KEYWORDS = BUGFIX_PROMOTION.keywords;
 
@@ -21,10 +26,38 @@ function normalizeWarnings(warnings: string[]): string[] {
   return result;
 }
 
+function normalizeCategories(categories: Category[]): Category[] {
+  const seen = new Set<Category>();
+  const result: Category[] = [];
+  for (const c of categories) {
+    if (!seen.has(c)) {
+      seen.add(c);
+      result.push(c);
+    }
+  }
+  return result;
+}
+
+function normalizeDiffCategories(categories: string[]): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const c of categories) {
+    const trimmed = c.trim();
+    if (trimmed && !seen.has(trimmed)) {
+      seen.add(trimmed);
+      result.push(trimmed);
+    }
+  }
+  return result.length > 0 ? result : categories;
+}
+
 const BUGFIX_CONTEXT_RE = /오류|현상|수정|해결|버그/;
 
 function isBugfixCandidate(item: PatchItem): boolean {
-  if (item.category === "archive" || item.category === "bugfix_impact") {
+  if (
+    item.categories.includes("archive") ||
+    item.categories.includes("bugfix_impact")
+  ) {
     return true;
   }
   const haystack = `${item.title} ${item.summary} ${item.details.join(" ")}`;
@@ -80,6 +113,7 @@ export function validateAndNormalizePatch(raw: unknown): ValidationResult {
     const next: PatchItem = {
       ...item,
       ...titleFields,
+      categories: normalizeCategories(item.categories),
       warnings: normalizeWarnings(item.warnings),
     };
     if (!titleFields.subtitle) {
@@ -115,15 +149,24 @@ export function validateAndNormalizePatch(raw: unknown): ValidationResult {
         `[오류수정 기본점수 보정] ${next.id}: baseScore ${next.baseScore} → ${BUGFIX_PROMOTION.minBaseScore}`,
       );
       next.baseScore = BUGFIX_PROMOTION.minBaseScore;
-      next.category = BUGFIX_PROMOTION.targetCategory;
+      next.categories = normalizeCategories([
+        BUGFIX_PROMOTION.targetCategory,
+        ...next.categories.filter((c) => c !== "archive"),
+      ]);
     }
 
     return next;
   });
 
+  const normalizedDiffs = parsed.diff_from_prev.map((d) => ({
+    ...d,
+    categories: normalizeDiffCategories(d.categories),
+  }));
+
   return {
     patch: {
       ...parsed,
+      diff_from_prev: normalizedDiffs,
       items: normalizedItems,
     },
     notes,

@@ -17,16 +17,19 @@ const EXTRACTION_RULE_LINES = EXTRACTION_RULES.map(
   (rule, idx) => `${idx + 1}. ${rule}`,
 ).join("\n");
 
+const CATEGORY_ENUM = CATEGORY_CLASSIFICATION_RULES.map((r) => r.category);
+
 export const SYSTEM_PROMPT = `당신은 메이플스토리 공식 패치노트를 사실 기반으로 간결하게 구조화하는 '멮패치핵심' 분석가입니다.
 과장된 표현("긴급", "경보", "떡상", "논란 예상", "호평 예상", "역대급" 등)을 일절 사용하지 말고, 담백하고 정확한 한국어 개조식으로 정리하세요.
 
-## 카테고리 분류 기준 (category)
+## 카테고리 분류 기준 (categories — 1개 이상 다중 태그 허용)
+분류를 임의로 묶지 말고, 하나의 항목이 복수 카테고리에 해당하면 해당하는 태그를 모두 categories 배열에 넣으세요.
 ${CATEGORY_GUIDE_LINES}
 
 ## 기본 측정 점수(baseScore: 0~100) 산정 기준
 ${IMPORTANCE_TIER_LINES}
 
-## 6대 사실 추출 규칙
+## 핵심 사실 추출 규칙
 ${EXTRACTION_RULE_LINES}`;
 
 export function buildUserPrompt(params: {
@@ -98,9 +101,16 @@ export const PATCH_SUMMARY_RESPONSE_SCHEMA: Schema = {
       type: Type.ARRAY,
       items: {
         type: Type.OBJECT,
-        required: ["category", "summary", "detail", "severity"],
+        required: ["categories", "summary", "detail", "severity"],
         properties: {
-          category: { type: Type.STRING },
+          categories: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.STRING,
+              enum: CATEGORY_ENUM,
+            },
+            minItems: "1",
+          },
           summary: { type: Type.STRING },
           detail: { type: Type.STRING },
           severity: { type: Type.STRING, enum: ["critical", "major", "minor"] },
@@ -114,7 +124,7 @@ export const PATCH_SUMMARY_RESPONSE_SCHEMA: Schema = {
         required: [
           "id",
           "baseScore",
-          "category",
+          "categories",
           "title",
           "summary",
           "details",
@@ -125,20 +135,13 @@ export const PATCH_SUMMARY_RESPONSE_SCHEMA: Schema = {
         properties: {
           id: { type: Type.STRING },
           baseScore: { type: Type.NUMBER },
-          category: {
-            type: Type.STRING,
-            enum: [
-              "economy",
-              "balance",
-              "bugfix_impact",
-              "qol",
-              "reward",
-              "bm",
-              "event_routine",
-              "cosmetic",
-              "pcbang",
-              "archive",
-            ],
+          categories: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.STRING,
+              enum: CATEGORY_ENUM,
+            },
+            minItems: "1",
           },
           title: { type: Type.STRING },
           subtitle: { type: Type.STRING },

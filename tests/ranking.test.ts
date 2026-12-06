@@ -6,7 +6,7 @@ const makeItem = (id: string, baseScore: number): PatchItem => ({
   id,
   baseScore,
   metrics: { focusSeconds: 0, focusViews: 0 },
-  category: "economy",
+  categories: ["economy"],
   title: id,
   summary: id,
   details: [],

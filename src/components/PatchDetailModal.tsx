@@ -2,36 +2,34 @@ import {
   CATEGORY_LABEL,
   IMPACT_LABEL,
   formatKrw,
+  formatStructuralTag,
   personaWhoLabel,
 } from "@/lib/labels";
 import type { PatchItem } from "@/lib/schema";
 import type { ModalSlideData } from "./ModalDialogShell";
 
-export function buildPatchDetailSlide(
-  item: PatchItem,
-  sourceUrl: string,
-): ModalSlideData {
+export function buildPatchDetailSlide(item: PatchItem): ModalSlideData {
   const header = (
-    <div className="space-y-1.5">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs sm:text-[13px] font-bold tracking-tight text-[var(--accent)]">
-          {CATEGORY_LABEL[item.category]}
-        </span>
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-1.5">
+        {item.categories.map((cat) => (
+          <span
+            key={cat}
+            className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs font-semibold tracking-[-0.01em] text-[var(--accent)]"
+          >
+            {CATEGORY_LABEL[cat]}
+          </span>
+        ))}
         {item.diff_from_prev && (
-          <span className="text-xs ui-ink-muted">· 수정 반영</span>
+          <span className="text-xs font-medium ui-ink-muted">· 수정 반영</span>
         )}
       </div>
       <h2
         id={`modal-patch-title-${item.id}`}
-        className="text-xl sm:text-2xl font-bold tracking-tight ui-ink leading-snug"
+        className="text-[1.25rem] sm:text-[1.5rem] font-bold tracking-[-0.02em] ui-ink leading-[1.35] ko-heading"
       >
         {item.title}
       </h2>
-      {item.subtitle && (
-        <p className="text-sm sm:text-base font-semibold text-[var(--accent)] leading-snug">
-          {item.subtitle}
-        </p>
-      )}
     </div>
   );
 
@@ -39,87 +37,76 @@ export function buildPatchDetailSlide(
 
   const body = (
     <div className="px-5 sm:px-8 py-5 sm:py-6 space-y-6">
-          <p className="text-sm sm:text-base leading-relaxed ui-ink-sub">
-            {item.summary}
+      {/* Lead Summary */}
+      <div className="space-y-3">
+        <p className="text-[0.9375rem] sm:text-[1.0625rem] font-medium leading-[1.65] ui-ink ko-wrap">
+          {item.summary}
+        </p>
+        {item.diff_from_prev && (
+          <p className="rounded-xl bg-[var(--bg-inset)] px-4 py-3 text-sm leading-[1.6] ui-ink ko-wrap">
+            <strong className="font-semibold text-[var(--accent)]">
+              변경 내역 ·{" "}
+            </strong>
+            {item.diff_from_prev}
           </p>
+        )}
+        {item.subtitle && !item.bm_cost_breakdown && (
+          <p className="rounded-xl bg-[var(--bg-inset)] px-4 py-3 text-sm font-medium text-[var(--accent)] leading-[1.6] ko-wrap">
+            {item.subtitle}
+          </p>
+        )}
+      </div>
 
-          {/* Original Full Text Excerpt (only when original_text is provided) */}
-          {hasOriginalText && (
-            <section className="border-t ui-divider pt-5 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--accent)]">
-                  공식 공지 원본 전문
-                </h3>
-                {sourceUrl && (
-                  <a
-                    href={sourceUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="footer-ghost-btn text-xs font-medium"
-                  >
-                    공식 공지 전체 보기 ↗
-                  </a>
-                )}
-              </div>
-              <div className="border-l-2 border-[var(--accent)] pl-4 text-sm leading-relaxed ui-ink whitespace-pre-line">
-                {item.original_text}
-              </div>
-            </section>
-          )}
+      {/* Original Full Text Excerpt (only when original_text is provided) */}
+      {hasOriginalText && (
+        <section className="border-t ui-divider pt-6 space-y-3">
+          <h3 className="text-[0.8125rem] font-bold tracking-[-0.01em] text-[var(--accent)]">
+            공식 공지 원본 전문
+          </h3>
+          <div className="border-l-2 border-[var(--accent)]/70 pl-4 text-[0.9375rem] sm:text-base leading-[1.75] ui-ink whitespace-pre-line ko-wrap">
+            {item.original_text}
+          </div>
+        </section>
+      )}
 
-          {/* Structured Details */}
-          {item.details.length > 0 ? (
-            <section className="border-t ui-divider pt-5 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <h3
-                  className={`font-mono text-xs font-semibold uppercase tracking-wider ${
-                    hasOriginalText ? "ui-ink-muted" : "text-[var(--accent)]"
-                  }`}
-                >
-                  핵심 수치 정리
-                </h3>
-                {!hasOriginalText && sourceUrl && (
-                  <a
-                    href={sourceUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="footer-ghost-btn text-xs font-medium"
-                  >
-                    공식 공지 전체 보기 ↗
-                  </a>
-                )}
-              </div>
-              <ul className="space-y-1.5 pl-4 list-disc marker:text-[var(--ink-muted)] text-sm ui-ink-sub leading-relaxed">
-                {item.details.map((d, idx) => (
-                  <li key={idx}>{d}</li>
-                ))}
-              </ul>
-            </section>
-          ) : (
-            !hasOriginalText &&
-            sourceUrl && (
-              <div className="border-t ui-divider pt-4 flex justify-end">
-                <a
-                  href={sourceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="footer-ghost-btn text-xs font-medium"
-                >
-                  공식 공지 전체 보기 ↗
-                </a>
-              </div>
-            )
-          )}
+      {/* Structured Details */}
+      {item.details.length > 0 && (
+        <section className="border-t ui-divider pt-6 space-y-3">
+          <h3
+            className={`text-[0.8125rem] font-bold tracking-[-0.01em] ${
+              hasOriginalText ? "ui-ink-muted" : "text-[var(--accent)]"
+            }`}
+          >
+            핵심 수치 정리
+          </h3>
+          <ul className="space-y-2.5 text-[0.9375rem] sm:text-base ui-ink-sub leading-[1.7]">
+            {item.details.map((d, idx) => (
+              <li key={idx} className="flex items-start gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className="mt-[0.62em] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--ink-muted)]/70"
+                />
+                <span className="min-w-0 ko-wrap">{d}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
-          {/* Balance Analysis */}
-          {item.balance_analysis && (
-            <section className="border-t ui-divider pt-5 space-y-2 text-sm">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="font-mono text-xs font-semibold uppercase tracking-wider ui-ink-muted">
-                  수치 비교 · {item.balance_analysis.job} ({item.balance_analysis.skill})
-                </h3>
+      {/* Balance Analysis */}
+      {item.balance_analysis && (
+        <section className="border-t ui-divider pt-6">
+          <div className="rounded-xl bg-[var(--bg-inset)] px-4 sm:px-5 py-4 space-y-3">
+            <div className="space-y-1">
+              <h3 className="text-[0.8125rem] font-bold tracking-[-0.01em] ui-ink-muted">
+                수치 비교
+              </h3>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <div className="text-[0.9375rem] sm:text-base font-bold ui-ink ko-wrap">
+                  {item.balance_analysis.job} · {item.balance_analysis.skill}
+                </div>
                 {item.balance_analysis.theoretical_damage_delta_pct !== null && (
-                  <span className="font-mono text-xs font-semibold ui-ink">
+                  <span className="text-base sm:text-lg font-bold tabular-nums text-[var(--accent)] shrink-0">
                     이론 총딜{" "}
                     {item.balance_analysis.theoretical_damage_delta_pct > 0
                       ? "+"
@@ -128,103 +115,132 @@ export function buildPatchDetailSlide(
                   </span>
                 )}
               </div>
-              <p className="text-xs ui-ink-muted ko-wrap leading-relaxed">
-                {item.balance_analysis.structural_tags.join(" · ")}
-              </p>
-              <p className="text-sm ui-ink-sub leading-relaxed">
-                {item.balance_analysis.verdict}
-              </p>
-            </section>
-          )}
+            </div>
+            {item.balance_analysis.structural_tags.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {item.balance_analysis.structural_tags.map((tag, idx) => (
+                  <span
+                    key={idx}
+                    className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs font-medium ui-ink"
+                  >
+                    {formatStructuralTag(tag)}
+                  </span>
+                ))}
+              </div>
+            )}
+            <p className="border-t ui-divider pt-3 text-[0.9375rem] sm:text-base ui-ink leading-[1.65] ko-wrap">
+              {item.balance_analysis.verdict}
+            </p>
+          </div>
+        </section>
+      )}
 
-          {/* BM Breakdown */}
-          {item.bm_cost_breakdown && (
-            <section className="border-t ui-divider pt-5 space-y-1.5 text-sm">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="font-mono text-xs font-semibold uppercase tracking-wider ui-ink-muted">
-                  비용 계산 · {item.bm_cost_breakdown.item_name}
-                </h3>
-                <span className="font-mono text-base font-bold ui-ink">
+      {/* BM Breakdown */}
+      {item.bm_cost_breakdown && (
+        <section className="border-t ui-divider pt-6">
+          <div className="rounded-xl bg-[var(--bg-inset)] px-4 sm:px-5 py-4 space-y-2.5">
+            <div className="space-y-1">
+              <h3 className="text-[0.8125rem] font-bold tracking-[-0.01em] ui-ink-muted">
+                비용 계산
+              </h3>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <div className="min-w-0 text-[0.9375rem] sm:text-base font-bold ui-ink ko-wrap">
+                  {item.bm_cost_breakdown.item_name}
+                </div>
+                <span className="text-lg sm:text-xl font-bold tabular-nums ui-ink shrink-0">
                   {formatKrw(item.bm_cost_breakdown.max_milestone_total)}
                 </span>
               </div>
-              <p className="text-xs ui-ink-muted ko-wrap leading-relaxed">
-                {formatKrw(item.bm_cost_breakdown.unit_price)} ×{" "}
-                {item.bm_cost_breakdown.max_milestone_count}회 ·{" "}
-                {item.bm_cost_breakdown.maple_point_allowed
-                  ? "메포 가능"
-                  : "메포 불가"}{" "}
-                · {item.bm_cost_breakdown.tradable ? "거래 가능" : "교환 불가"}
+            </div>
+            <p className="text-sm ui-ink-sub tabular-nums ko-wrap leading-[1.6]">
+              {formatKrw(item.bm_cost_breakdown.unit_price)} ×{" "}
+              {item.bm_cost_breakdown.max_milestone_count}회 ·{" "}
+              {item.bm_cost_breakdown.maple_point_allowed
+                ? "메포 가능"
+                : "메포 불가"}{" "}
+              · {item.bm_cost_breakdown.tradable ? "거래 가능" : "교환 불가"}
+            </p>
+            {item.bm_cost_breakdown.auction_note && (
+              <p className="border-t ui-divider pt-2.5 text-[0.9375rem] sm:text-base ui-ink leading-[1.65] ko-wrap">
+                {item.bm_cost_breakdown.auction_note}
               </p>
-              {item.bm_cost_breakdown.auction_note && (
-                <p className="text-sm ui-ink-sub leading-relaxed">
-                  {item.bm_cost_breakdown.auction_note}
-                </p>
-              )}
-            </section>
-          )}
+            )}
+          </div>
+        </section>
+      )}
 
-          {/* Cosmetic Meta */}
-          {item.cosmetic_meta && (
-            <section className="border-t ui-divider pt-5 space-y-1.5 text-sm">
-              <h3 className="font-mono text-xs font-semibold uppercase tracking-wider ui-ink-muted">
-                코디 정보
-              </h3>
-              <p className="text-xs ui-ink-muted ko-wrap leading-relaxed">
-                {item.cosmetic_meta.dyeable ? "염색 가능" : "염색 불가"} ·{" "}
-                {item.cosmetic_meta.tradable ? "거래 가능" : "교환 불가"}
-                {item.cosmetic_meta.shared_scope
-                  ? ` · ${item.cosmetic_meta.shared_scope}`
-                  : ""}
-              </p>
-            </section>
-          )}
+      {/* Cosmetic Meta */}
+      {item.cosmetic_meta && (
+        <section className="border-t ui-divider pt-6">
+          <div className="rounded-xl bg-[var(--bg-inset)] px-4 sm:px-5 py-4 space-y-2">
+            <h3 className="text-[0.8125rem] font-bold tracking-[-0.01em] ui-ink-muted">
+              코디 정보
+            </h3>
+            <p className="text-sm sm:text-[0.9375rem] ui-ink-sub ko-wrap leading-[1.6]">
+              {item.cosmetic_meta.dyeable ? "염색 가능" : "염색 불가"} ·{" "}
+              {item.cosmetic_meta.tradable ? "거래 가능" : "교환 불가"}
+              {item.cosmetic_meta.shared_scope
+                ? ` · ${item.cosmetic_meta.shared_scope}`
+                : ""}
+            </p>
+          </div>
+        </section>
+      )}
 
-          {/* Persona Impacts & Warnings */}
-          {(item.persona_impacts.length > 0 || item.warnings.length > 0) && (
-            <section className="border-t ui-divider pt-5 space-y-3 text-xs">
-              {item.persona_impacts.length > 0 && (
-                <div className="space-y-1.5">
-                  <h3 className="font-mono text-xs font-semibold uppercase tracking-wider ui-ink-muted">
-                    대상별 영향
-                  </h3>
-                  <div className="space-y-1">
-                    {item.persona_impacts.map((pi, idx) => {
-                      const imp = IMPACT_LABEL[pi.impact];
-                      const who = personaWhoLabel(pi);
-                      return (
-                        <div
-                          key={idx}
-                          className="grid grid-cols-[5rem_1fr] items-baseline gap-x-2 ui-ink-sub leading-relaxed"
-                        >
-                          <span
-                            className={`shrink-0 whitespace-nowrap font-semibold ${imp.toneClass}`}
-                          >
-                            [{imp.label}]
-                          </span>
-                          <span className="min-w-0 ko-wrap">
-                            <strong className="font-semibold ui-ink">{who}</strong>{" "}
-                            — {pi.reason}
-                          </span>
-                        </div>
-                      );
-                    })}
+      {/* Persona Impacts */}
+      {item.persona_impacts.length > 0 && (
+        <section className="border-t ui-divider pt-6 space-y-3">
+          <h3 className="text-[0.8125rem] font-bold tracking-[-0.01em] ui-ink-muted">
+            대상별 영향
+          </h3>
+          <ul className="divide-y divide-[var(--line-inner)]">
+            {item.persona_impacts.map((pi, idx) => {
+              const imp = IMPACT_LABEL[pi.impact];
+              const who = personaWhoLabel(pi);
+              return (
+                <li
+                  key={idx}
+                  className="py-3 first:pt-0 last:pb-0 space-y-1"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs font-semibold ${imp.toneClass}`}
+                    >
+                      {imp.label}
+                    </span>
+                    <strong className="text-[0.9375rem] font-semibold ui-ink">
+                      {who}
+                    </strong>
                   </div>
-                </div>
-              )}
+                  <p className="text-[0.9375rem] leading-[1.65] ui-ink-sub ko-wrap">
+                    {pi.reason}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
-              {item.warnings.length > 0 && (
-                <div className="grid grid-cols-[4.5rem_1fr] items-baseline gap-x-2 pt-1 ui-ink-muted">
-                  <strong className="shrink-0 whitespace-nowrap font-semibold ui-ink">
-                    주의 조건:
-                  </strong>
-                  <span className="min-w-0 ko-wrap leading-relaxed">
-                    {item.warnings.join(" · ")}
-                  </span>
-                </div>
-              )}
-            </section>
-          )}
+      {/* Warnings */}
+      {item.warnings.length > 0 && (
+        <section className="border-t ui-divider pt-6 space-y-3">
+          <h3 className="text-[0.8125rem] font-bold tracking-[-0.01em] ui-ink-muted">
+            주의 조건
+          </h3>
+          <ul className="space-y-2 text-sm sm:text-[0.9375rem] leading-[1.6] ui-ink-sub">
+            {item.warnings.map((w, idx) => (
+              <li key={idx} className="flex items-start gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className="mt-[0.58em] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)]/70"
+                />
+                <span className="min-w-0 ko-wrap">{w}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 

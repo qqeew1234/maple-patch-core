@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CATEGORY_FILTER_ORDER } from "@/lib/labels";
+import { CATEGORY_FILTER_ORDER, formatDiffCategoryLabel } from "@/lib/labels";
 import { useFocusTracker } from "@/lib/focusTracker";
 import { rankPatchItems } from "@/lib/ranking";
 import type { Category, FocusMetrics, PatchSummary } from "@/lib/schema";
@@ -138,7 +138,7 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
 
   const filtered = useMemo(() => {
     if (category === "all") return sortedAll;
-    return sortedAll.filter((item) => item.category === category);
+    return sortedAll.filter((item) => item.categories.includes(category));
   }, [sortedAll, category]);
 
   const slides = useMemo<FeedSlide[]>(() => {
@@ -218,7 +218,7 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
         );
       }
       const item = itemMap.get(slide.id);
-      return item ? buildPatchDetailSlide(item, patch.sourceUrl) : null;
+      return item ? buildPatchDetailSlide(item) : null;
     },
     [slides, patch, sortedAll, handleSelectFromOverview, itemMap],
   );
@@ -281,7 +281,7 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
       {/* Patch Header Strip (Axios Masthead Style) */}
       <section className="space-y-3 border-b ui-divider pb-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3 text-xs">
-          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-y-1 sm:gap-x-2 font-mono ui-ink-muted">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-y-1 sm:gap-x-2 tabular-nums ui-ink-muted">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[var(--accent)] font-semibold whitespace-nowrap">
                 v{patch.version} · {patch.server === "live" ? "LIVE" : "TEST"}
@@ -324,7 +324,7 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
           )}
         </div>
 
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight ui-ink leading-tight">
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] ui-ink leading-[1.3] ko-heading">
           {patch.title}
         </h1>
 
@@ -385,43 +385,56 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
             role="button"
             tabIndex={0}
             aria-label="패치 전체 요약 자세히 보기"
-            className="axios-article group rounded-2xl p-5 sm:p-6 space-y-4 cursor-pointer text-left"
+            className="axios-article group rounded-2xl p-5 sm:p-6 cursor-pointer text-left"
           >
-            <div className="flex items-start justify-between gap-2">
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs sm:text-[13px] font-bold tracking-tight text-[var(--accent)]">
+            <div className="pb-3 border-b ui-divider flex items-center justify-between gap-2">
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs font-semibold tracking-[-0.01em] text-[var(--accent)]">
                 패치 전체 요약
               </span>
               <span
                 aria-hidden="true"
-                className="mt-0.5 inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium ui-ink-muted transition-colors group-hover:text-[var(--accent)]"
+                className="inline-flex shrink-0 items-center text-xs font-medium ui-ink-muted transition-colors group-hover:text-[var(--accent)]"
               >
                 자세히 보기
               </span>
             </div>
 
-            <ol className="space-y-2 text-sm sm:text-[15px] leading-relaxed ui-ink">
+            <ol className="divide-y divide-[var(--line-inner)] text-[0.9375rem] leading-[1.65] ui-ink">
               {patch.tldr.map((line, idx) => (
-                <li key={idx} className="flex items-start gap-2.5">
-                  <span className="font-mono text-xs font-bold text-[var(--accent)] pt-0.5 shrink-0">
+                <li
+                  key={idx}
+                  className="grid grid-cols-[1.5rem_1fr] items-baseline gap-x-2.5 py-3 first:pt-3.5 last:pb-0.5"
+                >
+                  <span className="text-xs font-bold tabular-nums text-[var(--accent)]">
                     0{idx + 1}
                   </span>
-                  <span>{line}</span>
+                  <span className="min-w-0 ko-wrap">{line}</span>
                 </li>
               ))}
             </ol>
 
             {patch.diff_from_prev.length > 0 && (
-              <div className="border-t ui-divider pt-3.5 space-y-1.5 text-xs">
-                <div className="font-mono text-[11px] font-semibold uppercase tracking-wider ui-ink-muted">
+              <div className="mt-3.5 border-t ui-divider pt-3.5 space-y-2 text-[0.8125rem] leading-[1.6]">
+                <div className="text-xs font-bold tracking-[-0.01em] ui-ink-muted">
                   수정 공지 변경점
                 </div>
                 {patch.diff_from_prev.map((d, idx) => (
-                  <p key={idx} className="ui-ink-sub leading-relaxed">
-                    <strong className="font-semibold text-[var(--accent)]">
-                      {d.category}
-                    </strong>{" "}
-                    — <span className="ui-ink font-medium">{d.summary}</span>
-                  </p>
+                  <div
+                    key={idx}
+                    className="flex flex-wrap items-center gap-x-1.5 gap-y-1 ui-ink-sub ko-wrap"
+                  >
+                    <span className="inline-flex flex-wrap items-center gap-1">
+                      {d.categories.map((cat) => (
+                        <span
+                          key={cat}
+                          className="inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--pill-bg)] text-xs font-semibold text-[var(--accent)]"
+                        >
+                          {formatDiffCategoryLabel(cat)}
+                        </span>
+                      ))}
+                    </span>
+                    <span className="ui-ink font-medium">{d.summary}</span>
+                  </div>
                 ))}
               </div>
             )}

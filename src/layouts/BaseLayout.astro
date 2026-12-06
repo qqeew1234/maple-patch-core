@@ -159,7 +159,7 @@ const articleJsonLdJson = articleJsonLd
                     aria-expanded="false"
                     aria-haspopup="menu"
                     aria-controls="version-menu"
-                    class="obs-trigger-btn h-11 inline-flex flex-col items-center justify-center gap-1 text-xs sm:text-[13px] font-semibold font-mono tracking-tight whitespace-nowrap cursor-pointer"
+                    class="obs-trigger-btn h-11 inline-flex flex-col items-center justify-center gap-1 text-xs sm:text-[13px] font-semibold tabular-nums tracking-tight whitespace-nowrap cursor-pointer"
                     title="패치 버전 선택"
                   >
                     <span class="inline-flex items-center gap-1 leading-none">
@@ -189,7 +189,7 @@ const articleJsonLdJson = articleJsonLd
                               : "ui-ink-sub hover:ui-ink"
                           }`}
                         >
-                          <span class="inline-flex items-center gap-1.5 font-mono">
+                          <span class="inline-flex items-center gap-1.5 tabular-nums">
                             {active && (
                               <span class="w-1.5 h-1.5 rounded-full bg-[var(--accent)] shrink-0" />
                             )}
@@ -197,7 +197,7 @@ const articleJsonLdJson = articleJsonLd
                               v{p.version} · {p.server === "live" ? "본섭" : "테섭"}
                             </span>
                           </span>
-                          <span class="font-mono text-[11px] ui-ink-muted">
+                          <span class="tabular-nums text-[11px] ui-ink-muted">
                             {p.publishedAt}
                           </span>
                         </a>

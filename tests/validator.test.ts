@@ -17,7 +17,7 @@ const basePatch = {
       id: "bm-test",
       baseScore: 70,
       metrics: { focusSeconds: 0, focusViews: 0 },
-      category: "bm" as const,
+      categories: ["cash", "bm", "cash"] as const,
       title: "테스트 컬렉션",
       summary: "누적 보상 테스트",
       details: [],
@@ -37,7 +37,7 @@ const basePatch = {
       id: "bugfix-hidden",
       baseScore: 20,
       metrics: { focusSeconds: 0, focusViews: 0 },
-      category: "archive" as const,
+      categories: ["archive"] as const,
       title: "오류 수정",
       summary: "특정 스킬 타수 감소 및 크리티컬 확률 미적용 현상 수정",
       details: [],
@@ -53,12 +53,13 @@ describe("validateAndNormalizePatch", () => {
     const { patch, notes } = validateAndNormalizePatch(basePatch);
 
     const bm = patch.items.find((i) => i.id === "bm-test")!;
+    expect(bm.categories).toEqual(["cash", "bm"]);
     expect(bm.bm_cost_breakdown?.max_milestone_total).toBe(148500);
     expect(bm.warnings).toEqual(["메포 불가", "염색 불가"]);
 
     const bugfix = patch.items.find((i) => i.id === "bugfix-hidden")!;
     expect(bugfix.baseScore).toBe(75);
-    expect(bugfix.category).toBe("bugfix_impact");
+    expect(bugfix.categories).toEqual(["bugfix_impact"]);
 
     expect(notes.length).toBe(2);
   });
@@ -71,7 +72,7 @@ describe("validateAndNormalizePatch", () => {
           id: "balance-verbose",
           baseScore: 85,
           metrics: { focusSeconds: 0, focusViews: 0 },
-          category: "balance" as const,
+          categories: ["balance"] as const,
           title: "보우마스터 스킬 하향 (공격력 -40 · 애로우 레인 -20%)",
           summary: "스킬 하향",
           details: [],
@@ -83,7 +84,7 @@ describe("validateAndNormalizePatch", () => {
           id: "bm-price",
           baseScore: 74,
           metrics: { focusSeconds: 0, focusViews: 0 },
-          category: "bm" as const,
+          categories: ["cash", "bm"] as const,
           title: "블루 아카이브 코디·굿즈 컬렉션 Vol.1 (누적 보상 풀수령 총 247,500원)",
           summary: "누적 보상",
           details: [],
@@ -111,7 +112,7 @@ describe("validateAndNormalizePatch", () => {
           id: "event-meso",
           baseScore: 50,
           metrics: { focusSeconds: 0, focusViews: 0 },
-          category: "event_routine" as const,
+          categories: ["event_routine"] as const,
           title: "출석 체크 이벤트 보상",
           summary: "일일 출석 시 메소 주머니와 코인을 지급합니다.",
           details: [],
@@ -123,7 +124,7 @@ describe("validateAndNormalizePatch", () => {
     });
 
     const item = patch.items[0];
-    expect(item.category).toBe("event_routine");
+    expect(item.categories).toEqual(["event_routine"]);
     expect(item.baseScore).toBe(50);
   });
 });

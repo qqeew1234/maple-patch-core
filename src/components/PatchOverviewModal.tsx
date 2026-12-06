@@ -1,4 +1,4 @@
-import { CATEGORY_LABEL } from "@/lib/labels";
+import { CATEGORY_LABEL, formatDiffCategoryLabel } from "@/lib/labels";
 import type { PatchItem, PatchSummary } from "@/lib/schema";
 import type { ModalSlideData } from "./ModalDialogShell";
 
@@ -8,8 +8,8 @@ export function buildPatchOverviewSlide(
   onSelectItem: (itemId: string) => void,
 ): ModalSlideData {
   const header = (
-    <div className="space-y-1">
-      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-y-0.5 sm:gap-x-2 font-mono text-[11px] ui-ink-muted">
+    <div className="space-y-1.5">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-y-0.5 sm:gap-x-2 tabular-nums text-xs sm:text-[0.8125rem] ui-ink-muted">
         <span className="font-semibold text-[var(--accent)] whitespace-nowrap">
           v{patch.version} · {patch.server === "live" ? "LIVE" : "TEST"}
         </span>
@@ -30,7 +30,7 @@ export function buildPatchOverviewSlide(
       </div>
       <h2
         id="modal-overview-title"
-        className="text-xl sm:text-2xl font-bold tracking-tight ui-ink leading-snug"
+        className="text-[1.25rem] sm:text-[1.5rem] font-bold tracking-[-0.02em] ui-ink leading-[1.35] ko-heading"
       >
         {patch.title}
       </h2>
@@ -39,86 +39,105 @@ export function buildPatchOverviewSlide(
 
   const body = (
     <div className="px-5 sm:px-8 py-5 sm:py-6 space-y-6">
-          {/* Full 3-line summary */}
-          <section className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--accent)]">
-                패치 전체 요약
-              </h3>
-              {patch.sourceUrl && (
-                <a
-                  href={patch.sourceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="footer-ghost-btn text-xs font-medium"
-                >
-                  공식 공지 전체 보기 ↗
-                </a>
-              )}
-            </div>
-            <ol className="border-l-2 border-[var(--accent)] pl-4 space-y-2.5 text-sm sm:text-[15px] leading-relaxed ui-ink">
-              {patch.tldr.map((line, idx) => (
-                <li key={idx} className="flex items-start gap-2.5">
-                  <span className="font-mono text-xs font-bold text-[var(--accent)] pt-0.5 shrink-0">
-                    0{idx + 1}
-                  </span>
-                  <span className="min-w-0 ko-wrap">{line}</span>
-                </li>
-              ))}
-            </ol>
-          </section>
-
-          {/* Revision Diffs */}
-          {patch.diff_from_prev.length > 0 && (
-            <section className="border-t ui-divider pt-5 space-y-3">
-              <h3 className="font-mono text-xs font-semibold uppercase tracking-wider ui-ink-muted">
-                수정 공지 변경점
-              </h3>
-              <div className="space-y-3 text-sm">
-                {patch.diff_from_prev.map((d, idx) => (
-                  <div key={idx} className="space-y-1">
-                    <div className="font-mono text-[11px] font-semibold text-[var(--accent)]">
-                      {d.category}
-                    </div>
-                    <p className="font-semibold ui-ink">{d.summary}</p>
-                    <p className="text-xs ui-ink-sub leading-relaxed">{d.detail}</p>
-                  </div>
-                ))}
-              </div>
-            </section>
+      {/* Full 3-line summary */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-[0.8125rem] font-bold tracking-[-0.01em] text-[var(--accent)]">
+            패치 전체 요약
+          </h3>
+          {patch.sourceUrl && (
+            <a
+              href={patch.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="footer-ghost-btn text-xs sm:text-sm font-medium"
+            >
+              공식 공지 전체 보기 ↗
+            </a>
           )}
+        </div>
+        <ol className="divide-y divide-[var(--line-inner)] text-[0.9375rem] sm:text-base leading-[1.7] ui-ink">
+          {patch.tldr.map((line, idx) => (
+            <li
+              key={idx}
+              className="grid grid-cols-[1.75rem_1fr] items-baseline gap-x-2.5 py-3.5 first:pt-0 last:pb-0"
+            >
+              <span className="text-xs sm:text-[0.8125rem] font-bold tabular-nums text-[var(--accent)]">
+                0{idx + 1}
+              </span>
+              <span className="min-w-0 ko-wrap">{line}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
 
-          {/* Quick item index */}
-          <section className="border-t ui-divider pt-5 space-y-2.5">
-            <h3 className="font-mono text-xs font-semibold uppercase tracking-wider ui-ink-muted">
-              포함된 변경 항목 ({items.length})
+      {/* Revision Diffs */}
+      {patch.diff_from_prev.length > 0 && (
+        <section className="border-t ui-divider pt-6">
+          <div className="rounded-xl bg-[var(--bg-inset)] px-4 sm:px-5 py-4 space-y-3">
+            <h3 className="text-[0.8125rem] font-bold tracking-[-0.01em] ui-ink-muted">
+              수정 공지 변경점
             </h3>
-            <ul className="divide-y divide-[var(--line-inner)]">
-              {items.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    onClick={() => onSelectItem(item.id)}
-                    className="w-full py-2.5 flex items-baseline justify-between gap-3 text-left group cursor-pointer"
-                  >
-                    <span className="min-w-0">
-                      <span className="block text-sm ui-ink group-hover:text-[var(--accent)] transition-colors">
-                        {item.title}
+            <div className="divide-y divide-[var(--line-inner)]">
+              {patch.diff_from_prev.map((d, idx) => (
+                <div
+                  key={idx}
+                  className="py-3 first:pt-0 last:pb-0 space-y-1.5"
+                >
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {d.categories.map((cat) => (
+                      <span
+                        key={cat}
+                        className="inline-flex items-center px-2 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs font-semibold text-[var(--accent)]"
+                      >
+                        {formatDiffCategoryLabel(cat)}
                       </span>
-                      {item.subtitle && (
-                        <span className="block text-xs font-medium text-[var(--accent)]">
-                          {item.subtitle}
-                        </span>
-                      )}
-                    </span>
-                    <span className="font-mono text-[11px] ui-ink-muted shrink-0">
-                      {CATEGORY_LABEL[item.category]}
-                    </span>
-                  </button>
-                </li>
+                    ))}
+                  </div>
+                  <p className="text-[0.9375rem] sm:text-base font-semibold ui-ink ko-wrap">
+                    {d.summary}
+                  </p>
+                  <p className="text-sm sm:text-[0.9375rem] ui-ink-sub leading-[1.65] ko-wrap">
+                    {d.detail}
+                  </p>
+                </div>
               ))}
-            </ul>
-          </section>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Quick item index */}
+      <section className="border-t ui-divider pt-6 space-y-3">
+        <h3 className="text-[0.8125rem] font-bold tracking-[-0.01em] ui-ink-muted">
+          포함된 변경 항목 ({items.length})
+        </h3>
+        <ul className="divide-y divide-[var(--line-inner)]">
+          {items.map((item) => (
+            <li key={item.id}>
+              <button
+                type="button"
+                onClick={() => onSelectItem(item.id)}
+                className="w-full py-3 flex items-center justify-between gap-3 text-left group cursor-pointer"
+              >
+                <span className="min-w-0 block text-[0.9375rem] font-medium ui-ink ko-wrap group-hover:text-[var(--accent)] transition-colors">
+                  {item.title}
+                </span>
+                <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                  {item.categories.map((cat) => (
+                    <span
+                      key={cat}
+                      className="text-xs font-medium px-2 py-0.5 rounded-md bg-[var(--pill-bg)] ui-ink-sub"
+                    >
+                      {CATEGORY_LABEL[cat]}
+                    </span>
+                  ))}
+                </div>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 

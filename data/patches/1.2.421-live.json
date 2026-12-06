@@ -14,7 +14,7 @@
   ],
   "diff_from_prev": [
     {
-      "category": "bm",
+      "categories": ["cash"],
       "summary": "코스모 확성기 사용 범위 규격 수정",
       "detail": "전체 월드 대상 전송에서 옥션 공유 그룹 월드 대상 전송으로 기능 범위 축소 및 거래 불가 아이템 링크 관련 체크 로직 문구 삭제",
       "severity": "minor"
@@ -28,7 +28,7 @@
         "focusSeconds": 0,
         "focusViews": 0
       },
-      "category": "economy",
+      "categories": ["economy", "meso"],
       "title": "강렬한 힘의 결정 주간 판매 제한 메이플ID 통합",
       "summary": "강렬한 힘의 결정 주간 최대 판매 수량이 월드당 90개에서 메이플ID당 90개로 변경되었습니다.",
       "details": [
@@ -60,7 +60,7 @@
         "focusSeconds": 0,
         "focusViews": 0
       },
-      "category": "economy",
+      "categories": ["economy", "cash"],
       "title": "마일리지 시스템 전면 종료 및 잔액 소멸",
       "summary": "보유 중인 마일리지 잔액이 전액 소멸되고 캐시샵 내 마일리지 결제와 마일리지샵이 영구 삭제되었습니다.",
       "details": [
@@ -88,7 +88,7 @@
         "focusSeconds": 0,
         "focusViews": 0
       },
-      "category": "economy",
+      "categories": ["economy", "meso"],
       "title": "필드 메소 레벨차 페널티 강화",
       "summary": "캐릭터 레벨이 몬스터 레벨보다 6레벨 이상 높을 때 적용되는 필드 메소 획득량 페널티가 강화되었습니다.",
       "details": [
@@ -114,7 +114,7 @@
         "focusSeconds": 0,
         "focusViews": 0
       },
-      "category": "economy",
+      "categories": ["economy", "meso"],
       "title": "유니온 코인샵 메소박스 판매 종료",
       "summary": "메이플 유니온 코인샵에서 하급, 중급, 상급 유니온 메소박스 판매가 전면 종료되었습니다.",
       "details": [
@@ -140,7 +140,7 @@
         "focusSeconds": 0,
         "focusViews": 0
       },
-      "category": "bugfix_impact",
+      "categories": ["bugfix_impact"],
       "title": "메이플 옥션 구매 실패 시 메소 및 메이플포인트 오차감 수정",
       "summary": "옥션에서 아이템 구매에 실패했음에도 재화가 비정상 차감되던 오류를 수정하고 피해 계정에 환불을 완료했습니다.",
       "details": [
@@ -166,7 +166,7 @@
         "focusSeconds": 0,
         "focusViews": 0
       },
-      "category": "balance",
+      "categories": ["balance"],
       "title": "보우마스터 주요 공격 스킬 수치 하향",
       "summary": "보우마스터의 공격력 패시브 수치, 최종 데미지, 애로우 레인 데미지가 하향 조정되었습니다.",
       "details": [
@@ -207,7 +207,7 @@
         "focusSeconds": 0,
         "focusViews": 0
       },
-      "category": "balance",
+      "categories": ["balance"],
       "title": "윈드브레이커 볼텍스 스피어 구조 개편 및 시전 개선",
       "summary": "볼텍스 스피어의 생성 시간이 대폭 단축되고 천공의 노래 키다운 중 즉발 사용이 가능하도록 개편되었습니다.",
       "details": [
@@ -249,7 +249,7 @@
         "focusSeconds": 0,
         "focusViews": 0
       },
-      "category": "balance",
+      "categories": ["balance"],
       "title": "라라 분출 스킬 일반 몬스터 데미지 하향",
       "summary": "분출 계열 스킬의 기본 퍼뎀이 약 30% 하향되고 보스 몬스터 공격 시 데미지 증가 옵션이 추가 분리되었습니다.",
       "details": [
@@ -295,7 +295,7 @@
         "focusSeconds": 0,
         "focusViews": 0
       },
-      "category": "bugfix_impact",
+      "categories": ["bugfix_impact"],
       "title": "보스 패턴 이탈 및 특정 스킬 사용 중 클라이언트 비정상 종료 오류 수정",
       "summary": "카링 보스전 파티원 이탈 시 남은 파티원의 클라이언트가 멈추는 현상과 키다운 맵 이동 시 튕김 오류가 수정되었습니다.",
       "details": [
@@ -321,7 +321,7 @@
         "focusSeconds": 0,
         "focusViews": 0
       },
-      "category": "bugfix_impact",
+      "categories": ["bugfix_impact"],
       "title": "다크나이트 리인카네이션 발동 직후 부활 불가 오류 수정",
       "summary": "다크나이트의 리인카네이션 발동 직후 사망할 경우 간헐적으로 부활할 수 없던 치명적 전투 오류가 수정되었습니다.",
       "details": [
@@ -345,7 +345,7 @@
         "focusSeconds": 0,
         "focusViews": 0
       },
-      "category": "bm",
+      "categories": ["cash", "bm"],
       "title": "블루 아카이브 특별 보급 패스",
       "subtitle": "49,800원 · 메포 불가 · 교환 불가 · 계정당 1회 한정 수령 가능 상품입니다. 출석과 병행 필요합니다.",
       "summary": "블루 아카이브 출석부와 연동되는 유료 패스 상품이 출시되었습니다.",
@@ -375,7 +375,7 @@
         "focusSeconds": 0,
         "focusViews": 0
       },
-      "category": "bm",
+      "categories": ["cash", "bm"],
       "title": "블루 아카이브 코디 및 굿즈 컬렉션 Vol.1",
       "subtitle": "누적 보상 풀수령 총 247,500원 · 메포 불가 · 1회 교환 가능",
       "summary": "블루 아카이브 캐릭터 외형 및 치장 아이템을 획득할 수 있는 확률형 상자가 추가되었습니다.",
@@ -414,7 +414,7 @@
         "focusSeconds": 0,
         "focusViews": 0
       },
-      "category": "reward",
+      "categories": ["reward"],
       "title": "윈터 카운트다운 사전예약 보상",
       "summary": "카운트다운 출석 및 일일 미션을 통해 솔 에르다, 조각, 상급 EXP, 성장의 비약을 지급합니다.",
       "details": [
@@ -444,7 +444,7 @@
         "focusSeconds": 0,
         "focusViews": 0
       },
-      "category": "qol",
+      "categories": ["qol"],
       "title": "보스 파티 모집 UI 크로스월드 통합 및 편의성 개편",
       "summary": "동일 옥션 그룹 내 월드 간 보스 파티 모집이 가능해지고 일반 파티 탈퇴 없이 모집 대기가 가능해졌습니다.",
       "details": [
@@ -474,7 +474,7 @@
         "focusSeconds": 0,
         "focusViews": 0
       },
-      "category": "qol",
+      "categories": ["qol"],
       "title": "밸런스 패치 대상 직업 HEXA 매트릭스 초기화 스크롤 지급",
       "summary": "스킬 구조가 조정된 직업군을 대상으로 헥사 코어를 재설정할 수 있는 초기화 스크롤이 무상 제공됩니다.",
       "details": [
@@ -503,7 +503,7 @@
         "focusSeconds": 0,
         "focusViews": 0
       },
-      "category": "pcbang",
+      "categories": ["pcbang"],
       "title": "프리미엄 PC방 누적 접속 시간 이벤트",
       "summary": "총 60시간 누적 접속 시간에 따라 자석펫, 솔 에르다 및 카르마 큐브를 지급합니다.",
       "details": [

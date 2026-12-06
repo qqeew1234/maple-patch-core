@@ -7,7 +7,7 @@ import {
 } from "react";
 import type { ReactNode, UIEvent } from "react";
 import { createPortal } from "react-dom";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { X } from "lucide-react";
 import {
   useModalDeckSwipe,
   type SwipeCommitAction,
@@ -77,6 +77,22 @@ export function ModalDialogShell({
   const hasPrev = Boolean(onCommitPrev && prevSlide);
   const hasNext = Boolean(onCommitNext && nextSlide);
 
+  const currentSlideKeyRef = useRef<string | null>(currentSlide?.key ?? null);
+  currentSlideKeyRef.current = currentSlide?.key ?? null;
+
+  const commitCallbacksRef = useRef({
+    hasPrev,
+    hasNext,
+    onCommitPrev,
+    onCommitNext,
+  });
+  commitCallbacksRef.current = {
+    hasPrev,
+    hasNext,
+    onCommitPrev,
+    onCommitNext,
+  };
+
   const navStateRef = useRef({
     hasPrev,
     hasNext,
@@ -108,6 +124,15 @@ export function ModalDialogShell({
     }
   }, []);
 
+  const snapTrackHome = useCallback(() => {
+    const track = trackRef.current;
+    if (track) {
+      track.style.transition = "none";
+      track.style.transform = "translate3d(0, 0, 0)";
+    }
+    setTrackSliding(null);
+  }, [setTrackSliding]);
+
   const animateTo = useCallback(
     (action: SwipeCommitAction) => {
       const track = trackRef.current;
@@ -123,16 +148,25 @@ export function ModalDialogShell({
           window.clearTimeout(cancelHideTimerRef.current);
         }
         if (prefersReducedMotion) {
-          setTrackSliding(null);
+          snapTrackHome();
           return;
         }
         cancelHideTimerRef.current = window.setTimeout(() => {
           cancelHideTimerRef.current = null;
-          setTrackSliding(null);
-        }, CANCEL_DURATION_MS);
+          snapTrackHome();
+        }, CANCEL_DURATION_MS + 40);
       };
 
+      const {
+        hasPrev: canPrev,
+        hasNext: canNext,
+        onCommitPrev: commitPrev,
+        onCommitNext: commitNext,
+      } = commitCallbacksRef.current;
+
       if (action === "cancel") {
+        clearPendingAnimation();
+        isAnimatingRef.current = false;
         track.style.transition = prefersReducedMotion
           ? "none"
           : `transform ${CANCEL_DURATION_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`;
@@ -142,7 +176,8 @@ export function ModalDialogShell({
       }
 
       if (isAnimatingRef.current) return;
-      if ((action === "prev" && !hasPrev) || (action === "next" && !hasNext)) {
+      if ((action === "prev" && !canPrev) || (action === "next" && !canNext)) {
+        clearPendingAnimation();
         track.style.transition = prefersReducedMotion
           ? "none"
           : `transform ${CANCEL_DURATION_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`;
@@ -154,11 +189,9 @@ export function ModalDialogShell({
       setShowSwipeHint(false);
 
       if (prefersReducedMotion) {
-        track.style.transition = "none";
-        track.style.transform = "translate3d(0, 0, 0)";
-        setTrackSliding(null);
-        if (action === "prev") onCommitPrev?.();
-        else onCommitNext?.();
+        snapTrackHome();
+        if (action === "prev") commitPrev?.();
+        else commitNext?.();
         return;
       }
 
@@ -173,14 +206,26 @@ export function ModalDialogShell({
         action === "next"
           ? -(stageWidth + CARD_GAP_PX)
           : stageWidth + CARD_GAP_PX;
+      const committedFromKey = currentSlideKeyRef.current;
 
       let finished = false;
       const finish = () => {
         if (finished) return;
         finished = true;
         clearPendingAnimation();
-        if (action === "prev") onCommitPrev?.();
-        else onCommitNext?.();
+        isAnimatingRef.current = false;
+        const latest = commitCallbacksRef.current;
+        if (action === "prev") latest.onCommitPrev?.();
+        else latest.onCommitNext?.();
+        // Self-healing guard: if a boundary race prevented the slide key from changing, snap back home
+        window.requestAnimationFrame(() => {
+          if (
+            !isAnimatingRef.current &&
+            currentSlideKeyRef.current === committedFromKey
+          ) {
+            snapTrackHome();
+          }
+        });
       };
 
       const onEnd = (e: TransitionEvent) => {
@@ -198,14 +243,7 @@ export function ModalDialogShell({
       track.style.transition = `transform ${SLIDE_DURATION_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`;
       track.style.transform = `translate3d(${targetX}px, 0, 0)`;
     },
-    [
-      clearPendingAnimation,
-      hasNext,
-      hasPrev,
-      onCommitNext,
-      onCommitPrev,
-      setTrackSliding,
-    ],
+    [clearPendingAnimation, setTrackSliding, snapTrackHome],
   );
 
   navStateRef.current = { hasPrev, hasNext, animateTo };
@@ -473,14 +511,14 @@ export function ModalDialogShell({
         >
           <div className="modal-shell relative w-full h-full flex flex-col overflow-hidden">
             {/* Fixed Dock Header */}
-            <div className="modal-dock-top shrink-0 px-5 sm:px-8 py-3.5 sm:py-4 flex items-start justify-between gap-4">
+            <div className="modal-dock-top shrink-0 px-5 sm:px-8 pt-5 pb-4 sm:pt-6 sm:pb-5 flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">{slide.header}</div>
               <button
                 type="button"
                 ref={isCurrent ? closeBtnRef : undefined}
                 tabIndex={isCurrent ? 0 : -1}
                 onClick={isCurrent ? requestClose : undefined}
-                className="p-1.5 ui-ink-muted hover:ui-ink transition-colors cursor-pointer shrink-0"
+                className="h-10 w-10 -mr-2 -mt-1.5 inline-flex items-center justify-center rounded-lg ui-ink-muted hover:ui-ink hover:bg-[var(--pill-bg)] transition-colors cursor-pointer shrink-0"
                 aria-label="닫기"
               >
                 <X className="h-5 w-5" />
@@ -535,68 +573,8 @@ export function ModalDialogShell({
       onClick={(e) => {
         if (e.target === e.currentTarget) requestClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#13284a]/35 dark:bg-[#050a18]/72 backdrop-blur-sm px-3 sm:px-20 md:px-28 lg:px-36 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:py-10"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#13284a]/35 dark:bg-[#050a18]/72 backdrop-blur-sm px-3 sm:px-6 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:py-10"
     >
-      {/* Full-height gradient + hairline left click strip for landscape & desktop */}
-      {hasNav && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            animateTo("prev");
-          }}
-          disabled={!hasPrev}
-          aria-label="이전 글"
-          className={`hidden sm:flex fixed left-0 inset-y-0 z-50 w-16 sm:w-20 md:w-28 lg:w-36 modal-edge-zone-left items-center justify-center ui-ink transition-all ${
-            hasPrev
-              ? "cursor-pointer opacity-75 hover:opacity-100 active:scale-95 group"
-              : "opacity-25 pointer-events-none"
-          }`}
-        >
-          <ChevronLeft
-            className="h-9 w-9 md:h-11 md:w-11 transition-transform group-hover:-translate-x-0.5 group-hover:scale-110"
-            strokeWidth={1.75}
-          />
-        </button>
-      )}
-
-      {/* Full-height gradient + hairline right click strip for landscape & desktop */}
-      {hasNav && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            animateTo("next");
-          }}
-          disabled={!hasNext}
-          aria-label="다음 글"
-          className={`hidden sm:flex fixed right-0 inset-y-0 z-50 w-16 sm:w-20 md:w-28 lg:w-36 modal-edge-zone-right items-center justify-center ui-ink transition-all ${
-            hasNext
-              ? "cursor-pointer opacity-75 hover:opacity-100 active:scale-95 group"
-              : "opacity-25 pointer-events-none"
-          }`}
-        >
-          <ChevronRight
-            className="h-9 w-9 md:h-11 md:w-11 transition-transform group-hover:translate-x-0.5 group-hover:scale-110"
-            strokeWidth={1.75}
-          />
-        </button>
-      )}
-
-      {/* Opaque gutters hide adjacent cards that travel beyond the navigation controls */}
-      {hasNav && (
-        <>
-          <div
-            aria-hidden="true"
-            className="hidden sm:block fixed left-0 inset-y-0 z-40 w-20 md:w-28 lg:w-36 modal-edge-mask"
-          />
-          <div
-            aria-hidden="true"
-            className="hidden sm:block fixed right-0 inset-y-0 z-40 w-20 md:w-28 lg:w-36 modal-edge-mask"
-          />
-        </>
-      )}
-
       {/* Fixed-height 3-slot Deck Stage (unclipped so adjacent cards glide across backdrop during transitions) */}
       <div
         ref={stageRef}

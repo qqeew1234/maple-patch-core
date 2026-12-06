@@ -45,6 +45,16 @@ describe("PatchRepository & patch dataset integrity", () => {
     expect(
       seed?.items.some((i) => i.bm_cost_breakdown?.max_milestone_total === 148500),
     ).toBe(true);
+    expect(
+      seed?.items.some(
+        (i) => i.categories.includes("economy") && i.categories.includes("meso"),
+      ),
+    ).toBe(true);
+    expect(
+      seed?.items.some(
+        (i) => i.categories.includes("cash") && i.categories.includes("bm"),
+      ),
+    ).toBe(true);
   });
 
   it("rejects path traversal and invalid patch IDs safely", async () => {
