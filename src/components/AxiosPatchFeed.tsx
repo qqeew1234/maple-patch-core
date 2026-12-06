@@ -37,10 +37,33 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
       .then((r) => (r.ok ? r.json() : null))
       .then((data: unknown) => {
         if (cancelled || !data || typeof data !== "object") return;
-        const items = (
-          data as { items?: Record<string, Partial<FocusMetrics>> }
-        ).items;
-        if (items) setRemoteMetrics(items);
+        const rawItems = (data as { items?: unknown }).items;
+        if (!rawItems || typeof rawItems !== "object") return;
+        const sanitized: Record<string, Partial<FocusMetrics>> = {};
+        for (const [id, entry] of Object.entries(
+          rawItems as Record<string, unknown>,
+        )) {
+          if (!entry || typeof entry !== "object") continue;
+          const { focusSeconds, focusViews } = entry as {
+            focusSeconds?: unknown;
+            focusViews?: unknown;
+          };
+          const cleanSec =
+            typeof focusSeconds === "number" && Number.isFinite(focusSeconds)
+              ? Math.max(0, focusSeconds)
+              : undefined;
+          const cleanViews =
+            typeof focusViews === "number" && Number.isFinite(focusViews)
+              ? Math.max(0, focusViews)
+              : undefined;
+          if (cleanSec !== undefined || cleanViews !== undefined) {
+            sanitized[id] = {
+              ...(cleanSec !== undefined ? { focusSeconds: cleanSec } : {}),
+              ...(cleanViews !== undefined ? { focusViews: cleanViews } : {}),
+            };
+          }
+        }
+        setRemoteMetrics(sanitized);
       })
       .catch(() => {});
     return () => {

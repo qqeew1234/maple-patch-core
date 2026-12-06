@@ -21,6 +21,16 @@ function normalizeWarnings(warnings: string[]): string[] {
   return result;
 }
 
+const BUGFIX_CONTEXT_RE = /오류|현상|수정|해결|버그/;
+
+function isBugfixCandidate(item: PatchItem): boolean {
+  if (item.category === "archive" || item.category === "bugfix_impact") {
+    return true;
+  }
+  const haystack = `${item.title} ${item.summary} ${item.details.join(" ")}`;
+  return BUGFIX_CONTEXT_RE.test(haystack);
+}
+
 function hasBugfixImpactKeyword(item: PatchItem): boolean {
   const haystack = `${item.title} ${item.summary} ${item.details.join(" ")}`;
   return BUGFIX_PROMOTION_KEYWORDS.some((kw) => haystack.includes(kw));
@@ -96,7 +106,11 @@ export function validateAndNormalizePatch(raw: unknown): ValidationResult {
     }
 
     // Ensure critical bugfixes are never buried with low baseScore
-    if (next.baseScore < BUGFIX_PROMOTION.minBaseScore && hasBugfixImpactKeyword(next)) {
+    if (
+      next.baseScore < BUGFIX_PROMOTION.minBaseScore &&
+      isBugfixCandidate(next) &&
+      hasBugfixImpactKeyword(next)
+    ) {
       notes.push(
         `[오류수정 기본점수 보정] ${next.id}: baseScore ${next.baseScore} → ${BUGFIX_PROMOTION.minBaseScore}`,
       );

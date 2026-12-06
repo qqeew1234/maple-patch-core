@@ -78,7 +78,7 @@ const articleJsonLdJson = articleJsonLd
     <meta property="og:image" content={ogImageUrl} />
     <meta property="og:type" content="article" />
     <meta property="og:locale" content="ko_KR" />
-    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImageUrl} />
@@ -213,6 +213,7 @@ const articleJsonLdJson = articleJsonLd
               <div
                 id="theme-drawer"
                 data-open="false"
+                inert
                 class="nav-theme-drawer flex items-center gap-1 shrink-0"
                 role="group"
                 aria-label="테마 모드 선택"

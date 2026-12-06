@@ -36,4 +36,18 @@ describe("Focus-based dynamic exposure ranking algorithm", () => {
       computeExposureScore(60, { focusSeconds: 1800, focusViews: 45 }),
     ).toBeGreaterThan(85);
   });
+
+  it("handles NaN/negative remote metrics safely and breaks exposure ties by baseScore", () => {
+    const items = [makeItem("a", 70), makeItem("b", 80)];
+    const ranked = rankPatchItems(items, {
+      a: { focusSeconds: Number.NaN, focusViews: -10 },
+      b: { focusSeconds: Number.POSITIVE_INFINITY, focusViews: 0 },
+    });
+
+    expect(Number.isFinite(ranked[0].exposureScore)).toBe(true);
+    expect(Number.isFinite(ranked[1].exposureScore)).toBe(true);
+    expect(ranked[0].id).toBe("b");
+    expect(ranked[0].exposureScore).toBe(80);
+    expect(ranked[1].exposureScore).toBe(70);
+  });
 });

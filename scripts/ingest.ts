@@ -217,10 +217,9 @@ async function main() {
     imageCount: fetched.imageUrls.length,
   };
 
-  await writeFile(rawPath, fetched.bodyText, "utf-8");
-  await writeFile(metaPath, JSON.stringify(metaPayload, null, 2), "utf-8");
-
   if (args.dryRun) {
+    await writeFile(rawPath, fetched.bodyText, "utf-8");
+    await writeFile(metaPath, JSON.stringify(metaPayload, null, 2), "utf-8");
     console.log(`[ingest] --dry-run 완료. 원문 스냅샷 저장됨: ${rawPath}`);
     await appendStepSummary(
       formatSummaryTable([
@@ -254,6 +253,8 @@ async function main() {
     `[ingest] LLM 완료: requested=${llm.requestedModel}, modelVersion=${llm.modelVersion ?? "unknown"}, tier=${llm.tier} (${llm.routingReason}), tokens=${llm.usage.totalTokenCount ?? "?"} (in=${llm.usage.promptTokenCount ?? "?"}, out=${llm.usage.candidatesTokenCount ?? "?"}, thought=${llm.usage.thoughtsTokenCount ?? "?"})`,
   );
 
+  // Persist raw snapshot & metadata only after Gemini analysis succeeds
+  await writeFile(rawPath, fetched.bodyText, "utf-8");
   await writeFile(
     metaPath,
     JSON.stringify({ ...metaPayload, llm }, null, 2),
@@ -264,7 +265,7 @@ async function main() {
     console.log(`  ${note}`);
   }
 
-  const outPath = path.join(patchesDir, `${patchId}.json`);
+  const outPath = path.join(patchesDir, `${patch.id}.json`);
   await writeFile(outPath, JSON.stringify(patch, null, 2), "utf-8");
 
   const indexPath = path.join(patchesDir, "index.json");

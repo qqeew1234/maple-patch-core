@@ -1,4 +1,5 @@
 export const NEXON_OPEN_API_BASE = "https://open.api.nexon.com/maplestory/v1";
+export const DEFAULT_FETCH_TIMEOUT_MS = 15_000;
 
 export type NexonNoticeCategory =
   | "notice"
@@ -117,6 +118,7 @@ export async function listNoticesByCategory<K extends NexonNoticeCategory>(
       "x-nxopen-api-key": key,
       Accept: "application/json",
     },
+    signal: AbortSignal.timeout(DEFAULT_FETCH_TIMEOUT_MS),
   });
 
   if (!res.ok) {
@@ -142,6 +144,7 @@ export async function fetchNoticeDetailByCategory(
       "x-nxopen-api-key": key,
       Accept: "application/json",
     },
+    signal: AbortSignal.timeout(DEFAULT_FETCH_TIMEOUT_MS),
   });
 
   if (!res.ok) {

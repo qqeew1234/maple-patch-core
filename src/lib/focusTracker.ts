@@ -129,6 +129,7 @@ export function useFocusTracker(params: {
     let rafId = 0;
     const onScroll = () => {
       lastActivityRef.current = Date.now();
+      if (document.hasFocus()) windowFocusedRef.current = true;
       if (rafId) return;
       rafId = window.requestAnimationFrame(() => {
         rafId = 0;
@@ -138,6 +139,7 @@ export function useFocusTracker(params: {
 
     const onMouseMove = (e: MouseEvent) => {
       lastActivityRef.current = Date.now();
+      if (document.hasFocus()) windowFocusedRef.current = true;
       lastPointerRef.current = { x: e.clientX, y: e.clientY };
     };
 
@@ -160,6 +162,13 @@ export function useFocusTracker(params: {
       scheduleFadeOut();
     };
 
+    const onDocumentMouseEnter = () => {
+      if (document.hasFocus()) {
+        windowFocusedRef.current = true;
+        lastActivityRef.current = Date.now();
+      }
+    };
+
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll, { passive: true });
     window.addEventListener("mousemove", onMouseMove, { passive: true });
@@ -168,6 +177,7 @@ export function useFocusTracker(params: {
     window.addEventListener("blur", onWindowBlur);
     window.addEventListener("focus", onWindowFocus);
     document.addEventListener("mouseleave", onDocumentMouseLeave);
+    document.addEventListener("mouseenter", onDocumentMouseEnter);
 
     return () => {
       cancelFadeTimer();
@@ -180,6 +190,7 @@ export function useFocusTracker(params: {
       window.removeEventListener("blur", onWindowBlur);
       window.removeEventListener("focus", onWindowFocus);
       document.removeEventListener("mouseleave", onDocumentMouseLeave);
+      document.removeEventListener("mouseenter", onDocumentMouseEnter);
     };
   }, [cancelFadeTimer, scheduleFadeOut]);
 

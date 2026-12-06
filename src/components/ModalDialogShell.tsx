@@ -77,6 +77,12 @@ export function ModalDialogShell({
   const hasPrev = Boolean(onCommitPrev && prevSlide);
   const hasNext = Boolean(onCommitNext && nextSlide);
 
+  const navStateRef = useRef({
+    hasPrev,
+    hasNext,
+    animateTo: (_action: SwipeCommitAction) => {},
+  });
+
   const setTrackSliding = useCallback((direction: "prev" | "next" | null) => {
     const track = trackRef.current;
     if (!track) return;
@@ -201,6 +207,8 @@ export function ModalDialogShell({
       setTrackSliding,
     ],
   );
+
+  navStateRef.current = { hasPrev, hasNext, animateTo };
 
   // Synchronously reset track position, adjacent slot visibility, scroll position, and progress ring before paint when slide commits
   useIsomorphicLayoutEffect(() => {
@@ -341,6 +349,9 @@ export function ModalDialogShell({
         ).filter(
           (el) =>
             el instanceof HTMLElement &&
+            !el.closest("[inert]") &&
+            !el.closest('[aria-hidden="true"]') &&
+            window.getComputedStyle(el).visibility !== "hidden" &&
             (el.offsetParent !== null || el === document.activeElement),
         );
         if (focusable.length === 0) return;
@@ -367,12 +378,18 @@ export function ModalDialogShell({
         return;
       }
 
-      if (e.key === "ArrowLeft" && hasPrev) {
+      const {
+        hasPrev: canPrev,
+        hasNext: canNext,
+        animateTo: runAnimate,
+      } = navStateRef.current;
+
+      if (e.key === "ArrowLeft" && canPrev) {
         e.preventDefault();
-        animateTo("prev");
-      } else if (e.key === "ArrowRight" && hasNext) {
+        runAnimate("prev");
+      } else if (e.key === "ArrowRight" && canNext) {
         e.preventDefault();
-        animateTo("next");
+        runAnimate("next");
       }
     };
 
@@ -395,7 +412,7 @@ export function ModalDialogShell({
         }
       }
     };
-  }, [open, hasPrev, hasNext, animateTo, clearPendingAnimation, requestClose]);
+  }, [open, clearPendingAnimation, requestClose]);
 
   if (!open || !currentSlide || typeof document === "undefined") return null;
 
@@ -445,6 +462,7 @@ export function ModalDialogShell({
       <div
         key={`${mode}-${slide.key}`}
         aria-hidden={!isCurrent || undefined}
+        inert={!isCurrent ? true : undefined}
         style={slotStyle}
         className={`absolute inset-0 w-full h-full ${previewDirClass}`}
       >

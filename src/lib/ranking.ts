@@ -11,12 +11,18 @@ export interface RankedPatchItem extends PatchItem {
   exposureScore: number;
 }
 
+function safeNonNegative(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value)
+    ? Math.max(0, value)
+    : 0;
+}
+
 export function computeFocusScore(metrics: FocusMetrics): number {
   const secScore =
-    Math.log10(Math.max(0, metrics.focusSeconds) + 1) *
+    Math.log10(safeNonNegative(metrics.focusSeconds) + 1) *
     VIEWERSHIP_CONFIG.secondsLogWeight;
   const viewScore =
-    Math.log10(Math.max(0, metrics.focusViews) + 1) *
+    Math.log10(safeNonNegative(metrics.focusViews) + 1) *
     VIEWERSHIP_CONFIG.viewsLogWeight;
   return Math.round((secScore + viewScore) * 100) / 100;
 }
@@ -34,8 +40,10 @@ export function mergeFocusMetrics(
   remote?: Partial<FocusMetrics>,
 ): FocusMetrics {
   return {
-    focusSeconds: Math.max(0, base.focusSeconds + (remote?.focusSeconds ?? 0)),
-    focusViews: Math.max(0, base.focusViews + (remote?.focusViews ?? 0)),
+    focusSeconds:
+      safeNonNegative(base.focusSeconds) + safeNonNegative(remote?.focusSeconds),
+    focusViews:
+      safeNonNegative(base.focusViews) + safeNonNegative(remote?.focusViews),
   };
 }
 

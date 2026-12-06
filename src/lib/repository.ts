@@ -28,8 +28,14 @@ export class FilePatchRepository implements PatchRepository {
   }
 
   async getPatchById(id: string): Promise<PatchSummary | null> {
-    const safeId = id.replace(/[^a-zA-Z0-9._-]/g, "");
-    const filePath = path.join(this.baseDir, `${safeId}.json`);
+    if (!/^[a-zA-Z0-9._-]{1,64}$/.test(id) || id.includes("..")) {
+      return null;
+    }
+    const baseResolved = path.resolve(this.baseDir);
+    const filePath = path.resolve(baseResolved, `${id}.json`);
+    if (!filePath.startsWith(baseResolved + path.sep)) {
+      return null;
+    }
     try {
       const raw = await readFile(filePath, "utf-8");
       return PatchSummarySchema.parse(JSON.parse(raw));

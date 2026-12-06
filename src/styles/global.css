@@ -223,6 +223,7 @@
 .nav-theme-drawer {
   box-sizing: border-box;
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
   max-width: 0;
   height: 44px;
@@ -232,16 +233,23 @@
   transition:
     max-width var(--motion-duration-slow) var(--motion-ease),
     opacity var(--motion-duration-base),
-    transform var(--motion-duration-slow) var(--motion-ease);
+    transform var(--motion-duration-slow) var(--motion-ease),
+    visibility 0s linear var(--motion-duration-slow);
 }
 
 .nav-theme-drawer[data-open="true"] {
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
   max-width: 196px;
   padding: 0 12px 0 4px;
   border-right: 1px solid var(--dock-border);
   transform: translateX(0);
+  transition:
+    max-width var(--motion-duration-slow) var(--motion-ease),
+    opacity var(--motion-duration-base),
+    transform var(--motion-duration-slow) var(--motion-ease),
+    visibility 0s linear 0s;
 }
 
 .drawer-btn {
@@ -529,6 +537,11 @@ html[data-modal-open="true"] #site-header {
   pointer-events: none;
 }
 
+html[data-modal-open="true"] yunyun-app-switcher {
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* Lightweight modal internal dock bars (avoid expensive backdrop-filter blur on moving cards) */
 .modal-dock-top {
   background: rgba(255, 255, 255, 0.72);
@@ -536,15 +549,6 @@ html[data-modal-open="true"] #site-header {
 }
 
 :root.dark .modal-dock-top {
-  background: rgba(19, 40, 74, 0.78);
-}
-
-.modal-dock-bottom {
-  background: rgba(255, 255, 255, 0.72);
-  border-top: 1px solid var(--dock-border);
-}
-
-:root.dark .modal-dock-bottom {
   background: rgba(19, 40, 74, 0.78);
 }
 
@@ -652,15 +656,6 @@ html[data-modal-open="true"] #site-header {
   100% {
     opacity: 1;
     transform: scale(1);
-  }
-}
-
-@keyframes modal-card-fade {
-  0% {
-    opacity: 0;
-  }
-  100% {
-    opacity: 1;
   }
 }
 

@@ -125,12 +125,23 @@ export function initAppSwitcherPatch(): void {
           // 위젯 정의 실패는 무시합니다.
         });
     }
+    let domObsTimeout: number | null = null;
     const domObs = new MutationObserver(function () {
-      if (tryPatchYunyunSwitcher()) domObs.disconnect();
+      if (tryPatchYunyunSwitcher()) {
+        if (domObsTimeout !== null) {
+          window.clearTimeout(domObsTimeout);
+          domObsTimeout = null;
+        }
+        domObs.disconnect();
+      }
     });
     domObs.observe(document.body || document.documentElement, {
       childList: true,
       subtree: true,
     });
+    domObsTimeout = window.setTimeout(function () {
+      domObsTimeout = null;
+      domObs.disconnect();
+    }, 10_000);
   }
 }

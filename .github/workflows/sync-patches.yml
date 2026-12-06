@@ -38,6 +38,7 @@ permissions:
 jobs:
   ingest:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       changed: ${{ steps.commit.outputs.changed }}
     steps:
@@ -47,7 +48,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       - name: Install dependencies
@@ -60,24 +61,31 @@ jobs:
           GEMINI_LITE_MODEL: ${{ vars.GEMINI_LITE_MODEL || 'gemini-3.5-flash-lite' }}
           GEMINI_SHORT_NOTICE_MAX_CHARS: ${{ vars.GEMINI_SHORT_NOTICE_MAX_CHARS || '12000' }}
           NEXON_OPEN_API_KEY: ${{ secrets.NEXON_OPEN_API_KEY }}
+          INPUT_SERVER: ${{ inputs.server || 'live' }}
+          INPUT_URL: ${{ inputs.url }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PREV: ${{ inputs.prev }}
         run: |
-          SERVER="${{ inputs.server || 'live' }}"
-          ARGS="--server $SERVER"
-          if [ -n "${{ inputs.url }}" ]; then
-            ARGS="$ARGS --url ${{ inputs.url }}"
+          SERVER="${INPUT_SERVER:-live}"
+          ARGS=(--server "$SERVER")
+          if [ -n "$INPUT_URL" ]; then
+            ARGS+=(--url "$INPUT_URL")
           elif [ "$SERVER" = "live" ]; then
-            ARGS="$ARGS --latest"
+            ARGS+=(--latest)
           fi
-          if [ -n "${{ inputs.version }}" ]; then
-            ARGS="$ARGS --version ${{ inputs.version }}"
+          if [ -n "$INPUT_VERSION" ]; then
+            ARGS+=(--version "$INPUT_VERSION")
           fi
-          if [ -n "${{ inputs.prev }}" ]; then
-            ARGS="$ARGS --prev ${{ inputs.prev }}"
+          if [ -n "$INPUT_PREV" ]; then
+            ARGS+=(--prev "$INPUT_PREV")
           fi
-          npm run ingest -- $ARGS
+          npm run ingest -- "${ARGS[@]}"
 
       - name: Commit and push updated patch JSON
         id: commit
+        env:
+          INPUT_SERVER: ${{ inputs.server || 'live' }}
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -87,8 +95,11 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "- **Git / 배포**: 변경된 파일 없음 (배포 생략)" >> "$GITHUB_STEP_SUMMARY"
           else
-            SERVER="${{ inputs.server || 'live' }}"
-            LABEL="${{ inputs.version || 'latest' }}-$SERVER"
+            npm test
+            npm run check
+            npm run build
+            SERVER="${INPUT_SERVER:-live}"
+            LABEL="${INPUT_VERSION:-latest}-$SERVER"
             git commit -m "chore(data): sync patch $LABEL"
             git push
             echo "changed=true" >> "$GITHUB_OUTPUT"

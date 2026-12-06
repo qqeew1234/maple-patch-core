@@ -28,9 +28,23 @@ interface FocusRow {
 }
 
 function isAllowedOrigin(origin: string | null): boolean {
-  if (!origin) return true;
+  if (!origin) return false;
   if (origin === "https://maplepatch.yunyun.page") return true;
   return /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+}
+
+function isAllowedPostOrigin(request: Request): boolean {
+  const origin = request.headers.get("Origin");
+  if (origin) return isAllowedOrigin(origin);
+  const referer = request.headers.get("Referer");
+  if (referer) {
+    try {
+      return isAllowedOrigin(new URL(referer).origin);
+    } catch {
+      return false;
+    }
+  }
+  return false;
 }
 
 function withSecurityHeaders(response: Response): Response {
@@ -41,6 +55,10 @@ function withSecurityHeaders(response: Response): Response {
   headers.set(
     "Permissions-Policy",
     "camera=(), microphone=(), geolocation=()",
+  );
+  headers.set(
+    "Strict-Transport-Security",
+    "max-age=15552000; includeSubDomains",
   );
   headers.set("Content-Security-Policy", "frame-ancestors 'self'");
   return new Response(response.body, {
@@ -56,11 +74,27 @@ async function handleGetFocus(url: URL, env: Env): Promise<Response> {
     return Response.json({ error: "invalid patchId" }, { status: 400 });
   }
 
-  const { results } = await env.DB.prepare(
-    "SELECT item_id, total_focus_sec, focus_views FROM item_focus WHERE patch_id = ?",
-  )
-    .bind(patchId)
-    .all<FocusRow>();
+  let results: FocusRow[] | undefined;
+  try {
+    const queryResult = await env.DB.prepare(
+      "SELECT item_id, total_focus_sec, focus_views FROM item_focus WHERE patch_id = ?",
+    )
+      .bind(patchId)
+      .all<FocusRow>();
+    results = queryResult.results;
+  } catch (err) {
+    console.error("[worker] D1 GET /api/focus failed:", err);
+    return new Response(
+      JSON.stringify({ error: "service unavailable", patchId, items: {} }),
+      {
+        status: 503,
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store",
+        },
+      },
+    );
+  }
 
   const items: Record<string, { focusSeconds: number; focusViews: number }> = {};
   for (const row of results ?? []) {
@@ -80,7 +114,7 @@ async function handleGetFocus(url: URL, env: Env): Promise<Response> {
 }
 
 async function handlePostFocus(request: Request, env: Env): Promise<Response> {
-  if (!isAllowedOrigin(request.headers.get("Origin"))) {
+  if (!isAllowedPostOrigin(request)) {
     return new Response("Forbidden", { status: 403 });
   }
 
@@ -90,7 +124,8 @@ async function handlePostFocus(request: Request, env: Env): Promise<Response> {
   }
 
   const rawText = await request.text();
-  if (rawText.length > MAX_BODY_BYTES) {
+  const rawBytes = new TextEncoder().encode(rawText).byteLength;
+  if (rawBytes > MAX_BODY_BYTES) {
     return new Response("Payload Too Large", { status: 413 });
   }
 
@@ -142,7 +177,12 @@ async function handlePostFocus(request: Request, env: Env): Promise<Response> {
   }
 
   if (batch.length > 0) {
-    await env.DB.batch(batch);
+    try {
+      await env.DB.batch(batch);
+    } catch (err) {
+      console.error("[worker] D1 POST /api/focus failed:", err);
+      return new Response("Service Unavailable", { status: 503 });
+    }
   }
 
   return new Response(null, { status: 204 });
@@ -160,7 +200,10 @@ export default {
         return withSecurityHeaders(await handlePostFocus(request, env));
       }
       return withSecurityHeaders(
-        new Response("Method Not Allowed", { status: 405 }),
+        new Response("Method Not Allowed", {
+          status: 405,
+          headers: { Allow: "GET, POST" },
+        }),
       );
     }
 

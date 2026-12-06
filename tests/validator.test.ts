@@ -102,4 +102,28 @@ describe("validateAndNormalizePatch", () => {
     expect(bm.title).toBe("블루 아카이브 코디·굿즈 컬렉션 Vol.1");
     expect(bm.subtitle).toBe("누적 보상 풀수령 총 247,500원");
   });
+
+  it("does not misclassify non-bugfix event items mentioning meso as bugfix_impact", () => {
+    const { patch } = validateAndNormalizePatch({
+      ...basePatch,
+      items: [
+        {
+          id: "event-meso",
+          baseScore: 50,
+          metrics: { focusSeconds: 0, focusViews: 0 },
+          category: "event_routine" as const,
+          title: "출석 체크 이벤트 보상",
+          summary: "일일 출석 시 메소 주머니와 코인을 지급합니다.",
+          details: [],
+          persona_impacts: [],
+          warnings: [],
+          diff_from_prev: null,
+        },
+      ],
+    });
+
+    const item = patch.items[0];
+    expect(item.category).toBe("event_routine");
+    expect(item.baseScore).toBe(50);
+  });
 });

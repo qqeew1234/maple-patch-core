@@ -24,6 +24,7 @@ export const CATEGORY_FILTER_ORDER: Array<{ id: Category | "all"; label: string 
   { id: "event_routine", label: "이벤트" },
   { id: "cosmetic", label: "코디" },
   { id: "pcbang", label: "PC방" },
+  { id: "archive", label: "기타" },
 ];
 
 export const PERSONA_GROUP_LABEL: Record<PersonaGroup, string> = {

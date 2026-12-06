@@ -35,19 +35,70 @@ export function buildPatchDetailSlide(
     </div>
   );
 
+  const hasOriginalText = Boolean(item.original_text?.trim());
+
   const body = (
     <div className="px-5 sm:px-8 py-5 sm:py-6 space-y-6">
           <p className="text-sm sm:text-base leading-relaxed ui-ink-sub">
             {item.summary}
           </p>
 
-          {/* Original Full Text Excerpt */}
-          <section className="border-t ui-divider pt-5 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--accent)]">
-                공식 공지 원본 전문
-              </h3>
-              {sourceUrl && (
+          {/* Original Full Text Excerpt (only when original_text is provided) */}
+          {hasOriginalText && (
+            <section className="border-t ui-divider pt-5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--accent)]">
+                  공식 공지 원본 전문
+                </h3>
+                {sourceUrl && (
+                  <a
+                    href={sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="footer-ghost-btn text-xs font-medium"
+                  >
+                    공식 공지 전체 보기 ↗
+                  </a>
+                )}
+              </div>
+              <div className="border-l-2 border-[var(--accent)] pl-4 text-sm leading-relaxed ui-ink whitespace-pre-line">
+                {item.original_text}
+              </div>
+            </section>
+          )}
+
+          {/* Structured Details */}
+          {item.details.length > 0 ? (
+            <section className="border-t ui-divider pt-5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3
+                  className={`font-mono text-xs font-semibold uppercase tracking-wider ${
+                    hasOriginalText ? "ui-ink-muted" : "text-[var(--accent)]"
+                  }`}
+                >
+                  핵심 수치 정리
+                </h3>
+                {!hasOriginalText && sourceUrl && (
+                  <a
+                    href={sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="footer-ghost-btn text-xs font-medium"
+                  >
+                    공식 공지 전체 보기 ↗
+                  </a>
+                )}
+              </div>
+              <ul className="space-y-1.5 pl-4 list-disc marker:text-[var(--ink-muted)] text-sm ui-ink-sub leading-relaxed">
+                {item.details.map((d, idx) => (
+                  <li key={idx}>{d}</li>
+                ))}
+              </ul>
+            </section>
+          ) : (
+            !hasOriginalText &&
+            sourceUrl && (
+              <div className="border-t ui-divider pt-4 flex justify-end">
                 <a
                   href={sourceUrl}
                   target="_blank"
@@ -56,26 +107,8 @@ export function buildPatchDetailSlide(
                 >
                   공식 공지 전체 보기 ↗
                 </a>
-              )}
-            </div>
-            <div className="border-l-2 border-[var(--accent)] pl-4 text-sm leading-relaxed ui-ink whitespace-pre-line">
-              {item.original_text ||
-                item.details.map((d) => `• ${d}`).join("\n")}
-            </div>
-          </section>
-
-          {/* Structured Details */}
-          {item.details.length > 0 && (
-            <section className="border-t ui-divider pt-5 space-y-2">
-              <h3 className="font-mono text-xs font-semibold uppercase tracking-wider ui-ink-muted">
-                핵심 수치 정리
-              </h3>
-              <ul className="space-y-1.5 pl-4 list-disc marker:text-[var(--ink-muted)] text-sm ui-ink-sub leading-relaxed">
-                {item.details.map((d, idx) => (
-                  <li key={idx}>{d}</li>
-                ))}
-              </ul>
-            </section>
+              </div>
+            )
           )}
 
           {/* Balance Analysis */}
@@ -128,6 +161,22 @@ export function buildPatchDetailSlide(
                   {item.bm_cost_breakdown.auction_note}
                 </p>
               )}
+            </section>
+          )}
+
+          {/* Cosmetic Meta */}
+          {item.cosmetic_meta && (
+            <section className="border-t ui-divider pt-5 space-y-1.5 text-sm">
+              <h3 className="font-mono text-xs font-semibold uppercase tracking-wider ui-ink-muted">
+                코디 정보
+              </h3>
+              <p className="text-xs ui-ink-muted ko-wrap leading-relaxed">
+                {item.cosmetic_meta.dyeable ? "염색 가능" : "염색 불가"} ·{" "}
+                {item.cosmetic_meta.tradable ? "거래 가능" : "교환 불가"}
+                {item.cosmetic_meta.shared_scope
+                  ? ` · ${item.cosmetic_meta.shared_scope}`
+                  : ""}
+              </p>
             </section>
           )}
 

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import * as cheerio from "cheerio";
 import {
+  DEFAULT_FETCH_TIMEOUT_MS,
   extractNoticeIdFromUrl,
   fetchUpdateNoticeDetail,
   listUpdateNotices,
@@ -35,6 +36,8 @@ const CRAWL_HEADERS = {
   Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
   "Accept-Language": "ko-KR,ko;q=0.9",
 };
+
+const REVISION_NOTE_RE = /^\[?(수정|추가|변경|안내)/;
 
 function tableToMarkdown($: cheerio.CheerioAPI, tableEl: Parameters<typeof $>[0]): string {
   const rows: string[][] = [];
@@ -133,7 +136,7 @@ export function parsePatchHtml(
   const revisionNotes = rawText
     .split("\n")
     .map((line) => line.trim())
-    .filter((line) => /^\[?(수정|추가|변경|안내)/.test(line) && line.length > 6);
+    .filter((line) => REVISION_NOTE_RE.test(line) && line.length > 6);
 
   return {
     sourceUrl,
@@ -155,6 +158,7 @@ export async function fetchPatchNotice(
 ): Promise<FetchedPatchNotice> {
   const res = await fetchImpl(url, {
     headers: CRAWL_HEADERS,
+    signal: AbortSignal.timeout(DEFAULT_FETCH_TIMEOUT_MS),
   });
 
   if (!res.ok) {
@@ -198,6 +202,7 @@ export async function fetchLatestLiveNoticeUrlViaCrawl(
   const listUrl = "https://maplestory.nexon.com/News/Update";
   const res = await fetchImpl(listUrl, {
     headers: CRAWL_HEADERS,
+    signal: AbortSignal.timeout(DEFAULT_FETCH_TIMEOUT_MS),
   });
   if (!res.ok) {
     throw new Error(`업데이트 목록 페이지 요청 실패 (${res.status}): ${listUrl}`);
@@ -284,7 +289,7 @@ export async function loadRawNotice(
   const title = lines[0]?.trim() || "메이플스토리 업데이트 공지";
   const revisionNotes = lines
     .map((l) => l.trim())
-    .filter((l) => /^\[?(수정|추가|변경)/.test(l) && l.length > 6);
+    .filter((l) => REVISION_NOTE_RE.test(l) && l.length > 6);
 
   return {
     sourceUrl,

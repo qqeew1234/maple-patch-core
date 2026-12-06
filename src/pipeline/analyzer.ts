@@ -172,8 +172,23 @@ export async function analyzePatchWithGemini(
     throw new Error("Gemini 응답이 비어 있습니다.");
   }
 
-  const parsedJson: unknown = JSON.parse(text);
+  let parsedJson: unknown;
+  try {
+    parsedJson = JSON.parse(text);
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
+    throw new Error(`Gemini JSON 응답 파싱 실패: ${reason}`);
+  }
   const validated = validateAndNormalizePatch(parsedJson);
+  const authoritativePatch = {
+    ...validated.patch,
+    id: options.patchId,
+    version: options.version,
+    server: options.server,
+    sourceUrl: options.sourceUrl,
+    publishedAt: options.publishedAt,
+    previousVersionId: options.previousVersionId ?? null,
+  };
 
   const usageMeta = response.usageMetadata as
     | (LlmUsageMetadata & Record<string, unknown>)
@@ -204,7 +219,8 @@ export async function analyzePatchWithGemini(
   };
 
   return {
-    ...validated,
+    patch: authoritativePatch,
+    notes: validated.notes,
     llm,
   };
 }

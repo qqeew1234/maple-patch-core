@@ -3,6 +3,7 @@ import {
   DEFAULT_LITE_MODEL,
   DEFAULT_MAIN_MODEL,
   DEFAULT_SHORT_NOTICE_MAX_CHARS,
+  analyzePatchWithGemini,
   selectGeminiModel,
 } from "@/pipeline/analyzer";
 
@@ -64,5 +65,26 @@ describe("selectGeminiModel", () => {
     });
     expect(customEnv.model).toBe("custom-main");
     expect(customEnv.threshold).toBe(5000);
+  });
+});
+
+describe("analyzePatchWithGemini", () => {
+  it("throws a clear error when GEMINI_API_KEY is missing", async () => {
+    const prevKey = process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    try {
+      await expect(
+        analyzePatchWithGemini({
+          rawText: "테스트 공지",
+          version: "1.2.999",
+          server: "live",
+          sourceUrl: "https://maplestory.nexon.com/news/update/999",
+          patchId: "1.2.999-live",
+          publishedAt: "2026-12-06",
+        }),
+      ).rejects.toThrow("GEMINI_API_KEY");
+    } finally {
+      if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
+    }
   });
 });

@@ -6,6 +6,7 @@ function closeThemeDrawer(): void {
   if (!drawer || !trigger) return;
   if (drawer.getAttribute("data-open") === "true") {
     drawer.setAttribute("data-open", "false");
+    drawer.inert = true;
     trigger.setAttribute("aria-expanded", "false");
     if (document.activeElement === trigger) trigger.blur();
   }
@@ -44,6 +45,7 @@ function toggleThemeDrawer(): void {
   const nextOpen = drawer.getAttribute("data-open") !== "true";
   if (nextOpen) closeVersionMenu();
   drawer.setAttribute("data-open", nextOpen ? "true" : "false");
+  drawer.inert = !nextOpen;
   trigger.setAttribute("aria-expanded", nextOpen ? "true" : "false");
 }
 
