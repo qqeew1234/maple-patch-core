@@ -14,7 +14,7 @@
 
 ```bash
 npm install
-npm run dev      # Astro 개발 서버
+npm run dev      # Astro 개발 서버 (GET /api/focus 프로덕션 읽기 전용 프록시, POST는 204 차단)
 npm run preview  # Cloudflare Workers 로컬 프리뷰 (wrangler dev)
 npm test         # Vitest 유닛 테스트
 npm run check    # TypeScript / Astro 타입 체크
