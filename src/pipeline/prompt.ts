@@ -5,6 +5,7 @@ import {
   EXTRACTION_RULES,
   IMPORTANCE_TIERS,
 } from "../algorithms/patchScoring";
+import type { PatchSummary } from "../lib/schema";
 
 const CATEGORY_GUIDE_LINES = CATEGORY_CLASSIFICATION_RULES.map(
   (r) =>
@@ -504,6 +505,98 @@ export const PATCH_SUMMARY_JSON_SCHEMA: Record<string, unknown> = {
             type: ["string", "null"],
             enum: ["added", "modified", null],
             description: "사후 추가·수정된 항목인 경우 added 또는 modified (그 외 null)",
+          },
+          diff_from_prev: { type: ["string", "null"] },
+        },
+      },
+    },
+  },
+};
+
+export const REFINEMENT_SYSTEM_PROMPT = `당신은 '멮패치핵심'의 2차 분류·채점·규칙 보정 검수관입니다.
+1차 AI가 원문에서 추출한 패치 항목 목록을 전체적으로 검토하여, 원문 사실은 건드리지 않고 각 항목의 카테고리(categories), 기본 중요도(baseScore), 주의 조건(warnings), 사후 수정 연결(changeType, diff_from_prev)만 규칙에 맞게 정밀 보정하세요.
+
+## 카테고리 분류 기준 (12종 — 다중 태그 허용, archive는 단독 사용)
+${CATEGORY_GUIDE_LINES}
+
+## 기본 중요도(baseScore: 0~100) 상대 균형 기준
+${IMPORTANCE_TIER_LINES}
+
+## 2차 규칙 보정 지침
+1. [상대 중요도 균형]: 전체 항목을 한눈에 비교해 Tier 1(경제/메소 축소·삭제, 치명적 오류, 주요 직업 밸패 80~95) > Tier 2(1티어 성장 재화, 핵심 편의, 유료 BM 60~79) > Tier 3(일반 이벤트, 코디, PC방, 소규모 캐시 35~59) > Tier 4(단순 참고 archive 단독 10~34) 간 점수 역전을 바로잡으세요.
+2. [카테고리 정밀화]:
+   - 일반 직업 스킬 밸런스 패치에 경미한 이펙트/툴팁 오류 수정이 함께 적혀 있더라도 치명적 전투·생존·크래시·환불 오류가 아니면 "bugfix_impact"를 제거하고 "balance"만 유지하세요.
+   - "archive"는 다른 실질 카테고리가 1개라도 있으면 절대 함께 넣지 마세요.
+   - hasBalance=true이면 "balance", hasBm=true이면 "cash"·"bm", hasCosmetic=true이면 "cosmetic"이 반드시 포함되어야 합니다.
+3. [warnings[] 카드 1줄 계약 정제]: warnings는 카드 하단 1줄 요약(line-clamp-1)에 표시됩니다. 각 항목은 15자 이내 명사형 제약 조건(예: "메포 불가", "교환 불가", "메이플ID당 1회", "~12/17 02:00", "염색 불가")으로 압축하고 가장 치명적인 제약을 맨 앞에 두세요. 제약 조건이 아닌 일반 홍보·타 섹션 안내 문구는 제거하세요.
+4. [사후 수정 연결 정합화]: root_diff_from_prev에 해당하는 실제 대상 항목에만 간결한 변경 요약(diff_from_prev)과 changeType("added" 또는 "modified")을 연결하고, 무관한 항목은 둘 다 null로 두세요.
+5. [ID 보존]: 입력 items에 존재하는 id만 refinements 배열에 반환하고, 새 항목을 추가하거나 id를 변경하지 마세요.`;
+
+export function buildRefinementUserPrompt(patch: PatchSummary): string {
+  const compactPayload = {
+    version: patch.version,
+    publishedAt: patch.publishedAt,
+    updatedAt: patch.updatedAt,
+    root_diff_from_prev: patch.diff_from_prev,
+    items: patch.items.map((item) => ({
+      id: item.id,
+      title: item.title,
+      subtitle: item.subtitle ?? null,
+      summary: item.summary,
+      details: item.details.slice(0, 4),
+      categories: item.categories,
+      baseScore: item.baseScore,
+      warnings: item.warnings,
+      hasBalance: Boolean(item.balance_analysis),
+      hasBm: Boolean(item.bm_cost_breakdown),
+      hasCosmetic: Boolean(item.cosmetic_meta),
+      changeType: item.changeType ?? null,
+      diff_from_prev: item.diff_from_prev,
+    })),
+  };
+
+  return [
+    `[1차 추출 결과 — 전체 항목 규칙 검수 및 보정 대상]`,
+    JSON.stringify(compactPayload),
+  ].join("\n");
+}
+
+export const PATCH_REFINEMENT_JSON_SCHEMA: Record<string, unknown> = {
+  type: "object",
+  additionalProperties: false,
+  required: ["refinements"],
+  properties: {
+    refinements: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: [
+          "id",
+          "categories",
+          "baseScore",
+          "warnings",
+          "changeType",
+          "diff_from_prev",
+        ],
+        properties: {
+          id: { type: "string" },
+          categories: {
+            type: "array",
+            items: {
+              type: "string",
+              enum: CATEGORY_ENUM,
+            },
+            minItems: 1,
+          },
+          baseScore: { type: "number" },
+          warnings: {
+            type: "array",
+            items: { type: "string" },
+          },
+          changeType: {
+            type: ["string", "null"],
+            enum: ["added", "modified", null],
           },
           diff_from_prev: { type: ["string", "null"] },
         },

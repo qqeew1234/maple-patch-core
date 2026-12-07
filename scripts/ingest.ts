@@ -257,6 +257,17 @@ async function main() {
   console.log(
     `[ingest] LLM 완료: provider=${llm.provider ?? "openrouter"}, requested=${llm.requestedModel}, modelVersion=${llm.modelVersion ?? "unknown"}, tier=${llm.tier} (${llm.routingReason}), tokens=${llm.usage.totalTokenCount ?? "?"} (in=${llm.usage.promptTokenCount ?? "?"}, out=${llm.usage.candidatesTokenCount ?? "?"}, thought=${llm.usage.thoughtsTokenCount ?? "?"})`,
   );
+  if (llm.refinement?.enabled) {
+    if (llm.refinement.applied) {
+      console.log(
+        `[ingest] 2차 AI 규칙 보정 완료: model=${llm.refinement.modelVersion ?? "unknown"}, refined=${llm.refinement.refinedItemCount}/${patch.items.length}, tokens=${llm.refinement.usage.totalTokenCount ?? "?"}`,
+      );
+    } else {
+      console.warn(
+        `[ingest] 2차 AI 규칙 보정 미적용 (1차 결과 유지): ${llm.refinement.fallbackReason ?? "unknown"}`,
+      );
+    }
+  }
 
   // Persist raw snapshot & metadata only after LLM analysis succeeds
   await writeFile(rawPath, fetched.bodyText, "utf-8");
@@ -303,6 +314,11 @@ async function main() {
       : "사후 수정 공지 재분석 완료"
     : "새 패치 반영 완료";
   const tokenSummary = `총 \`${llm.usage.totalTokenCount?.toLocaleString("en-US") ?? "?"}\` (입력 \`${llm.usage.promptTokenCount?.toLocaleString("en-US") ?? "?"}\` / 출력 \`${llm.usage.candidatesTokenCount?.toLocaleString("en-US") ?? "?"}\` / thinking \`${llm.usage.thoughtsTokenCount?.toLocaleString("en-US") ?? "?"}\`)`;
+  const refinementSummary = llm.refinement?.enabled
+    ? llm.refinement.applied
+      ? `적용 완료 (\`${llm.refinement.modelVersion ?? "unknown"}\`, ${llm.refinement.refinedItemCount}개 보정, 토큰 \`${llm.refinement.usage.totalTokenCount?.toLocaleString("en-US") ?? "?"}\`)`
+      : `미적용 (1차 결과 유지 — ${llm.refinement.fallbackReason ?? "unknown"})`
+    : "비활성화";
   await appendStepSummary(
     formatSummaryTable([
       ["상태", statusLabel],
@@ -318,6 +334,7 @@ async function main() {
         `\`${llm.provider ?? "openrouter"}\` / \`${llm.requestedModel}\` (응답: \`${llm.modelVersion ?? "unknown"}\`, \`${llm.tier}\` — ${llm.routingReason})`,
       ],
       ["토큰 사용량", tokenSummary],
+      ["2차 AI 보정", refinementSummary],
       ["추출 항목", `${patch.items.length}개`],
     ]),
   );

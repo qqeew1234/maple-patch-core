@@ -42,7 +42,7 @@ function makeValidOpenRouterPatchJson() {
             reason: "전반적 편의성 향상",
           },
         ],
-        warnings: [],
+        warnings: [] as string[],
         balance_analysis: null,
         bm_cost_breakdown: null,
         cosmetic_meta: null,
@@ -272,6 +272,7 @@ describe("analyzePatchWithOpenRouter & analyzePatch", () => {
       apiKey: "test-or-key",
       fetchImpl: mockFetch as unknown as typeof fetch,
       retryDelayMs: 0,
+      enableSecondPassRefinement: false,
     });
 
     expect(mockFetch).toHaveBeenCalledTimes(1);
@@ -347,6 +348,7 @@ describe("analyzePatchWithOpenRouter & analyzePatch", () => {
       fetchImpl: mockFetch as unknown as typeof fetch,
       maxAttempts: 2,
       retryDelayMs: 0,
+      enableSecondPassRefinement: false,
     });
 
     expect(mockFetch).toHaveBeenCalledTimes(2);
@@ -399,6 +401,7 @@ describe("analyzePatchWithOpenRouter & analyzePatch", () => {
       fetchImpl: mockFetch as unknown as typeof fetch,
       maxAttempts: 3,
       retryDelayMs: 0,
+      enableSecondPassRefinement: false,
     });
 
     expect(mockFetch).toHaveBeenCalledTimes(3);
@@ -441,6 +444,7 @@ describe("analyzePatchWithOpenRouter & analyzePatch", () => {
       apiKey: "test-or-key",
       fetchImpl: mockFetch as unknown as typeof fetch,
       retryDelayMs: 0,
+      enableSecondPassRefinement: false,
     });
 
     expect(capturedUserPrompt).toContain("[공지 내 감지된 사후 수정 안내");
@@ -490,10 +494,150 @@ describe("analyzePatchWithOpenRouter & analyzePatch", () => {
       maxAttempts: 2,
       retryDelayMs: 0,
       requestTimeoutMs: 5_000,
+      enableSecondPassRefinement: false,
     });
 
     expect(mockFetch).toHaveBeenCalledTimes(2);
     expect(result.llm.modelVersion).toBe("google/gemma-4-31b-it:free");
     expect(result.llm.routingReason).toContain("json_object");
+  });
+
+  it("runs second-pass AI rule refinement and merges categories/baseScore/warnings/diff while preserving factual fields", async () => {
+    let callCount = 0;
+    const mockFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      callCount++;
+      const body = JSON.parse(String(init?.body)) as {
+        response_format?: { json_schema?: { name?: string } };
+      };
+
+      if (callCount === 1) {
+        expect(body.response_format?.json_schema?.name).toBe("maple_patch_summary");
+        const pass1 = makeValidOpenRouterPatchJson();
+        pass1.items[0].categories = ["balance", "bugfix_impact"];
+        pass1.items[0].baseScore = 70;
+        pass1.items[0].warnings = [
+          "이것은 카드 한 줄 요약에 들어가기엔 너무 긴 불필요한 설명 문장입니다.",
+        ];
+        return new Response(
+          JSON.stringify({
+            model: "nvidia/nemotron-3-ultra-550b-a55b:free",
+            provider: "Nvidia",
+            choices: [
+              { finish_reason: "stop", message: { content: JSON.stringify(pass1) } },
+            ],
+            usage: { prompt_tokens: 1000, completion_tokens: 400, total_tokens: 1400, cost: 0 },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      expect(body.response_format?.json_schema?.name).toBe("maple_patch_refinement");
+      return new Response(
+        JSON.stringify({
+          model: "google/gemma-4-26b-a4b-it:free",
+          provider: "Google",
+          choices: [
+            {
+              finish_reason: "stop",
+              message: {
+                content: JSON.stringify({
+                  refinements: [
+                    {
+                      id: "item-1",
+                      categories: ["balance"],
+                      baseScore: 84,
+                      warnings: ["교환 불가"],
+                      changeType: "modified",
+                      diff_from_prev: "11/24 수정: 스킬 수치 재조정",
+                    },
+                  ],
+                }),
+              },
+            },
+          ],
+          usage: { prompt_tokens: 300, completion_tokens: 80, total_tokens: 380, cost: 0 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+
+    const result = await analyzePatchWithOpenRouter({
+      rawText: "테스트 패치노트",
+      version: "1.2.999",
+      server: "live",
+      sourceUrl: "https://maplestory.nexon.com/news/update/999",
+      patchId: "1.2.999-live",
+      publishedAt: "2026-12-07",
+      updatedAt: "2026-12-03",
+      apiKey: "test-or-key",
+      fetchImpl: mockFetch as unknown as typeof fetch,
+      retryDelayMs: 0,
+      enableSecondPassRefinement: true,
+    });
+
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    const item = result.patch.items[0];
+    // Factual fields preserved from Pass 1
+    expect(item.title).toBe("테스트 개선 항목");
+    expect(item.summary).toBe("테스트 요약입니다.");
+    expect(item.details).toEqual(["세부 내용 1"]);
+    // Classification / scoring / warnings / diff refined by Pass 2
+    expect(item.categories).toEqual(["balance"]);
+    expect(item.baseScore).toBe(84);
+    expect(item.warnings).toEqual(["교환 불가"]);
+    expect(item.changeType).toBe("modified");
+    expect(item.diff_from_prev).toBe("11/24 수정: 스킬 수치 재조정");
+    // Refinement metadata recorded
+    expect(result.llm.refinement).toMatchObject({
+      enabled: true,
+      applied: true,
+      modelVersion: "google/gemma-4-26b-a4b-it:free",
+      refinedItemCount: 1,
+    });
+  });
+
+  it("falls back gracefully to first-pass result when second-pass AI refinement fails", async () => {
+    let callCount = 0;
+    const mockFetch = vi.fn(async () => {
+      callCount++;
+      if (callCount === 1) {
+        return new Response(
+          JSON.stringify({
+            model: "nvidia/nemotron-3-ultra-550b-a55b:free",
+            provider: "Nvidia",
+            choices: [
+              {
+                finish_reason: "stop",
+                message: { content: JSON.stringify(makeValidOpenRouterPatchJson()) },
+              },
+            ],
+            usage: { prompt_tokens: 500, completion_tokens: 200, total_tokens: 700, cost: 0 },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response("upstream overloaded", { status: 503 });
+    });
+
+    const result = await analyzePatchWithOpenRouter({
+      rawText: "테스트 패치노트",
+      version: "1.2.999",
+      server: "live",
+      sourceUrl: "https://maplestory.nexon.com/news/update/999",
+      patchId: "1.2.999-live",
+      publishedAt: "2026-12-07",
+      apiKey: "test-or-key",
+      fetchImpl: mockFetch as unknown as typeof fetch,
+      retryDelayMs: 0,
+      refinementMaxAttempts: 1,
+      enableSecondPassRefinement: true,
+    });
+
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(result.patch.items[0].title).toBe("테스트 개선 항목");
+    expect(result.patch.items[0].categories).toEqual(["qol"]);
+    expect(result.llm.refinement?.enabled).toBe(true);
+    expect(result.llm.refinement?.applied).toBe(false);
+    expect(result.llm.refinement?.fallbackReason).toContain("503");
   });
 });

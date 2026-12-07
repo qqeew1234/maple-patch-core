@@ -1,11 +1,15 @@
 import { GoogleGenAI } from "@google/genai";
 import {
+  PATCH_REFINEMENT_JSON_SCHEMA,
   PATCH_SUMMARY_JSON_SCHEMA,
   PATCH_SUMMARY_RESPONSE_SCHEMA,
+  REFINEMENT_SYSTEM_PROMPT,
   SYSTEM_PROMPT,
+  buildRefinementUserPrompt,
   buildUserPrompt,
 } from "./prompt";
 import { validateAndNormalizePatch, type ValidationResult } from "./validator";
+import type { PatchSummary } from "@/lib/schema";
 
 export type LlmProvider = "openrouter" | "gemini";
 
@@ -18,6 +22,8 @@ export const DEFAULT_OPENROUTER_MODEL = "openrouter/free";
 export const DEFAULT_OPENROUTER_MAX_ATTEMPTS = 4;
 export const DEFAULT_OPENROUTER_RETRY_DELAY_MS = 1_500;
 export const DEFAULT_OPENROUTER_REQUEST_TIMEOUT_MS = 120_000;
+export const DEFAULT_OPENROUTER_REFINEMENT_MAX_ATTEMPTS = 2;
+export const DEFAULT_OPENROUTER_REFINEMENT_TIMEOUT_MS = 60_000;
 
 export const DEFAULT_MAIN_MODEL = "gemini-3.8-flash";
 export const DEFAULT_LITE_MODEL = "gemini-3.5-flash-lite";
@@ -40,6 +46,18 @@ export interface LlmUsageMetadata {
   totalTokenCount?: number;
 }
 
+export interface LlmRefinementMeta {
+  enabled: boolean;
+  applied: boolean;
+  requestedModel: string;
+  modelVersion: string | null;
+  upstreamProvider?: string | null;
+  cost?: number | null;
+  refinedItemCount: number;
+  fallbackReason?: string;
+  usage: LlmUsageMetadata;
+}
+
 export interface LlmExecutionMeta {
   provider?: LlmProvider;
   requestedModel: string;
@@ -51,6 +69,7 @@ export interface LlmExecutionMeta {
   charCount: number;
   threshold: number;
   usage: LlmUsageMetadata;
+  refinement?: LlmRefinementMeta;
 }
 
 export interface AnalyzePatchResult extends ValidationResult {
@@ -209,6 +228,9 @@ export interface AnalyzePatchOptions {
   maxAttempts?: number;
   retryDelayMs?: number;
   requestTimeoutMs?: number;
+  enableSecondPassRefinement?: boolean;
+  refinementMaxAttempts?: number;
+  refinementTimeoutMs?: number;
 }
 
 interface OpenRouterChatResponse {
@@ -368,6 +390,266 @@ function isTimeoutError(err: unknown): boolean {
 function sleep(ms: number): Promise<void> {
   if (ms <= 0) return Promise.resolve();
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+interface RawRefinementEntry {
+  id?: unknown;
+  categories?: unknown;
+  baseScore?: unknown;
+  warnings?: unknown;
+  changeType?: unknown;
+  diff_from_prev?: unknown;
+}
+
+interface RefinementPassResult {
+  patch: PatchSummary;
+  notes: string[];
+  meta: LlmRefinementMeta;
+}
+
+function buildUsageMetadata(
+  usage: OpenRouterChatResponse["usage"],
+): LlmUsageMetadata {
+  const reasoningTokens = usage?.completion_tokens_details?.reasoning_tokens;
+  return {
+    ...(usage?.prompt_tokens !== undefined
+      ? { promptTokenCount: usage.prompt_tokens }
+      : {}),
+    ...(usage?.completion_tokens !== undefined
+      ? { candidatesTokenCount: usage.completion_tokens }
+      : {}),
+    ...(reasoningTokens !== undefined
+      ? { thoughtsTokenCount: reasoningTokens }
+      : {}),
+    ...(usage?.total_tokens !== undefined
+      ? { totalTokenCount: usage.total_tokens }
+      : {}),
+  };
+}
+
+async function refinePatchClassificationWithOpenRouter(params: {
+  basePatch: PatchSummary;
+  apiKey: string;
+  model: string;
+  freeOnly: boolean;
+  fetchFn: typeof fetch;
+  maxAttempts: number;
+  retryDelayMs: number;
+  requestTimeoutMs: number;
+}): Promise<RefinementPassResult> {
+  const baseUserPrompt = buildRefinementUserPrompt(params.basePatch);
+  let useStrictSchema = true;
+  let lastError: Error | null = null;
+
+  for (let attempt = 1; attempt <= params.maxAttempts; attempt++) {
+    const startedAt = Date.now();
+    const formatLabel = useStrictSchema ? "json_schema" : "json_object";
+    console.log(
+      `[openrouter:pass2] 시도 ${attempt}/${params.maxAttempts} 요청 (model=${params.model}, format=${formatLabel}, timeout=${Math.round(params.requestTimeoutMs / 1000)}s)`,
+    );
+
+    const activeUserPrompt = useStrictSchema
+      ? baseUserPrompt
+      : `${baseUserPrompt}\n\n[출력 형식]\n반드시 아래 JSON Schema를 정확히 따르는 순수 JSON 객체만 출력하세요(설명·마크다운 코드블록 금지).\n${JSON.stringify(PATCH_REFINEMENT_JSON_SCHEMA)}`;
+
+    const payload: Record<string, unknown> = {
+      model: params.model,
+      messages: [
+        { role: "system", content: REFINEMENT_SYSTEM_PROMPT },
+        { role: "user", content: activeUserPrompt },
+      ],
+      temperature: 0.1,
+      reasoning: { effort: "low" },
+      response_format: useStrictSchema
+        ? {
+            type: "json_schema",
+            json_schema: {
+              name: "maple_patch_refinement",
+              strict: true,
+              schema: PATCH_REFINEMENT_JSON_SCHEMA,
+            },
+          }
+        : { type: "json_object" },
+      plugins: [{ id: "response-healing" }],
+      provider: params.freeOnly
+        ? {
+            sort: "throughput",
+            max_price: { prompt: 0, completion: 0 },
+          }
+        : {
+            sort: "throughput",
+          },
+    };
+
+    try {
+      const response = await params.fetchFn(OPENROUTER_API_URL, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${params.apiKey}`,
+          "Content-Type": "application/json",
+          "HTTP-Referer": "https://maplepatch.yunyun.page",
+          "X-Title": "maple-patch-core",
+        },
+        body: JSON.stringify(payload),
+        ...(params.requestTimeoutMs > 0
+          ? { signal: AbortSignal.timeout(params.requestTimeoutMs) }
+          : {}),
+      });
+
+      if (!response.ok) {
+        const errText = await response.text().catch(() => "");
+        if (
+          useStrictSchema &&
+          isSchemaIncompatibilityError(response.status, errText)
+        ) {
+          useStrictSchema = false;
+        }
+        lastError = new Error(
+          `OpenRouter 2차 보정 API 오류 (HTTP ${response.status}): ${errText || response.statusText}`,
+        );
+        console.warn(
+          `[openrouter:pass2] 시도 ${attempt}/${params.maxAttempts} 실패: ${lastError.message}`,
+        );
+        if (attempt < params.maxAttempts) {
+          await sleep(params.retryDelayMs * attempt);
+          continue;
+        }
+        throw lastError;
+      }
+
+      const data = (await response.json()) as OpenRouterChatResponse;
+      if (data.error?.message) {
+        lastError = new Error(`OpenRouter 2차 보정 응답 오류: ${data.error.message}`);
+        console.warn(
+          `[openrouter:pass2] 시도 ${attempt}/${params.maxAttempts} 실패: ${lastError.message}`,
+        );
+        if (attempt < params.maxAttempts) {
+          await sleep(params.retryDelayMs * attempt);
+          continue;
+        }
+        throw lastError;
+      }
+
+      const rawText = extractOpenRouterText(data.choices?.[0]?.message?.content);
+      if (!rawText) {
+        lastError = new Error(
+          `OpenRouter 2차 보정 응답이 비어 있습니다 (model=${data.model ?? params.model}).`,
+        );
+        console.warn(
+          `[openrouter:pass2] 시도 ${attempt}/${params.maxAttempts} 실패: ${lastError.message}`,
+        );
+        if (attempt < params.maxAttempts) {
+          await sleep(params.retryDelayMs * attempt);
+          continue;
+        }
+        throw lastError;
+      }
+
+      const parsed = JSON.parse(stripJsonCodeFences(rawText)) as {
+        refinements?: unknown;
+      };
+      if (!parsed || !Array.isArray(parsed.refinements)) {
+        throw new Error("2차 보정 응답에 refinements 배열이 없습니다.");
+      }
+
+      const refinementById = new Map<string, RawRefinementEntry>();
+      for (const entry of parsed.refinements) {
+        if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+        const rec = entry as RawRefinementEntry;
+        if (typeof rec.id === "string" && rec.id.trim()) {
+          refinementById.set(rec.id.trim(), rec);
+        }
+      }
+
+      let refinedItemCount = 0;
+      const mergedItems = params.basePatch.items.map((item) => {
+        const ref = refinementById.get(item.id);
+        if (!ref) return item;
+        refinedItemCount++;
+
+        const next: Record<string, unknown> = { ...item };
+        if (Array.isArray(ref.categories) && ref.categories.length > 0) {
+          next.categories = ref.categories;
+        }
+        if (
+          typeof ref.baseScore === "number" ||
+          typeof ref.baseScore === "string"
+        ) {
+          next.baseScore = ref.baseScore;
+        }
+        if (Array.isArray(ref.warnings)) {
+          next.warnings = ref.warnings;
+        }
+        if (ref.changeType === null) {
+          delete next.changeType;
+        } else if (typeof ref.changeType === "string") {
+          next.changeType = ref.changeType;
+        }
+        if (ref.diff_from_prev !== undefined) {
+          next.diff_from_prev = ref.diff_from_prev;
+        }
+        return next;
+      });
+
+      const mergedRaw = {
+        ...params.basePatch,
+        items: mergedItems,
+      };
+      const revalidated = validateAndNormalizePatch(mergedRaw);
+      const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(1);
+      console.log(
+        `[openrouter:pass2] 시도 ${attempt}/${params.maxAttempts} 성공 (${elapsedSec}s, model=${data.model ?? params.model}, refined=${refinedItemCount}/${params.basePatch.items.length})`,
+      );
+
+      return {
+        patch: {
+          ...revalidated.patch,
+          id: params.basePatch.id,
+          version: params.basePatch.version,
+          server: params.basePatch.server,
+          sourceUrl: params.basePatch.sourceUrl,
+          publishedAt: params.basePatch.publishedAt,
+          updatedAt: params.basePatch.updatedAt,
+          previousVersionId: params.basePatch.previousVersionId,
+        },
+        notes: revalidated.notes,
+        meta: {
+          enabled: true,
+          applied: true,
+          requestedModel: params.model,
+          modelVersion: typeof data.model === "string" ? data.model : null,
+          upstreamProvider:
+            typeof data.provider === "string" ? data.provider : null,
+          cost: typeof data.usage?.cost === "number" ? data.usage.cost : null,
+          refinedItemCount,
+          usage: buildUsageMetadata(data.usage),
+        },
+      };
+    } catch (err) {
+      if (isTimeoutError(err)) {
+        lastError = new Error(
+          `OpenRouter 2차 보정 타임아웃 (${Math.round(params.requestTimeoutMs / 1000)}s 초과, format=${formatLabel})`,
+        );
+      } else {
+        lastError = err instanceof Error ? err : new Error(String(err));
+      }
+      if (useStrictSchema) {
+        useStrictSchema = false;
+      }
+      console.warn(
+        `[openrouter:pass2] 시도 ${attempt}/${params.maxAttempts} 예외: ${lastError.message}`,
+      );
+      if (attempt < params.maxAttempts) {
+        await sleep(params.retryDelayMs * attempt);
+        continue;
+      }
+    }
+  }
+
+  throw (
+    lastError ??
+    new Error("OpenRouter 2차 AI 규칙 보정에 실패했습니다.")
+  );
 }
 
 export async function analyzePatchWithOpenRouter(
@@ -593,8 +875,6 @@ export async function analyzePatchWithOpenRouter(
       };
 
       const usage = data.usage;
-      const reasoningTokens = usage?.completion_tokens_details?.reasoning_tokens;
-
       const llm: LlmExecutionMeta = {
         provider: "openrouter",
         requestedModel: selection.model,
@@ -608,21 +888,75 @@ export async function analyzePatchWithOpenRouter(
           : `${selection.reason} (json_object 폴백)`,
         charCount: selection.charCount,
         threshold: selection.threshold,
-        usage: {
-          ...(usage?.prompt_tokens !== undefined
-            ? { promptTokenCount: usage.prompt_tokens }
-            : {}),
-          ...(usage?.completion_tokens !== undefined
-            ? { candidatesTokenCount: usage.completion_tokens }
-            : {}),
-          ...(reasoningTokens !== undefined
-            ? { thoughtsTokenCount: reasoningTokens }
-            : {}),
-          ...(usage?.total_tokens !== undefined
-            ? { totalTokenCount: usage.total_tokens }
-            : {}),
-        },
+        usage: buildUsageMetadata(usage),
       };
+
+      const enableRefinement =
+        options.enableSecondPassRefinement ??
+        (process.env.OPENROUTER_ENABLE_REFINEMENT?.trim().toLowerCase() !==
+          "false");
+
+      if (enableRefinement && authoritativePatch.items.length > 0) {
+        const refinementMaxAttempts = Math.max(
+          1,
+          Math.floor(
+            options.refinementMaxAttempts ??
+              DEFAULT_OPENROUTER_REFINEMENT_MAX_ATTEMPTS,
+          ),
+        );
+        const refinementTimeoutMs = Math.max(
+          0,
+          Math.floor(
+            options.refinementTimeoutMs ??
+              Math.min(
+                requestTimeoutMs || DEFAULT_OPENROUTER_REFINEMENT_TIMEOUT_MS,
+                DEFAULT_OPENROUTER_REFINEMENT_TIMEOUT_MS,
+              ),
+          ),
+        );
+        try {
+          const refined = await refinePatchClassificationWithOpenRouter({
+            basePatch: authoritativePatch,
+            apiKey,
+            model: selection.model,
+            freeOnly,
+            fetchFn,
+            maxAttempts: refinementMaxAttempts,
+            retryDelayMs,
+            requestTimeoutMs: refinementTimeoutMs,
+          });
+          return {
+            patch: refined.patch,
+            notes: [...validated.notes, ...refined.notes],
+            llm: {
+              ...llm,
+              refinement: refined.meta,
+            },
+          };
+        } catch (refineErr) {
+          const fallbackReason =
+            refineErr instanceof Error ? refineErr.message : String(refineErr);
+          console.warn(
+            `[openrouter:pass2] 2차 AI 규칙 보정 실패 — 1차 결과 유지: ${fallbackReason}`,
+          );
+          return {
+            patch: authoritativePatch,
+            notes: validated.notes,
+            llm: {
+              ...llm,
+              refinement: {
+                enabled: true,
+                applied: false,
+                requestedModel: selection.model,
+                modelVersion: null,
+                refinedItemCount: 0,
+                fallbackReason,
+                usage: {},
+              },
+            },
+          };
+        }
+      }
 
       return {
         patch: authoritativePatch,
