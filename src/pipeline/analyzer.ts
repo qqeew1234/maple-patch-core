@@ -19,14 +19,29 @@ export const GEMINI_ANALYZER_DISABLED = true;
 export const OPENROUTER_API_URL =
   "https://openrouter.ai/api/v1/chat/completions";
 export const DEFAULT_OPENROUTER_MODEL = "openrouter/free";
-export const DEFAULT_OPENROUTER_MAX_ATTEMPTS = 3;
+export const DEFAULT_OPENROUTER_FALLBACK_MODELS = [
+  "stealth/tinsel-alpha",
+  "nvidia/nemotron-3-ultra-550b-a55b:free",
+  "nvidia/nemotron-3.5-super-vl:free",
+  DEFAULT_OPENROUTER_MODEL,
+] as const;
+export const KNOWN_FREE_OPENROUTER_MODELS = new Set<string>([
+  "stealth/tinsel-alpha",
+]);
+export const DEFAULT_OPENROUTER_ATTEMPTS_PER_MODEL = 2;
+export const DEFAULT_OPENROUTER_MAX_ATTEMPTS =
+  DEFAULT_OPENROUTER_FALLBACK_MODELS.length *
+  DEFAULT_OPENROUTER_ATTEMPTS_PER_MODEL;
 export const DEFAULT_OPENROUTER_RETRY_DELAY_MS = 3_000;
 export const DEFAULT_OPENROUTER_RATE_LIMIT_DELAY_MS = 15_000;
 export const DEFAULT_OPENROUTER_MIN_REQUEST_INTERVAL_MS = 3_500;
 export const DEFAULT_OPENROUTER_FIRST_TOKEN_TIMEOUT_MS = 45_000;
 export const DEFAULT_OPENROUTER_IDLE_TIMEOUT_MS = 45_000;
 export const DEFAULT_OPENROUTER_REQUEST_TIMEOUT_MS = 600_000;
-export const DEFAULT_OPENROUTER_REFINEMENT_MAX_ATTEMPTS = 2;
+export const DEFAULT_OPENROUTER_REFINEMENT_ATTEMPTS_PER_MODEL = 2;
+export const DEFAULT_OPENROUTER_REFINEMENT_MAX_ATTEMPTS =
+  DEFAULT_OPENROUTER_FALLBACK_MODELS.length *
+  DEFAULT_OPENROUTER_REFINEMENT_ATTEMPTS_PER_MODEL;
 export const DEFAULT_OPENROUTER_REFINEMENT_TIMEOUT_MS = 300_000;
 export const DEFAULT_OPENROUTER_TOTAL_BUDGET_MS = 1_200_000;
 
@@ -38,6 +53,7 @@ export type ModelSelectionTier = "main" | "lite" | "override" | "free-auto";
 
 export interface ModelSelectionResult {
   model: string;
+  models?: string[];
   tier: ModelSelectionTier;
   reason: string;
   charCount: number;
@@ -55,6 +71,7 @@ export interface LlmRefinementMeta {
   enabled: boolean;
   applied: boolean;
   requestedModel: string;
+  attemptedModels?: string[];
   modelVersion: string | null;
   upstreamProvider?: string | null;
   cost?: number | null;
@@ -66,6 +83,7 @@ export interface LlmRefinementMeta {
 export interface LlmExecutionMeta {
   provider?: LlmProvider;
   requestedModel: string;
+  attemptedModels?: string[];
   modelVersion: string | null;
   upstreamProvider?: string | null;
   cost?: number | null;
@@ -156,15 +174,39 @@ export function selectGeminiModel(
 
 export function isOpenRouterFreeModel(model: string): boolean {
   const normalized = model.trim();
-  return normalized === DEFAULT_OPENROUTER_MODEL || normalized.endsWith(":free");
+  return (
+    normalized === DEFAULT_OPENROUTER_MODEL ||
+    normalized.endsWith(":free") ||
+    KNOWN_FREE_OPENROUTER_MODELS.has(normalized)
+  );
 }
 
 export interface SelectOpenRouterModelOptions {
   rawText: string;
   modelOverride?: string;
+  modelsOverride?: string[];
   defaultModel?: string;
   freeOnly?: boolean;
   env?: Record<string, string | undefined>;
+}
+
+function dedupeModelsWithAutoLast(candidates: string[]): string[] {
+  const seen = new Set<string>();
+  const nonAuto: string[] = [];
+  let hasAuto = false;
+
+  for (const raw of candidates) {
+    const m = raw.trim();
+    if (!m || seen.has(m)) continue;
+    seen.add(m);
+    if (m === DEFAULT_OPENROUTER_MODEL) {
+      hasAuto = true;
+    } else {
+      nonAuto.push(m);
+    }
+  }
+
+  return hasAuto ? [...nonAuto, DEFAULT_OPENROUTER_MODEL] : nonAuto;
 }
 
 export function selectOpenRouterModel(
@@ -176,38 +218,80 @@ export function selectOpenRouterModel(
     (env.OPENROUTER_FREE_ONLY?.trim().toLowerCase() !== "false");
 
   const override = options.modelOverride?.trim();
-  const model =
-    override ||
-    options.defaultModel?.trim() ||
-    env.OPENROUTER_MODEL?.trim() ||
-    DEFAULT_OPENROUTER_MODEL;
+  const envModelsRaw = env.OPENROUTER_MODELS?.trim();
+  const envModels = envModelsRaw
+    ? envModelsRaw
+        .split(",")
+        .map((m) => m.trim())
+        .filter(Boolean)
+    : [];
+  const envSingleModel = env.OPENROUTER_MODEL?.trim();
+  const explicitDefault = options.defaultModel?.trim();
 
-  if (freeOnly && !isOpenRouterFreeModel(model)) {
-    throw new Error(
-      `무료 전용 모드에서는 'openrouter/free' 또는 ':free' 모델만 호출할 수 있습니다. (요청 모델: ${model}; 참고: 'openrouter/auto'는 유료 모델 풀 전용입니다)`,
-    );
+  let models: string[];
+  if (options.modelsOverride && options.modelsOverride.length > 0) {
+    models = dedupeModelsWithAutoLast(options.modelsOverride);
+  } else if (override) {
+    models =
+      override === DEFAULT_OPENROUTER_MODEL
+        ? [DEFAULT_OPENROUTER_MODEL]
+        : dedupeModelsWithAutoLast([
+            override,
+            ...DEFAULT_OPENROUTER_FALLBACK_MODELS,
+          ]);
+  } else if (envModels.length > 0) {
+    models = dedupeModelsWithAutoLast([...envModels, DEFAULT_OPENROUTER_MODEL]);
+  } else if (explicitDefault && explicitDefault !== DEFAULT_OPENROUTER_MODEL) {
+    models = dedupeModelsWithAutoLast([
+      explicitDefault,
+      ...DEFAULT_OPENROUTER_FALLBACK_MODELS,
+    ]);
+  } else if (envSingleModel && envSingleModel !== DEFAULT_OPENROUTER_MODEL) {
+    models = dedupeModelsWithAutoLast([
+      envSingleModel,
+      ...DEFAULT_OPENROUTER_FALLBACK_MODELS,
+    ]);
+  } else {
+    models = [...DEFAULT_OPENROUTER_FALLBACK_MODELS];
   }
 
+  if (models.length === 0) {
+    models = [...DEFAULT_OPENROUTER_FALLBACK_MODELS];
+  }
+
+  if (freeOnly) {
+    for (const m of models) {
+      if (!isOpenRouterFreeModel(m)) {
+        throw new Error(
+          `무료 전용 모드에서는 무료 허용 모델(':free', 'stealth/tinsel-alpha', 'openrouter/free')만 호출할 수 있습니다. (요청 모델: ${m}; 참고: 'openrouter/auto'는 유료 모델 풀 전용입니다)`,
+        );
+      }
+    }
+  }
+
+  const primaryModel = models[0];
   const charCount = options.rawText.trim().length;
 
-  if (override) {
+  if (override || (options.modelsOverride && options.modelsOverride.length > 0)) {
     return {
-      model,
+      model: primaryModel,
+      models,
       tier: "override",
       reason: freeOnly
-        ? "CLI/옵션으로 무료 모델 직접 지정 (max_price=0)"
-        : "CLI/옵션으로 OpenRouter 모델 직접 지정",
+        ? `CLI/옵션으로 무료 모델 우선순위 지정 (${models.length}단계 폴백, max_price=0)`
+        : `CLI/옵션으로 OpenRouter 모델 지정 (${models.length}단계 폴백)`,
       charCount,
       threshold: 0,
     };
   }
 
   return {
-    model,
+    model: primaryModel,
+    models,
     tier: "free-auto",
     reason: freeOnly
-      ? "OpenRouter 무료 모델 자동 라우팅 (max_price=0)"
-      : "OpenRouter 자동 라우팅",
+      ? `OpenRouter 무료 모델 우선순위 폴백 (${models.length}단계, 최종 openrouter/free, max_price=0)`
+      : `OpenRouter 우선순위 폴백 (${models.length}단계)`,
     charCount,
     threshold: 0,
   };
@@ -226,11 +310,13 @@ export interface AnalyzePatchOptions {
   revisionNotes?: string[];
   apiKey?: string;
   model?: string;
+  models?: string[];
   provider?: LlmProvider;
   freeOnly?: boolean;
   enableDisabledGemini?: boolean;
   fetchImpl?: typeof fetch;
   maxAttempts?: number;
+  attemptsPerModel?: number;
   retryDelayMs?: number;
   rateLimitDelayMs?: number;
   minRequestIntervalMs?: number;
@@ -241,6 +327,7 @@ export interface AnalyzePatchOptions {
   enableStreaming?: boolean;
   enableSecondPassRefinement?: boolean;
   refinementMaxAttempts?: number;
+  refinementAttemptsPerModel?: number;
   refinementTimeoutMs?: number;
 }
 
@@ -471,11 +558,22 @@ function stripNullOptionalFields(raw: unknown): unknown {
   return root;
 }
 
+type ResponseFormatMode = "json_schema" | "json_object" | "none";
+
 function isSchemaIncompatibilityError(status: number, bodyText: string): boolean {
   if (status !== 400 && status !== 404) return false;
-  return /structured_outputs|json_schema|response_format|No endpoints found/i.test(
-    bodyText,
-  );
+  return /structured_outputs|json_schema|response_format/i.test(bodyText);
+}
+
+function isModelUnavailableError(status: number, bodyText: string): boolean {
+  if (isSchemaIncompatibilityError(status, bodyText)) return false;
+  if (status === 402 || status === 404 || status === 410) return true;
+  if (status === 400) {
+    return /not a valid model|unknown model|model.*not found|deprecated|unavailable|no endpoints found|max_price/i.test(
+      bodyText,
+    );
+  }
+  return false;
 }
 
 function isTimeoutError(err: unknown): boolean {
@@ -864,18 +962,27 @@ async function fetchOpenRouterCompletion(params: {
 
 interface ExecuteOpenRouterJsonResult {
   parsedJson: unknown;
+  requestedModel: string;
   model: string | null;
   provider: string | null;
   usage: LlmUsageMetadata;
   cost: number | null;
   usedStrictSchema: boolean;
+  attemptedModels: string[];
+  failedModels: string[];
   elapsedSec: string;
   attempt: number;
 }
 
+function nextFormatMode(mode: ResponseFormatMode): ResponseFormatMode | null {
+  if (mode === "json_schema") return "json_object";
+  if (mode === "json_object") return "none";
+  return null;
+}
+
 async function executeOpenRouterJsonRequest(params: {
   apiKey: string;
-  model: string;
+  models: string[];
   freeOnly: boolean;
   fetchFn: typeof fetch;
   rateLimiter: OpenRouterRateLimiter;
@@ -884,7 +991,8 @@ async function executeOpenRouterJsonRequest(params: {
   schemaName: string;
   jsonSchema: Record<string, unknown>;
   temperature: number;
-  maxAttempts: number;
+  attemptsPerModel: number;
+  maxTotalAttempts: number;
   retryDelayMs: number;
   rateLimitDelayMs: number;
   requestTimeoutMs: number;
@@ -893,207 +1001,305 @@ async function executeOpenRouterJsonRequest(params: {
   enableStreaming: boolean;
   logPrefix: string;
 }): Promise<ExecuteOpenRouterJsonResult> {
-  let useStrictSchema = true;
+  const attemptedModels: string[] = [];
+  const failedModels: string[] = [];
+  let totalAttempts = 0;
   let lastError: Error | null = null;
 
-  for (let attempt = 1; attempt <= params.maxAttempts; attempt++) {
-    await params.rateLimiter.waitTurn();
+  for (let modelIdx = 0; modelIdx < params.models.length; modelIdx++) {
+    if (totalAttempts >= params.maxTotalAttempts) break;
 
-    const startedAt = Date.now();
-    const formatLabel = useStrictSchema ? "json_schema" : "json_object";
-    const modeLabel = params.enableStreaming ? "stream" : "sync";
-    console.log(
-      `[${params.logPrefix}] 시도 ${attempt}/${params.maxAttempts} 요청 (model=${params.model}, format=${formatLabel}, mode=${modeLabel}, ttft=${Math.round(params.firstTokenTimeoutMs / 1000)}s, idle=${Math.round(params.idleTimeoutMs / 1000)}s, max=${Math.round(params.requestTimeoutMs / 1000)}s)`,
-    );
+    const activeModel = params.models[modelIdx];
+    const hasNextModel = modelIdx < params.models.length - 1;
+    if (!attemptedModels.includes(activeModel)) {
+      attemptedModels.push(activeModel);
+    }
 
-    const activeUserPrompt = useStrictSchema
-      ? params.baseUserPrompt
-      : `${params.baseUserPrompt}\n\n[출력 형식]\n반드시 아래 JSON Schema를 정확히 따르는 순수 JSON 객체만 출력하세요(설명·마크다운 코드블록 금지).\n${JSON.stringify(params.jsonSchema)}`;
+    let formatMode: ResponseFormatMode = "json_schema";
+    let transientAttempt = 0;
+    let schemaDowngrades = 0;
 
-    const payload: Record<string, unknown> = {
-      model: params.model,
-      messages: [
-        { role: "system", content: params.systemPrompt },
-        { role: "user", content: activeUserPrompt },
-      ],
-      temperature: params.temperature,
-      reasoning: { effort: "low" },
-      response_format: useStrictSchema
-        ? {
-            type: "json_schema",
-            json_schema: {
-              name: params.schemaName,
-              strict: true,
-              schema: params.jsonSchema,
-            },
-          }
-        : { type: "json_object" },
-      ...(params.enableStreaming
-        ? {
-            stream: true,
-            stream_options: { include_usage: true },
-          }
-        : {
-            plugins: [{ id: "response-healing" }],
-          }),
-      provider: params.freeOnly
-        ? {
-            sort: "throughput",
-            max_price: { prompt: 0, completion: 0 },
-          }
-        : {
-            sort: "throughput",
-          },
-    };
+    while (
+      transientAttempt < params.attemptsPerModel &&
+      totalAttempts < params.maxTotalAttempts
+    ) {
+      totalAttempts++;
+      await params.rateLimiter.waitTurn();
 
-    try {
-      const outcome = await fetchOpenRouterCompletion({
-        fetchFn: params.fetchFn,
-        apiKey: params.apiKey,
-        payload,
-        requestTimeoutMs: params.requestTimeoutMs,
-        firstTokenTimeoutMs: params.firstTokenTimeoutMs,
-        idleTimeoutMs: params.idleTimeoutMs,
-        logPrefix: params.logPrefix,
-      });
-
-      if (!outcome.ok) {
-        if (outcome.status === 401 || outcome.status === 403) {
-          throw new Error(
-            `OpenRouter 인증 실패 (HTTP ${outcome.status}): ${outcome.errText || outcome.statusText}`,
-          );
-        }
-
-        if (outcome.status === 429) {
-          const headerDelay = parseRetryAfterMs(outcome.headers);
-          const backoffMs =
-            headerDelay ?? params.rateLimitDelayMs * attempt;
-          params.rateLimiter.backoff(backoffMs);
-          lastError = new Error(
-            `OpenRouter 레이트 리밋 (HTTP 429): ${outcome.errText || outcome.statusText}`,
-          );
-          console.warn(
-            `[${params.logPrefix}] 시도 ${attempt}/${params.maxAttempts} 429 백오프 (${Math.round(backoffMs / 1000)}s 대기): ${lastError.message}`,
-          );
-          if (attempt < params.maxAttempts) {
-            await sleep(backoffMs);
-            continue;
-          }
-          throw lastError;
-        }
-
-        if (
-          useStrictSchema &&
-          isSchemaIncompatibilityError(outcome.status, outcome.errText)
-        ) {
-          useStrictSchema = false;
-          lastError = new Error(
-            `OpenRouter json_schema 미지원 응답 (HTTP ${outcome.status}): ${outcome.errText || outcome.statusText}`,
-          );
-          console.warn(
-            `[${params.logPrefix}] 시도 ${attempt}/${params.maxAttempts} 실패 (json_object 폴백 전환): ${lastError.message}`,
-          );
-          if (attempt < params.maxAttempts) {
-            await sleep(params.retryDelayMs * attempt);
-            continue;
-          }
-          throw lastError;
-        }
-
-        lastError = new Error(
-          `OpenRouter API 오류 (HTTP ${outcome.status}): ${outcome.errText || outcome.statusText}`,
-        );
-        console.warn(
-          `[${params.logPrefix}] 시도 ${attempt}/${params.maxAttempts} 실패: ${lastError.message}`,
-        );
-        if (attempt < params.maxAttempts) {
-          await sleep(params.retryDelayMs * attempt);
-          continue;
-        }
-        throw lastError;
-      }
-
-      if (!outcome.content) {
-        lastError = new Error(
-          `OpenRouter 응답이 비어 있습니다 (model=${outcome.model ?? params.model}, finish_reason=${outcome.finishReason ?? "unknown"}).`,
-        );
-        console.warn(
-          `[${params.logPrefix}] 시도 ${attempt}/${params.maxAttempts} 실패: ${lastError.message}`,
-        );
-        if (attempt < params.maxAttempts) {
-          await sleep(params.retryDelayMs * attempt);
-          continue;
-        }
-        throw lastError;
-      }
-
-      let parsedJson: unknown;
-      try {
-        parsedJson = parseJsonObjectFromLlmText(outcome.content);
-      } catch (err) {
-        const reason = err instanceof Error ? err.message : String(err);
-        const truncNote =
-          outcome.finishReason === "length"
-            ? " (출력 토큰 한도 도달로 JSON 절단)"
-            : "";
-        lastError = new Error(
-          `OpenRouter JSON 응답 파싱 실패${truncNote}: ${reason}`,
-        );
-        if (useStrictSchema) {
-          useStrictSchema = false;
-        }
-        console.warn(
-          `[${params.logPrefix}] 시도 ${attempt}/${params.maxAttempts} 실패: ${lastError.message}`,
-        );
-        if (attempt < params.maxAttempts) {
-          await sleep(params.retryDelayMs * attempt);
-          continue;
-        }
-        throw lastError;
-      }
-
-      return {
-        parsedJson,
-        model: outcome.model,
-        provider: outcome.provider,
-        usage: buildUsageMetadata(outcome.usage),
-        cost:
-          typeof outcome.usage?.cost === "number" ? outcome.usage.cost : null,
-        usedStrictSchema: useStrictSchema,
-        elapsedSec: ((Date.now() - startedAt) / 1000).toFixed(1),
-        attempt,
-      };
-    } catch (err) {
-      if (
-        err instanceof Error &&
-        /^OpenRouter 인증 실패/.test(err.message)
-      ) {
-        throw err;
-      }
-      if (err instanceof OpenRouterTimeoutError) {
-        lastError = new Error(`${err.message} (format=${formatLabel})`);
-        if (useStrictSchema) {
-          useStrictSchema = false;
-        }
-      } else if (isTimeoutError(err)) {
-        lastError = new Error(
-          `OpenRouter 요청 타임아웃 (${Math.round(params.requestTimeoutMs / 1000)}s 초과, format=${formatLabel})`,
-        );
-        if (useStrictSchema) {
-          useStrictSchema = false;
-        }
-      } else {
-        lastError = err instanceof Error ? err : new Error(String(err));
-        if (useStrictSchema) {
-          useStrictSchema = false;
-        }
-      }
-      console.warn(
-        `[${params.logPrefix}] 시도 ${attempt}/${params.maxAttempts} 예외: ${lastError.message}`,
+      const startedAt = Date.now();
+      const modeLabel = params.enableStreaming ? "stream" : "sync";
+      const displayAttempt = transientAttempt + 1;
+      console.log(
+        `[${params.logPrefix}] 모델 ${modelIdx + 1}/${params.models.length} (${activeModel}) 시도 ${displayAttempt}/${params.attemptsPerModel} 요청 (format=${formatMode}, mode=${modeLabel}, ttft=${Math.round(params.firstTokenTimeoutMs / 1000)}s, idle=${Math.round(params.idleTimeoutMs / 1000)}s, max=${Math.round(params.requestTimeoutMs / 1000)}s)`,
       );
-      if (attempt < params.maxAttempts) {
-        await sleep(params.retryDelayMs * attempt);
-        continue;
+
+      const activeUserPrompt =
+        formatMode === "json_schema"
+          ? params.baseUserPrompt
+          : `${params.baseUserPrompt}\n\n[출력 형식]\n반드시 아래 JSON Schema를 정확히 따르는 순수 JSON 객체만 출력하세요(설명·마크다운 코드블록 금지).\n${JSON.stringify(params.jsonSchema)}`;
+
+      const responseFormatPayload =
+        formatMode === "json_schema"
+          ? {
+              response_format: {
+                type: "json_schema",
+                json_schema: {
+                  name: params.schemaName,
+                  strict: true,
+                  schema: params.jsonSchema,
+                },
+              },
+            }
+          : formatMode === "json_object"
+            ? { response_format: { type: "json_object" } }
+            : {};
+
+      const payload: Record<string, unknown> = {
+        model: activeModel,
+        messages: [
+          { role: "system", content: params.systemPrompt },
+          { role: "user", content: activeUserPrompt },
+        ],
+        temperature: params.temperature,
+        reasoning: { effort: "low" },
+        ...responseFormatPayload,
+        ...(params.enableStreaming
+          ? {
+              stream: true,
+              stream_options: { include_usage: true },
+            }
+          : {
+              plugins: [{ id: "response-healing" }],
+            }),
+        provider: params.freeOnly
+          ? {
+              sort: "throughput",
+              max_price: { prompt: 0, completion: 0 },
+            }
+          : {
+              sort: "throughput",
+            },
+      };
+
+      try {
+        const outcome = await fetchOpenRouterCompletion({
+          fetchFn: params.fetchFn,
+          apiKey: params.apiKey,
+          payload,
+          requestTimeoutMs: params.requestTimeoutMs,
+          firstTokenTimeoutMs: params.firstTokenTimeoutMs,
+          idleTimeoutMs: params.idleTimeoutMs,
+          logPrefix: params.logPrefix,
+        });
+
+        if (!outcome.ok) {
+          if (outcome.status === 401 || outcome.status === 403) {
+            throw new Error(
+              `OpenRouter 인증 실패 (HTTP ${outcome.status}): ${outcome.errText || outcome.statusText}`,
+            );
+          }
+
+          if (isSchemaIncompatibilityError(outcome.status, outcome.errText)) {
+            const downgraded = nextFormatMode(formatMode);
+            lastError = new Error(
+              `OpenRouter ${formatMode} 미지원 응답 (HTTP ${outcome.status}, model=${activeModel}): ${outcome.errText || outcome.statusText}`,
+            );
+            if (downgraded && schemaDowngrades < 2 && totalAttempts < params.maxTotalAttempts) {
+              formatMode = downgraded;
+              schemaDowngrades++;
+              console.warn(
+                `[${params.logPrefix}] ${activeModel} 포맷 폴백 (${downgraded} 전환): ${lastError.message}`,
+              );
+              continue;
+            }
+            if (!failedModels.includes(activeModel)) failedModels.push(activeModel);
+            console.warn(
+              `[${params.logPrefix}] ${activeModel} 스키마 포맷 모두 미지원${hasNextModel ? " → 다음 우선순위 모델로 폴백" : ""}: ${lastError.message}`,
+            );
+            break;
+          }
+
+          if (isModelUnavailableError(outcome.status, outcome.errText)) {
+            lastError = new Error(
+              `OpenRouter 모델 사용 불가 (HTTP ${outcome.status}, model=${activeModel}): ${outcome.errText || outcome.statusText}`,
+            );
+            if (!failedModels.includes(activeModel)) failedModels.push(activeModel);
+            console.warn(
+              `[${params.logPrefix}] ${activeModel} 작동 불가/만료 감지${hasNextModel ? " → 재시도 없이 다음 우선순위 모델로 즉시 폴백" : ""}: ${lastError.message}`,
+            );
+            break;
+          }
+
+          transientAttempt++;
+
+          if (outcome.status === 429) {
+            const headerDelay = parseRetryAfterMs(outcome.headers);
+            const backoffMs =
+              headerDelay ?? params.rateLimitDelayMs * transientAttempt;
+            params.rateLimiter.backoff(backoffMs);
+            lastError = new Error(
+              `OpenRouter 레이트 리밋 (HTTP 429, model=${activeModel}): ${outcome.errText || outcome.statusText}`,
+            );
+            console.warn(
+              `[${params.logPrefix}] ${activeModel} 시도 ${transientAttempt}/${params.attemptsPerModel} 429 백오프 (${Math.round(backoffMs / 1000)}s 대기): ${lastError.message}`,
+            );
+            if (
+              transientAttempt < params.attemptsPerModel &&
+              totalAttempts < params.maxTotalAttempts
+            ) {
+              await sleep(backoffMs);
+              continue;
+            }
+            if (!failedModels.includes(activeModel)) failedModels.push(activeModel);
+            if (hasNextModel && totalAttempts < params.maxTotalAttempts) {
+              console.warn(
+                `[${params.logPrefix}] ${activeModel} 지속 429로 다음 우선순위 모델로 폴백합니다.`,
+              );
+              await sleep(Math.min(backoffMs, params.retryDelayMs));
+            }
+            break;
+          }
+
+          lastError = new Error(
+            `OpenRouter API 오류 (HTTP ${outcome.status}, model=${activeModel}): ${outcome.errText || outcome.statusText}`,
+          );
+          console.warn(
+            `[${params.logPrefix}] ${activeModel} 시도 ${transientAttempt}/${params.attemptsPerModel} 실패: ${lastError.message}`,
+          );
+          if (
+            transientAttempt < params.attemptsPerModel &&
+            totalAttempts < params.maxTotalAttempts
+          ) {
+            await sleep(params.retryDelayMs * transientAttempt);
+            continue;
+          }
+          if (!failedModels.includes(activeModel)) failedModels.push(activeModel);
+          if (hasNextModel && totalAttempts < params.maxTotalAttempts) {
+            console.warn(
+              `[${params.logPrefix}] ${activeModel} 연속 실패 → 다음 우선순위 모델로 폴백합니다.`,
+            );
+          }
+          break;
+        }
+
+        if (!outcome.content) {
+          transientAttempt++;
+          lastError = new Error(
+            `OpenRouter 응답이 비어 있습니다 (model=${outcome.model ?? activeModel}, finish_reason=${outcome.finishReason ?? "unknown"}).`,
+          );
+          console.warn(
+            `[${params.logPrefix}] ${activeModel} 시도 ${transientAttempt}/${params.attemptsPerModel} 실패: ${lastError.message}`,
+          );
+          if (
+            transientAttempt < params.attemptsPerModel &&
+            totalAttempts < params.maxTotalAttempts
+          ) {
+            await sleep(params.retryDelayMs * transientAttempt);
+            continue;
+          }
+          if (!failedModels.includes(activeModel)) failedModels.push(activeModel);
+          if (hasNextModel && totalAttempts < params.maxTotalAttempts) {
+            console.warn(
+              `[${params.logPrefix}] ${activeModel} 빈 응답 반복 → 다음 우선순위 모델로 폴백합니다.`,
+            );
+          }
+          break;
+        }
+
+        let parsedJson: unknown;
+        try {
+          parsedJson = parseJsonObjectFromLlmText(outcome.content);
+        } catch (err) {
+          transientAttempt++;
+          const reason = err instanceof Error ? err.message : String(err);
+          const truncNote =
+            outcome.finishReason === "length"
+              ? " (출력 토큰 한도 도달로 JSON 절단)"
+              : "";
+          lastError = new Error(
+            `OpenRouter JSON 응답 파싱 실패${truncNote} (model=${outcome.model ?? activeModel}): ${reason}`,
+          );
+          if (formatMode === "json_schema") {
+            formatMode = "json_object";
+          }
+          console.warn(
+            `[${params.logPrefix}] ${activeModel} 시도 ${transientAttempt}/${params.attemptsPerModel} 실패: ${lastError.message}`,
+          );
+          if (
+            transientAttempt < params.attemptsPerModel &&
+            totalAttempts < params.maxTotalAttempts
+          ) {
+            await sleep(params.retryDelayMs * transientAttempt);
+            continue;
+          }
+          if (!failedModels.includes(activeModel)) failedModels.push(activeModel);
+          if (hasNextModel && totalAttempts < params.maxTotalAttempts) {
+            console.warn(
+              `[${params.logPrefix}] ${activeModel} JSON 파싱 반복 실패 → 다음 우선순위 모델로 폴백합니다.`,
+            );
+          }
+          break;
+        }
+
+        return {
+          parsedJson,
+          requestedModel: activeModel,
+          model: outcome.model,
+          provider: outcome.provider,
+          usage: buildUsageMetadata(outcome.usage),
+          cost:
+            typeof outcome.usage?.cost === "number" ? outcome.usage.cost : null,
+          usedStrictSchema: formatMode === "json_schema",
+          attemptedModels,
+          failedModels,
+          elapsedSec: ((Date.now() - startedAt) / 1000).toFixed(1),
+          attempt: totalAttempts,
+        };
+      } catch (err) {
+        if (
+          err instanceof Error &&
+          /^OpenRouter 인증 실패/.test(err.message)
+        ) {
+          throw err;
+        }
+        transientAttempt++;
+        if (err instanceof OpenRouterTimeoutError) {
+          lastError = new Error(
+            `${err.message} (model=${activeModel}, format=${formatMode})`,
+          );
+          if (formatMode === "json_schema") {
+            formatMode = "json_object";
+          }
+        } else if (isTimeoutError(err)) {
+          lastError = new Error(
+            `OpenRouter 요청 타임아웃 (${Math.round(params.requestTimeoutMs / 1000)}s 초과, model=${activeModel}, format=${formatMode})`,
+          );
+          if (formatMode === "json_schema") {
+            formatMode = "json_object";
+          }
+        } else {
+          lastError = err instanceof Error ? err : new Error(String(err));
+          if (formatMode === "json_schema") {
+            formatMode = "json_object";
+          }
+        }
+        console.warn(
+          `[${params.logPrefix}] ${activeModel} 시도 ${transientAttempt}/${params.attemptsPerModel} 예외: ${lastError.message}`,
+        );
+        if (
+          transientAttempt < params.attemptsPerModel &&
+          totalAttempts < params.maxTotalAttempts
+        ) {
+          await sleep(params.retryDelayMs * transientAttempt);
+          continue;
+        }
+        if (!failedModels.includes(activeModel)) failedModels.push(activeModel);
+        if (hasNextModel && totalAttempts < params.maxTotalAttempts) {
+          console.warn(
+            `[${params.logPrefix}] ${activeModel} 연속 작동 불가 → 다음 우선순위 모델로 폴백합니다.`,
+          );
+        }
+        break;
       }
     }
   }
@@ -1107,11 +1313,12 @@ async function executeOpenRouterJsonRequest(params: {
 async function refinePatchClassificationWithOpenRouter(params: {
   basePatch: PatchSummary;
   apiKey: string;
-  model: string;
+  models: string[];
   freeOnly: boolean;
   fetchFn: typeof fetch;
   rateLimiter: OpenRouterRateLimiter;
-  maxAttempts: number;
+  attemptsPerModel: number;
+  maxTotalAttempts: number;
   retryDelayMs: number;
   rateLimitDelayMs: number;
   requestTimeoutMs: number;
@@ -1122,7 +1329,7 @@ async function refinePatchClassificationWithOpenRouter(params: {
   const baseUserPrompt = buildRefinementUserPrompt(params.basePatch);
   const res = await executeOpenRouterJsonRequest({
     apiKey: params.apiKey,
-    model: params.model,
+    models: params.models,
     freeOnly: params.freeOnly,
     fetchFn: params.fetchFn,
     rateLimiter: params.rateLimiter,
@@ -1131,7 +1338,8 @@ async function refinePatchClassificationWithOpenRouter(params: {
     schemaName: "maple_patch_refinement",
     jsonSchema: PATCH_REFINEMENT_JSON_SCHEMA,
     temperature: 0.1,
-    maxAttempts: params.maxAttempts,
+    attemptsPerModel: params.attemptsPerModel,
+    maxTotalAttempts: params.maxTotalAttempts,
     retryDelayMs: params.retryDelayMs,
     rateLimitDelayMs: params.rateLimitDelayMs,
     requestTimeoutMs: params.requestTimeoutMs,
@@ -1191,7 +1399,7 @@ async function refinePatchClassificationWithOpenRouter(params: {
   };
   const revalidated = validateAndNormalizePatch(mergedRaw);
   console.log(
-    `[openrouter:pass2] 시도 ${res.attempt}/${params.maxAttempts} 성공 (${res.elapsedSec}s, model=${res.model ?? params.model}, refined=${refinedItemCount}/${params.basePatch.items.length})`,
+    `[openrouter:pass2] 성공 (시도 ${res.attempt}, ${res.elapsedSec}s, model=${res.model ?? res.requestedModel}, refined=${refinedItemCount}/${params.basePatch.items.length})`,
   );
 
   return {
@@ -1209,7 +1417,10 @@ async function refinePatchClassificationWithOpenRouter(params: {
     meta: {
       enabled: true,
       applied: true,
-      requestedModel: params.model,
+      requestedModel: res.requestedModel,
+      ...(res.attemptedModels.length > 1
+        ? { attemptedModels: res.attemptedModels }
+        : {}),
       modelVersion: res.model,
       upstreamProvider: res.provider,
       cost: res.cost,
@@ -1237,13 +1448,29 @@ export async function analyzePatchWithOpenRouter(
   const selection = selectOpenRouterModel({
     rawText: options.rawText,
     modelOverride: options.model,
+    modelsOverride: options.models,
     freeOnly,
   });
+  const candidateModels =
+    selection.models && selection.models.length > 0
+      ? selection.models
+      : [selection.model];
 
   const fetchFn = options.fetchImpl ?? fetch;
-  const maxAttempts = Math.max(
+  const attemptsPerModel = Math.max(
     1,
-    Math.floor(options.maxAttempts ?? DEFAULT_OPENROUTER_MAX_ATTEMPTS),
+    Math.floor(
+      options.attemptsPerModel ??
+        (options.maxAttempts !== undefined
+          ? options.maxAttempts
+          : DEFAULT_OPENROUTER_ATTEMPTS_PER_MODEL),
+    ),
+  );
+  const maxTotalAttempts = Math.max(
+    1,
+    Math.floor(
+      options.maxAttempts ?? candidateModels.length * attemptsPerModel,
+    ),
   );
   const retryDelayMs = Math.max(
     0,
@@ -1316,7 +1543,7 @@ export async function analyzePatchWithOpenRouter(
 
   const res = await executeOpenRouterJsonRequest({
     apiKey,
-    model: selection.model,
+    models: candidateModels,
     freeOnly,
     fetchFn,
     rateLimiter,
@@ -1325,7 +1552,8 @@ export async function analyzePatchWithOpenRouter(
     schemaName: "maple_patch_summary",
     jsonSchema: PATCH_SUMMARY_JSON_SCHEMA,
     temperature: 0.2,
-    maxAttempts,
+    attemptsPerModel,
+    maxTotalAttempts,
     retryDelayMs,
     rateLimitDelayMs,
     requestTimeoutMs,
@@ -1338,7 +1566,7 @@ export async function analyzePatchWithOpenRouter(
   const normalizedJson = stripNullOptionalFields(res.parsedJson);
   const validated = validateAndNormalizePatch(normalizedJson);
   console.log(
-    `[openrouter] 시도 ${res.attempt}/${maxAttempts} 성공 (${res.elapsedSec}s, model=${res.model ?? selection.model}, provider=${res.provider ?? "unknown"}, items=${validated.patch.items.length})`,
+    `[openrouter] 성공 (시도 ${res.attempt}, ${res.elapsedSec}s, requested=${res.requestedModel}, model=${res.model ?? res.requestedModel}, provider=${res.provider ?? "unknown"}, items=${validated.patch.items.length})`,
   );
 
   const authoritativePatch: PatchSummary = {
@@ -1354,7 +1582,10 @@ export async function analyzePatchWithOpenRouter(
   const pass1Notes = validated.notes;
   const llm: LlmExecutionMeta = {
     provider: "openrouter",
-    requestedModel: selection.model,
+    requestedModel: res.requestedModel,
+    ...(res.attemptedModels.length > 1
+      ? { attemptedModels: res.attemptedModels }
+      : {}),
     modelVersion: res.model,
     upstreamProvider: res.provider,
     cost: res.cost,
@@ -1373,11 +1604,31 @@ export async function analyzePatchWithOpenRouter(
       "false");
 
   if (enableRefinement && authoritativePatch.items.length > 0) {
-    const refinementMaxAttempts = Math.max(
+    const failedSet = new Set(res.failedModels);
+    const pass2Models = dedupeModelsWithAutoLast([
+      res.requestedModel,
+      ...candidateModels.filter(
+        (m) => m !== res.requestedModel && !failedSet.has(m),
+      ),
+      ...(candidateModels.includes(DEFAULT_OPENROUTER_MODEL)
+        ? [DEFAULT_OPENROUTER_MODEL]
+        : []),
+    ]);
+
+    const refinementAttemptsPerModel = Math.max(
+      1,
+      Math.floor(
+        options.refinementAttemptsPerModel ??
+          (options.refinementMaxAttempts !== undefined
+            ? options.refinementMaxAttempts
+            : DEFAULT_OPENROUTER_REFINEMENT_ATTEMPTS_PER_MODEL),
+      ),
+    );
+    const refinementMaxTotalAttempts = Math.max(
       1,
       Math.floor(
         options.refinementMaxAttempts ??
-          DEFAULT_OPENROUTER_REFINEMENT_MAX_ATTEMPTS,
+          pass2Models.length * refinementAttemptsPerModel,
       ),
     );
     const refinementTimeoutMs = Math.max(
@@ -1409,7 +1660,7 @@ export async function analyzePatchWithOpenRouter(
           refinement: {
             enabled: true,
             applied: false,
-            requestedModel: selection.model,
+            requestedModel: pass2Models[0] ?? selection.model,
             modelVersion: null,
             refinedItemCount: 0,
             fallbackReason,
@@ -1428,11 +1679,12 @@ export async function analyzePatchWithOpenRouter(
       const refined = await refinePatchClassificationWithOpenRouter({
         basePatch: authoritativePatch,
         apiKey,
-        model: selection.model,
+        models: pass2Models,
         freeOnly,
         fetchFn,
         rateLimiter,
-        maxAttempts: refinementMaxAttempts,
+        attemptsPerModel: refinementAttemptsPerModel,
+        maxTotalAttempts: refinementMaxTotalAttempts,
         retryDelayMs,
         rateLimitDelayMs,
         requestTimeoutMs: effectiveRefinementTimeoutMs,
@@ -1462,7 +1714,7 @@ export async function analyzePatchWithOpenRouter(
           refinement: {
             enabled: true,
             applied: false,
-            requestedModel: selection.model,
+            requestedModel: pass2Models[0] ?? selection.model,
             modelVersion: null,
             refinedItemCount: 0,
             fallbackReason,

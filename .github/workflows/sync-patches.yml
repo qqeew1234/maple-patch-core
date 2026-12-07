@@ -33,7 +33,7 @@ on:
         default: false
         type: boolean
       model:
-        description: "OpenRouter 무료 모델 직접 지정 (선택, 예: google/gemma-4-31b-it:free)"
+        description: "1순위 OpenRouter 무료 모델 직접 지정 (선택, 미지정 시 우선순위 폴백 체인 사용)"
         required: false
         default: ""
         type: string
@@ -68,7 +68,7 @@ jobs:
         env:
           LLM_PROVIDER: openrouter
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL || 'openrouter/free' }}
+          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL || '' }}
           OPENROUTER_FREE_ONLY: "true"
           # [비활성화] 기존 Gemini 호출 설정 (삭제하지 않고 보존; 재활성화 시 아래 주석 해제 + LLM_PROVIDER=gemini + ENABLE_GEMINI_ANALYZER=true)
           # GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

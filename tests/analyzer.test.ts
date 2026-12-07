@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_LITE_MODEL,
   DEFAULT_MAIN_MODEL,
+  DEFAULT_OPENROUTER_FALLBACK_MODELS,
   DEFAULT_OPENROUTER_MODEL,
   DEFAULT_OPENROUTER_REFINEMENT_TIMEOUT_MS,
   DEFAULT_OPENROUTER_REQUEST_TIMEOUT_MS,
@@ -160,18 +161,26 @@ describe("analyzePatchWithGemini (disabled legacy path)", () => {
 });
 
 describe("selectOpenRouterModel", () => {
-  it("defaults to openrouter/free with free-auto tier", () => {
+  it("defaults to prioritized free fallback chain with openrouter/free last", () => {
     const res = selectOpenRouterModel({
       rawText: "테스트 공지",
       env: {},
     });
 
-    expect(res.model).toBe(DEFAULT_OPENROUTER_MODEL);
+    expect(res.model).toBe("stealth/tinsel-alpha");
+    expect(res.models).toEqual([
+      "stealth/tinsel-alpha",
+      "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "nvidia/nemotron-3.5-super-vl:free",
+      DEFAULT_OPENROUTER_MODEL,
+    ]);
+    expect(res.models?.[res.models.length - 1]).toBe(DEFAULT_OPENROUTER_MODEL);
     expect(res.tier).toBe("free-auto");
-    expect(isOpenRouterFreeModel(res.model)).toBe(true);
+    expect(isOpenRouterFreeModel("stealth/tinsel-alpha")).toBe(true);
+    expect(isOpenRouterFreeModel(DEFAULT_OPENROUTER_MODEL)).toBe(true);
   });
 
-  it("allows explicit :free model overrides", () => {
+  it("allows explicit :free model overrides as priority #1 followed by default fallbacks", () => {
     const res = selectOpenRouterModel({
       rawText: "테스트 공지",
       modelOverride: "particle-ai/particle-1:free",
@@ -179,6 +188,10 @@ describe("selectOpenRouterModel", () => {
     });
 
     expect(res.model).toBe("particle-ai/particle-1:free");
+    expect(res.models).toEqual([
+      "particle-ai/particle-1:free",
+      ...DEFAULT_OPENROUTER_FALLBACK_MODELS,
+    ]);
     expect(res.tier).toBe("override");
   });
 
@@ -229,7 +242,7 @@ describe("analyzePatchWithOpenRouter & analyzePatch", () => {
       expect(headers.Authorization).toBe("Bearer test-or-key");
 
       const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
-      expect(body.model).toBe("openrouter/free");
+      expect(body.model).toBe("stealth/tinsel-alpha");
       expect(body.reasoning).toEqual({ effort: "low" });
       expect(body.provider).toEqual({
         sort: "throughput",
@@ -289,7 +302,7 @@ describe("analyzePatchWithOpenRouter & analyzePatch", () => {
     expect(result.patch.items[0].subtitle).toBeUndefined();
     expect(result.patch.items[0].diff_from_prev).toBeNull();
     expect(result.llm.provider).toBe("openrouter");
-    expect(result.llm.requestedModel).toBe("openrouter/free");
+    expect(result.llm.requestedModel).toBe("stealth/tinsel-alpha");
     expect(result.llm.modelVersion).toBe("particle-ai/particle-1:free");
     expect(result.llm.upstreamProvider).toBe("Particle AI");
     expect(result.llm.cost).toBe(0);
@@ -1038,5 +1051,266 @@ describe("analyzePatchWithOpenRouter & analyzePatch", () => {
   it("recovers JSON objects wrapped in prose or containing trailing commas via parseJsonObjectFromLlmText", () => {
     const wrapped = '요약 결과입니다:\n```json\n{"a": 1, "b": [1, 2,],}\n```\n감사합니다.';
     expect(parseJsonObjectFromLlmText(wrapped)).toEqual({ a: 1, b: [1, 2] });
+  });
+
+  it("immediately falls back to priority #2 when time-limited #1 model is retired/unavailable (HTTP 404)", async () => {
+    const requestedModels: string[] = [];
+    const mockFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as { model: string };
+      requestedModels.push(body.model);
+
+      if (body.model === "stealth/tinsel-alpha") {
+        return new Response(
+          JSON.stringify({
+            error: { message: "No endpoints found for stealth/tinsel-alpha" },
+          }),
+          { status: 404 },
+        );
+      }
+
+      return new Response(
+        JSON.stringify({
+          model: "nvidia/nemotron-3-ultra-550b-a55b:free",
+          provider: "Nvidia",
+          choices: [
+            {
+              finish_reason: "stop",
+              message: { content: JSON.stringify(makeValidOpenRouterPatchJson()) },
+            },
+          ],
+          usage: { prompt_tokens: 100, completion_tokens: 50, total_tokens: 150, cost: 0 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+
+    const result = await analyzePatchWithOpenRouter({
+      rawText: "테스트 패치노트",
+      version: "1.2.999",
+      server: "live",
+      sourceUrl: "https://maplestory.nexon.com/news/update/999",
+      patchId: "1.2.999-live",
+      publishedAt: "2026-12-07",
+      apiKey: "test-or-key",
+      fetchImpl: mockFetch as unknown as typeof fetch,
+      retryDelayMs: 0,
+      enableSecondPassRefinement: false,
+    });
+
+    expect(requestedModels).toEqual([
+      "stealth/tinsel-alpha",
+      "nvidia/nemotron-3-ultra-550b-a55b:free",
+    ]);
+    expect(result.llm.requestedModel).toBe("nvidia/nemotron-3-ultra-550b-a55b:free");
+    expect(result.llm.attemptedModels).toEqual([
+      "stealth/tinsel-alpha",
+      "nvidia/nemotron-3-ultra-550b-a55b:free",
+    ]);
+  });
+
+  it("falls back through all 4 priority models to openrouter/free last when earlier models keep failing", async () => {
+    const requestedModels: string[] = [];
+    const mockFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as { model: string };
+      requestedModels.push(body.model);
+
+      if (body.model === "stealth/tinsel-alpha") {
+        return new Response("service unavailable", { status: 503 });
+      }
+      if (body.model === "nvidia/nemotron-3-ultra-550b-a55b:free") {
+        return new Response("rate limited", { status: 429 });
+      }
+      if (body.model === "nvidia/nemotron-3.5-super-vl:free") {
+        return new Response("bad gateway", { status: 502 });
+      }
+
+      return new Response(
+        JSON.stringify({
+          model: "google/gemma-4-31b-it:free",
+          provider: "Google",
+          choices: [
+            {
+              finish_reason: "stop",
+              message: { content: JSON.stringify(makeValidOpenRouterPatchJson()) },
+            },
+          ],
+          usage: { prompt_tokens: 100, completion_tokens: 50, total_tokens: 150, cost: 0 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+
+    const result = await analyzePatchWithOpenRouter({
+      rawText: "테스트 패치노트",
+      version: "1.2.999",
+      server: "live",
+      sourceUrl: "https://maplestory.nexon.com/news/update/999",
+      patchId: "1.2.999-live",
+      publishedAt: "2026-12-07",
+      apiKey: "test-or-key",
+      fetchImpl: mockFetch as unknown as typeof fetch,
+      retryDelayMs: 0,
+      attemptsPerModel: 2,
+      enableSecondPassRefinement: false,
+    });
+
+    expect(requestedModels).toEqual([
+      "stealth/tinsel-alpha",
+      "stealth/tinsel-alpha",
+      "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "nvidia/nemotron-3.5-super-vl:free",
+      "nvidia/nemotron-3.5-super-vl:free",
+      "openrouter/free",
+    ]);
+    expect(result.llm.requestedModel).toBe("openrouter/free");
+    expect(result.llm.attemptedModels).toEqual([
+      "stealth/tinsel-alpha",
+      "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "nvidia/nemotron-3.5-super-vl:free",
+      "openrouter/free",
+    ]);
+  });
+
+  it("downgrades format mode json_schema -> json_object -> none on the same model when response_format is unsupported", async () => {
+    const seenFormats: Array<string | undefined> = [];
+    const mockFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as {
+        response_format?: { type?: string };
+      };
+      const fmt = body.response_format?.type;
+      seenFormats.push(fmt);
+
+      if (fmt === "json_schema") {
+        return new Response(
+          JSON.stringify({ error: { message: "structured_outputs not supported" } }),
+          { status: 400 },
+        );
+      }
+      if (fmt === "json_object") {
+        return new Response(
+          JSON.stringify({ error: { message: "response_format not supported" } }),
+          { status: 400 },
+        );
+      }
+
+      return new Response(
+        JSON.stringify({
+          model: "nvidia/nemotron-3-ultra-550b-a55b:free",
+          provider: "Nvidia",
+          choices: [
+            {
+              finish_reason: "stop",
+              message: { content: JSON.stringify(makeValidOpenRouterPatchJson()) },
+            },
+          ],
+          usage: { prompt_tokens: 100, completion_tokens: 50, total_tokens: 150, cost: 0 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+
+    const result = await analyzePatchWithOpenRouter({
+      rawText: "테스트 패치노트",
+      version: "1.2.999",
+      server: "live",
+      sourceUrl: "https://maplestory.nexon.com/news/update/999",
+      patchId: "1.2.999-live",
+      publishedAt: "2026-12-07",
+      apiKey: "test-or-key",
+      fetchImpl: mockFetch as unknown as typeof fetch,
+      retryDelayMs: 0,
+      enableSecondPassRefinement: false,
+    });
+
+    expect(seenFormats).toEqual(["json_schema", "json_object", undefined]);
+    expect(result.patch.items).toHaveLength(1);
+  });
+
+  it("skips Pass-1 failed models in Pass 2 and starts Pass 2 with the Pass-1 winning model", async () => {
+    const pass1Models: string[] = [];
+    const pass2Models: string[] = [];
+
+    const mockFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as {
+        model: string;
+        response_format?: { json_schema?: { name?: string } };
+      };
+      const isPass2 = body.response_format?.json_schema?.name === "maple_patch_refinement";
+      if (isPass2) {
+        pass2Models.push(body.model);
+        return new Response(
+          JSON.stringify({
+            model: body.model,
+            choices: [
+              {
+                finish_reason: "stop",
+                message: {
+                  content: JSON.stringify({
+                    refinements: [
+                      {
+                        id: "item-1",
+                        categories: ["qol"],
+                        baseScore: 72,
+                        warnings: [],
+                        changeType: null,
+                        diff_from_prev: null,
+                      },
+                    ],
+                  }),
+                },
+              },
+            ],
+            usage: { prompt_tokens: 50, completion_tokens: 30, total_tokens: 80, cost: 0 },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      pass1Models.push(body.model);
+      if (body.model === "stealth/tinsel-alpha") {
+        return new Response(JSON.stringify({ error: { message: "Model not found" } }), {
+          status: 404,
+        });
+      }
+
+      return new Response(
+        JSON.stringify({
+          model: body.model,
+          provider: "Nvidia",
+          choices: [
+            {
+              finish_reason: "stop",
+              message: { content: JSON.stringify(makeValidOpenRouterPatchJson()) },
+            },
+          ],
+          usage: { prompt_tokens: 100, completion_tokens: 50, total_tokens: 150, cost: 0 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+
+    const result = await analyzePatchWithOpenRouter({
+      rawText: "테스트 패치노트",
+      version: "1.2.999",
+      server: "live",
+      sourceUrl: "https://maplestory.nexon.com/news/update/999",
+      patchId: "1.2.999-live",
+      publishedAt: "2026-12-07",
+      apiKey: "test-or-key",
+      fetchImpl: mockFetch as unknown as typeof fetch,
+      retryDelayMs: 0,
+      enableSecondPassRefinement: true,
+    });
+
+    expect(pass1Models).toEqual([
+      "stealth/tinsel-alpha",
+      "nvidia/nemotron-3-ultra-550b-a55b:free",
+    ]);
+    expect(pass2Models).toEqual(["nvidia/nemotron-3-ultra-550b-a55b:free"]);
+    expect(result.llm.refinement?.applied).toBe(true);
+    expect(result.llm.refinement?.requestedModel).toBe(
+      "nvidia/nemotron-3-ultra-550b-a55b:free",
+    );
   });
 });
