@@ -79,6 +79,7 @@ export const PatchItemSchema = z.object({
   subtitle: z.string().optional(),
   summary: z.string(),
   details: z.array(z.string()),
+  /** @deprecated 구버전 패치 JSON 호환용으로 보존. 신규 AI 분석에서는 생략/null 처리 */
   original_text: z.string().optional(),
   persona_impacts: z.array(PersonaImpactSchema),
   warnings: z.array(z.string()),

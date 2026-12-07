@@ -127,4 +127,162 @@ describe("validateAndNormalizePatch", () => {
     expect(item.categories).toEqual(["event_routine"]);
     expect(item.baseScore).toBe(50);
   });
+
+  it("does not misclassify balance skill-modification items as bugfix_impact", () => {
+    const { patch } = validateAndNormalizePatch({
+      ...basePatch,
+      items: [
+        {
+          id: "balance-skill-mod",
+          baseScore: 70,
+          metrics: { focusSeconds: 0, focusViews: 0 },
+          categories: ["balance"] as const,
+          title: "신궁 스킬 수정 사항",
+          summary: "스킬 타수 및 최종 데미지 발동 조건이 조정되었습니다.",
+          details: ["타수 10회 → 8회 압축"],
+          persona_impacts: [],
+          warnings: [],
+          diff_from_prev: null,
+        },
+      ],
+    });
+
+    const item = patch.items[0];
+    expect(item.categories).toEqual(["balance"]);
+    expect(item.baseScore).toBe(70);
+  });
+
+  it("promotes freezing/crash/deathcount bugfixes and enforces archive cap & economy nerf floor", () => {
+    const { patch } = validateAndNormalizePatch({
+      ...basePatch,
+      items: [
+        {
+          id: "bugfix-freeze",
+          baseScore: 40,
+          metrics: { focusSeconds: 0, focusViews: 0 },
+          categories: ["archive"] as const,
+          title: "보스전 클라이언트 프리징 현상 수정",
+          summary: "파티원 이탈 시 강제 종료 및 데스카운트 손실 오류 수정",
+          details: [],
+          persona_impacts: [],
+          warnings: [],
+          diff_from_prev: null,
+        },
+        {
+          id: "archive-overrated",
+          baseScore: 68,
+          metrics: { focusSeconds: 0, focusViews: 0 },
+          categories: ["archive"] as const,
+          title: "차원의 도서관 신규 스토리 추가",
+          summary: "사도 스토리 열람 기능이 추가되었습니다.",
+          details: [],
+          persona_impacts: [],
+          warnings: [],
+          diff_from_prev: null,
+        },
+        {
+          id: "economy-undervalued",
+          baseScore: 55,
+          metrics: { focusSeconds: 0, focusViews: 0 },
+          categories: ["meso", "economy"] as const,
+          title: "유니온 메소박스 판매 종료",
+          summary: "유니온 코인샵 메소박스 판매가 종료되었습니다.",
+          details: [],
+          persona_impacts: [],
+          warnings: [],
+          diff_from_prev: null,
+        },
+      ],
+    });
+
+    // Sorted descending by baseScore: economy(78) -> bugfix(75) -> archive(34)
+    expect(patch.items.map((i) => i.id)).toEqual([
+      "economy-undervalued",
+      "bugfix-freeze",
+      "archive-overrated",
+    ]);
+    expect(patch.items[0].baseScore).toBe(78);
+    expect(patch.items[0].categories).toEqual(["economy", "meso"]);
+    expect(patch.items[1].baseScore).toBe(75);
+    expect(patch.items[1].categories).toEqual(["bugfix_impact"]);
+    expect(patch.items[2].baseScore).toBe(34);
+  });
+
+  it("syncs structured fields to categories, strips archive when mixed, sorts categories, removes redundant BM subtitle, and handles free-model fallbacks", () => {
+    const { patch } = validateAndNormalizePatch({
+      ...basePatch,
+      tldr: ["요약1", "요약2", "요약3", "초과요약"],
+      diff_from_prev: [
+        {
+          categories: ["이벤트", "캐시"],
+          summary: "수정 안내",
+          detail: "상세 내용",
+          severity: "minor" as const,
+        },
+      ],
+      items: [
+        {
+          id: "dup-item",
+          baseScore: "72.4" as unknown as number,
+          metrics: { focusSeconds: 0, focusViews: 0 },
+          categories: ["코디", "기타"] as unknown as readonly ["cosmetic"],
+          title: "콜라보 패스",
+          subtitle: "49,800원 · 중복 부제",
+          summary: "유료 코디 패스",
+          details: [],
+          persona_impacts: [
+            {
+              group: "job_specific" as const,
+              job: "   ",
+              impact: "buff" as const,
+              reason: "직업 누락 테스트",
+            },
+          ],
+          warnings: [],
+          bm_cost_breakdown: {
+            item_name: "콜라보 패스",
+            unit_price: 49800,
+            max_milestone_count: 1,
+            max_milestone_total: 49800,
+            maple_point_allowed: false,
+            tradable: false,
+          },
+          cosmetic_meta: {
+            image_urls: [],
+            dyeable: false,
+            tradable: false,
+          },
+          diff_from_prev: null,
+        },
+        {
+          id: "dup-item",
+          baseScore: 52,
+          metrics: { focusSeconds: 0, focusViews: 0 },
+          categories: ["캐시"] as unknown as readonly ["cash"],
+          title: "코스모 확성기",
+          subtitle: "1,500캐시 · 메포 불가 · 계정당 1회 구매 가능합니다.",
+          summary: "확성기",
+          details: [],
+          persona_impacts: [],
+          warnings: [],
+          diff_from_prev: null,
+        },
+      ],
+    });
+
+    expect(patch.tldr).toEqual(["요약1", "요약2", "요약3"]);
+    expect(patch.diff_from_prev[0].categories).toEqual(["event_routine", "cash"]);
+
+    const first = patch.items[0];
+    expect(first.id).toBe("dup-item");
+    expect(first.baseScore).toBe(72);
+    expect(first.categories).toEqual(["cash", "bm", "cosmetic"]);
+    expect(first.subtitle).toBeUndefined();
+    expect(first.persona_impacts[0].group).toBe("all");
+    expect(first.persona_impacts[0].job).toBeUndefined();
+
+    const second = patch.items[1];
+    expect(second.id).toBe("dup-item-2");
+    expect(second.subtitle).toBe("1,500캐시 · 메포 불가");
+  });
 });

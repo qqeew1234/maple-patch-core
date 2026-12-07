@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  extractRevisionNotes,
   fetchLivePatchNoticeWithFallback,
   parsePatchHtml,
 } from "@/pipeline/fetcher";
@@ -64,6 +65,18 @@ describe("parsePatchHtml", () => {
     expect(res.source).toBe("nexon-api");
     expect(res.bodyText).toContain("| 보상 | 1,000 메포 |");
     expect(res.revisionNotes.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("extracts multiple dated revision notes concatenated inside a markdown table cell", () => {
+    const tableRevision =
+      "| 12/3(목) 손자국메달 이벤트 내용이 추가되었습니다.(2026년 12월 3일(목) 오전 10시 수정)11/19(목) ver1.2.421 마이너버전(2) 패치를 통한 코스모 확성기 변경 사항입니다.(2026년 11월 24일(화) 오후 12시 45분 수정) |\n| --- |";
+    const notes = extractRevisionNotes(tableRevision);
+
+    expect(notes).toHaveLength(2);
+    expect(notes[0]).toContain("손자국메달");
+    expect(notes[0]).toContain("2026년 12월 3일");
+    expect(notes[1]).toContain("코스모 확성기");
+    expect(notes[1]).toContain("2026년 11월 24일");
   });
 });
 

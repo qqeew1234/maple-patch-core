@@ -38,6 +38,50 @@ const CRAWL_HEADERS = {
 };
 
 const REVISION_NOTE_RE = /^\[?(수정|추가|변경|안내)/;
+const DATED_REVISION_RE =
+  /\(20\d{2}년\s*\d{1,2}월\s*\d{1,2}일(?:\([^)]*\))?[^)]*(?:수정|추가|변경)\)/;
+const DATED_REVISION_SPLIT_RE =
+  /(?<=\(20\d{2}년\s*\d{1,2}월\s*\d{1,2}일(?:\([^)]*\))?[^)]*(?:수정|추가|변경)\))\s*/;
+
+export function extractRevisionNotes(rawText: string): string[] {
+  const seen = new Set<string>();
+  const results: string[] = [];
+
+  const pushUnique = (entry: string) => {
+    const cleaned = entry
+      .replace(/^\|+\s*/, "")
+      .replace(/\s*\|+$/, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (cleaned.length <= 6 || /^[-:\s|]+$/.test(cleaned)) return;
+    if (!seen.has(cleaned)) {
+      seen.add(cleaned);
+      results.push(cleaned);
+    }
+  };
+
+  for (const rawLine of rawText.split("\n")) {
+    const line = rawLine.trim();
+    if (!line || /^\|?\s*[-:\s|]+\s*\|?$/.test(line)) continue;
+
+    if (DATED_REVISION_RE.test(line)) {
+      const stripped = line.replace(/^\|+\s*/, "").replace(/\s*\|+$/, "").trim();
+      const chunks = stripped.split(DATED_REVISION_SPLIT_RE);
+      for (const chunk of chunks) {
+        if (DATED_REVISION_RE.test(chunk)) {
+          pushUnique(chunk);
+        }
+      }
+      continue;
+    }
+
+    if (REVISION_NOTE_RE.test(line)) {
+      pushUnique(line);
+    }
+  }
+
+  return results;
+}
 
 function tableToMarkdown($: cheerio.CheerioAPI, tableEl: Parameters<typeof $>[0]): string {
   const rows: string[][] = [];
@@ -133,10 +177,7 @@ export function parsePatchHtml(
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 
-  const revisionNotes = rawText
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => REVISION_NOTE_RE.test(line) && line.length > 6);
+  const revisionNotes = extractRevisionNotes(rawText);
 
   return {
     sourceUrl,
@@ -287,9 +328,7 @@ export async function loadRawNotice(
   const normalized = content.replace(/\r\n/g, "\n").trim();
   const lines = normalized.split("\n");
   const title = lines[0]?.trim() || "메이플스토리 업데이트 공지";
-  const revisionNotes = lines
-    .map((l) => l.trim())
-    .filter((l) => REVISION_NOTE_RE.test(l) && l.length > 6);
+  const revisionNotes = extractRevisionNotes(normalized);
 
   return {
     sourceUrl,

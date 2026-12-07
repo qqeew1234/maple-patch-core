@@ -197,6 +197,7 @@ export interface AnalyzePatchOptions {
   publishedAt: string;
   prevRawText?: string | null;
   previousVersionId?: string | null;
+  revisionNotes?: string[];
   apiKey?: string;
   model?: string;
   provider?: LlmProvider;
@@ -374,6 +375,7 @@ export async function analyzePatchWithOpenRouter(
     publishedAt: options.publishedAt,
     prevRawText: options.prevRawText,
     previousVersionId: options.previousVersionId,
+    revisionNotes: options.revisionNotes,
   });
 
   const fetchFn = options.fetchImpl ?? fetch;
@@ -616,6 +618,7 @@ export async function analyzePatchWithGemini(
     publishedAt: options.publishedAt,
     prevRawText: options.prevRawText,
     previousVersionId: options.previousVersionId,
+    revisionNotes: options.revisionNotes,
   });
 
   const response = await ai.models.generateContent({

@@ -246,6 +246,7 @@ async function main() {
     publishedAt,
     prevRawText,
     previousVersionId: args.prev ?? null,
+    revisionNotes: fetched.revisionNotes,
     model: args.model,
   });
 

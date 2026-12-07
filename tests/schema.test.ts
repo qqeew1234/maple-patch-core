@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { CATEGORY_PRIORITY_ORDER } from "@/algorithms/patchScoring";
 import { FilePatchRepository } from "@/lib/repository";
+import { validateAndNormalizePatch } from "@/pipeline/validator";
 
 describe("PatchRepository & patch dataset integrity", () => {
   it("loads and validates index.json and every indexed patch file dynamically", async () => {
@@ -55,6 +57,15 @@ describe("PatchRepository & patch dataset integrity", () => {
         (i) => i.categories.includes("cash") && i.categories.includes("bm"),
       ),
     ).toBe(true);
+    expect(seed?.items.some((i) => Boolean(i.cosmetic_meta))).toBe(true);
+
+    // Ensure all 12 categories are covered and dataset passes validator cleanly
+    const coveredCategories = new Set(seed!.items.flatMap((i) => i.categories));
+    for (const cat of CATEGORY_PRIORITY_ORDER) {
+      expect(coveredCategories.has(cat)).toBe(true);
+    }
+    const { notes } = validateAndNormalizePatch(seed);
+    expect(notes).toEqual([]);
   });
 
   it("rejects path traversal and invalid patch IDs safely", async () => {

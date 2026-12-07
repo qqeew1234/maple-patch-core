@@ -397,4 +397,46 @@ describe("analyzePatchWithOpenRouter & analyzePatch", () => {
     expect(mockFetch).toHaveBeenCalledTimes(3);
     expect(result.llm.modelVersion).toBe("particle-ai/particle-1:free");
   });
+
+  it("injects revisionNotes into the OpenRouter user prompt when provided", async () => {
+    let capturedUserPrompt = "";
+    const mockFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as {
+        messages: Array<{ role: string; content: string }>;
+      };
+      capturedUserPrompt = body.messages[1]?.content ?? "";
+
+      return new Response(
+        JSON.stringify({
+          model: "particle-ai/particle-1:free",
+          choices: [
+            {
+              finish_reason: "stop",
+              message: { content: JSON.stringify(makeValidOpenRouterPatchJson()) },
+            },
+          ],
+          usage: { prompt_tokens: 100, completion_tokens: 50, total_tokens: 150, cost: 0 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+
+    await analyzePatchWithOpenRouter({
+      rawText: "테스트 패치노트",
+      version: "1.2.999",
+      server: "live",
+      sourceUrl: "https://maplestory.nexon.com/news/update/999",
+      patchId: "1.2.999-live",
+      publishedAt: "2026-12-07",
+      revisionNotes: [
+        "12/3(목) 손자국메달 이벤트 내용이 추가되었습니다.(2026년 12월 3일(목) 오전 10시 수정)",
+      ],
+      apiKey: "test-or-key",
+      fetchImpl: mockFetch as unknown as typeof fetch,
+      retryDelayMs: 0,
+    });
+
+    expect(capturedUserPrompt).toContain("[공지 내 감지된 사후 수정 안내");
+    expect(capturedUserPrompt).toContain("손자국메달");
+  });
 });

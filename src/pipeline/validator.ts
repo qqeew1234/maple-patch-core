@@ -1,4 +1,10 @@
-import { BUGFIX_PROMOTION } from "../algorithms/patchScoring";
+import {
+  BUGFIX_PROMOTION,
+  CATEGORY_ALIASES,
+  CATEGORY_PRIORITY_ORDER,
+  SCORE_GUARDRAILS,
+  sortPatchItemsByBaseScore,
+} from "../algorithms/patchScoring";
 import {
   PatchSummarySchema,
   type Category,
@@ -11,6 +17,18 @@ export const BUGFIX_PROMOTION_KEYWORDS = BUGFIX_PROMOTION.keywords;
 export interface ValidationResult {
   patch: PatchSummary;
   notes: string[];
+}
+
+const CATEGORY_PRIORITY_INDEX = new Map<Category, number>(
+  CATEGORY_PRIORITY_ORDER.map((cat, idx) => [cat, idx]),
+);
+
+function resolveCategoryAlias(raw: unknown): Category | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const lower = trimmed.toLowerCase();
+  return CATEGORY_ALIASES[trimmed] ?? CATEGORY_ALIASES[lower] ?? null;
 }
 
 function normalizeWarnings(warnings: string[]): string[] {
@@ -27,15 +45,18 @@ function normalizeWarnings(warnings: string[]): string[] {
 }
 
 function normalizeCategories(categories: Category[]): Category[] {
-  const seen = new Set<Category>();
-  const result: Category[] = [];
+  const unique = new Set<Category>();
   for (const c of categories) {
-    if (!seen.has(c)) {
-      seen.add(c);
-      result.push(c);
-    }
+    unique.add(c);
   }
-  return result;
+  if (unique.size > 1 && unique.has("archive")) {
+    unique.delete("archive");
+  }
+  return [...unique].sort(
+    (a, b) =>
+      (CATEGORY_PRIORITY_INDEX.get(a) ?? 999) -
+      (CATEGORY_PRIORITY_INDEX.get(b) ?? 999),
+  );
 }
 
 function normalizeDiffCategories(categories: string[]): string[] {
@@ -43,34 +64,186 @@ function normalizeDiffCategories(categories: string[]): string[] {
   const result: string[] = [];
   for (const c of categories) {
     const trimmed = c.trim();
-    if (trimmed && !seen.has(trimmed)) {
-      seen.add(trimmed);
-      result.push(trimmed);
+    if (!trimmed) continue;
+    const mapped = resolveCategoryAlias(trimmed) ?? trimmed;
+    if (!seen.has(mapped)) {
+      seen.add(mapped);
+      result.push(mapped);
     }
   }
   return result.length > 0 ? result : categories;
 }
 
-const BUGFIX_CONTEXT_RE = /오류|현상|수정|해결|버그/;
+/**
+ * Zod 파싱 전 사전 정규화: OpenRouter 무료 모델 폴백 등에서 발생할 수 있는
+ * 한글/별칭 카테고리, 점수 범위 이탈, 빈 job_specific, tldr 길이 이탈을 안전하게 보정합니다.
+ */
+function preNormalizeRawPatch(raw: unknown, notes: string[]): unknown {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return raw;
+  }
+
+  const root = { ...(raw as Record<string, unknown>) };
+
+  // tldr 3-tuple 안전 보정 (0개는 그대로 두어 Zod 실패)
+  if (Array.isArray(root.tldr) && root.tldr.length > 0 && root.tldr.length !== 3) {
+    const clean = root.tldr
+      .map((line) => (typeof line === "string" ? line.trim() : ""))
+      .filter(Boolean);
+    if (clean.length >= 3) {
+      notes.push(`[TL;DR 길이 보정] ${clean.length}줄 → 3줄로 절단`);
+      root.tldr = clean.slice(0, 3);
+    } else if (clean.length > 0) {
+      const fallback =
+        clean[clean.length - 1] ||
+        (typeof root.title === "string" && root.title.trim()
+          ? root.title.trim()
+          : "주요 업데이트 요약");
+      const padded = [...clean];
+      while (padded.length < 3) {
+        padded.push(fallback);
+      }
+      notes.push(`[TL;DR 길이 보정] ${clean.length}줄 → 3줄로 보완`);
+      root.tldr = padded;
+    }
+  }
+
+  // diff_from_prev 카테고리 별칭 정규화
+  if (Array.isArray(root.diff_from_prev)) {
+    root.diff_from_prev = root.diff_from_prev.map((entry) => {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+        return entry;
+      }
+      const nextDiff = { ...(entry as Record<string, unknown>) };
+      if (Array.isArray(nextDiff.categories)) {
+        nextDiff.categories = nextDiff.categories
+          .map((c) => {
+            if (typeof c !== "string") return c;
+            return resolveCategoryAlias(c) ?? c.trim();
+          })
+          .filter((c) => typeof c !== "string" || c.length > 0);
+      }
+      return nextDiff;
+    });
+  }
+
+  // items 사전 정규화
+  if (Array.isArray(root.items)) {
+    root.items = root.items.map((entry) => {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+        return entry;
+      }
+      const item = { ...(entry as Record<string, unknown>) };
+      const itemId = typeof item.id === "string" ? item.id : "unknown";
+
+      // categories 한글/별칭 정규화
+      if (Array.isArray(item.categories)) {
+        const mapped: Category[] = [];
+        let changed = false;
+        for (const rawCat of item.categories) {
+          const resolved = resolveCategoryAlias(rawCat);
+          if (resolved) {
+            if (resolved !== rawCat) changed = true;
+            mapped.push(resolved);
+          } else {
+            changed = true;
+          }
+        }
+        if (mapped.length === 0) {
+          mapped.push("archive");
+          notes.push(`[카테고리 폴백] ${itemId}: 유효 카테고리 없음 → archive`);
+        } else if (changed) {
+          notes.push(
+            `[카테고리 별칭 정규화] ${itemId}: ${JSON.stringify(item.categories)} → ${JSON.stringify(mapped)}`,
+          );
+        }
+        item.categories = mapped;
+      }
+
+      // baseScore 숫자 변환 · 정수 반올림 · 0~100 클램핑
+      if (item.baseScore !== undefined) {
+        const numeric =
+          typeof item.baseScore === "string"
+            ? Number(item.baseScore.trim())
+            : item.baseScore;
+        if (typeof numeric === "number" && Number.isFinite(numeric)) {
+          const clamped = Math.min(
+            SCORE_GUARDRAILS.maxScore,
+            Math.max(SCORE_GUARDRAILS.minScore, Math.round(numeric)),
+          );
+          if (clamped !== item.baseScore) {
+            notes.push(
+              `[점수 범위 보정] ${itemId}: ${String(item.baseScore)} → ${clamped}`,
+            );
+          }
+          item.baseScore = clamped;
+        }
+      }
+
+      // persona_impacts: job_specific인데 job이 비어 있으면 all로 안전 폴백
+      if (Array.isArray(item.persona_impacts)) {
+        item.persona_impacts = item.persona_impacts.map((pi) => {
+          if (!pi || typeof pi !== "object" || Array.isArray(pi)) return pi;
+          const nextPi = { ...(pi as Record<string, unknown>) };
+          if (nextPi.group === "job_specific") {
+            const jobText =
+              typeof nextPi.job === "string" ? nextPi.job.trim() : "";
+            if (!jobText) {
+              nextPi.group = "all";
+              delete nextPi.job;
+              notes.push(
+                `[페르소나 직업 누락 폴백] ${itemId}: job_specific(빈 job) → all`,
+              );
+            } else {
+              nextPi.job = jobText;
+            }
+          }
+          return nextPi;
+        });
+      }
+
+      return item;
+    });
+  }
+
+  return root;
+}
+
+const BUGFIX_CONTEXT_RE = /오류|버그|비정상|프리징|튕김|현상\s*(?:수정|해결)/;
+const STRICT_BUGFIX_RE = /오류|버그|비정상|프리징|튕김/;
+
+function itemHaystack(item: PatchItem): string {
+  return `${item.title} ${item.summary} ${item.details.join(" ")}`;
+}
 
 function isBugfixCandidate(item: PatchItem): boolean {
-  if (
-    item.categories.includes("archive") ||
-    item.categories.includes("bugfix_impact")
-  ) {
+  if (item.categories.includes("bugfix_impact")) {
     return true;
   }
-  const haystack = `${item.title} ${item.summary} ${item.details.join(" ")}`;
+  const haystack = itemHaystack(item);
+  // 일반 스킬 밸런스 패치("스킬 수정" + "타수/최종 데미지")가 bugfix_impact로 오탐 승격되지 않도록 차단
+  if (item.categories.includes("balance")) {
+    return STRICT_BUGFIX_RE.test(haystack);
+  }
   return BUGFIX_CONTEXT_RE.test(haystack);
 }
 
 function hasBugfixImpactKeyword(item: PatchItem): boolean {
-  const haystack = `${item.title} ${item.summary} ${item.details.join(" ")}`;
+  const haystack = itemHaystack(item);
   return BUGFIX_PROMOTION_KEYWORDS.some((kw) => haystack.includes(kw));
+}
+
+function hasEconomyNerfKeyword(item: PatchItem): boolean {
+  const haystack = itemHaystack(item);
+  return SCORE_GUARDRAILS.economyNerfKeywords.some((kw) =>
+    haystack.includes(kw),
+  );
 }
 
 const TRAILING_PAREN_RE = /^(.+?)\s*\(([^()]+)\)\s*$/;
 const PRICE_SUBTITLE_RE = /원|캐시|메포|천장|누적\s*보상|풀수령/;
+const PROSE_SUBTITLE_RE = /(?:입니다|됩니다|합니다|필요합니다|[다요])\.?\s*$/;
+const MAX_SUBTITLE_LENGTH = 60;
 
 function normalizeItemTitle(
   item: PatchItem,
@@ -104,23 +277,104 @@ function normalizeItemTitle(
   return subtitle ? { title, subtitle } : { title };
 }
 
+function sanitizeSubtitle(
+  itemId: string,
+  subtitle: string,
+  notes: string[],
+): string | undefined {
+  const trimmed = subtitle.trim();
+  if (!trimmed) return undefined;
+
+  if (!PROSE_SUBTITLE_RE.test(trimmed) && trimmed.length <= MAX_SUBTITLE_LENGTH) {
+    return trimmed;
+  }
+
+  const conciseSegments = trimmed
+    .split(/\s*·\s*/)
+    .map((seg) => seg.trim())
+    .filter((seg) => seg.length > 0 && !PROSE_SUBTITLE_RE.test(seg));
+
+  const kept: string[] = [];
+  let length = 0;
+  for (const seg of conciseSegments) {
+    const nextLen = length === 0 ? seg.length : length + 3 + seg.length;
+    if (nextLen > MAX_SUBTITLE_LENGTH) break;
+    kept.push(seg);
+    length = nextLen;
+  }
+
+  const cleaned = kept.join(" · ");
+  if (cleaned) {
+    notes.push(`[부제 개조식 정리] ${itemId}: "${trimmed}" → "${cleaned}"`);
+    return cleaned;
+  }
+
+  notes.push(`[서술형 부제 제거] ${itemId}: "${trimmed}"`);
+  return undefined;
+}
+
 export function validateAndNormalizePatch(raw: unknown): ValidationResult {
-  const parsed = PatchSummarySchema.parse(raw);
   const notes: string[] = [];
+  const preNormalized = preNormalizeRawPatch(raw, notes);
+  const parsed = PatchSummarySchema.parse(preNormalized);
+
+  const seenIds = new Set<string>();
 
   const normalizedItems = parsed.items.map((item) => {
-    const titleFields = normalizeItemTitle(item, notes);
+    // 중복 item.id 고유화
+    let uniqueId = item.id.trim() || "item";
+    if (seenIds.has(uniqueId)) {
+      let suffix = 2;
+      while (seenIds.has(`${uniqueId}-${suffix}`)) {
+        suffix++;
+      }
+      const nextId = `${uniqueId}-${suffix}`;
+      notes.push(`[중복 ID 보정] ${uniqueId} → ${nextId}`);
+      uniqueId = nextId;
+    }
+    seenIds.add(uniqueId);
+
+    const titleFields = normalizeItemTitle({ ...item, id: uniqueId }, notes);
+    const syncedCategories: Category[] = [...item.categories];
+
+    // 구조화 필드 ↔ 카테고리 자동 동기화
+    if (item.balance_analysis && !syncedCategories.includes("balance")) {
+      syncedCategories.push("balance");
+      notes.push(`[카테고리 동기화] ${uniqueId}: balance_analysis 존재 → balance 추가`);
+    }
+    if (item.bm_cost_breakdown) {
+      const added: Category[] = [];
+      if (!syncedCategories.includes("cash")) {
+        syncedCategories.push("cash");
+        added.push("cash");
+      }
+      if (!syncedCategories.includes("bm")) {
+        syncedCategories.push("bm");
+        added.push("bm");
+      }
+      if (added.length > 0) {
+        notes.push(
+          `[카테고리 동기화] ${uniqueId}: bm_cost_breakdown 존재 → ${added.join(", ")} 추가`,
+        );
+      }
+    }
+    if (item.cosmetic_meta && !syncedCategories.includes("cosmetic")) {
+      syncedCategories.push("cosmetic");
+      notes.push(`[카테고리 동기화] ${uniqueId}: cosmetic_meta 존재 → cosmetic 추가`);
+    }
+
     const next: PatchItem = {
       ...item,
+      id: uniqueId,
       ...titleFields,
-      categories: normalizeCategories(item.categories),
+      categories: normalizeCategories(syncedCategories),
       warnings: normalizeWarnings(item.warnings),
     };
     if (!titleFields.subtitle) {
       delete next.subtitle;
     }
 
-    // Deterministic BM milestone total cross-check
+    // BM 검산 보정 및 bm_cost_breakdown ↔ subtitle 상호배타 정리
     if (next.bm_cost_breakdown) {
       const expected =
         next.bm_cost_breakdown.unit_price *
@@ -137,9 +391,22 @@ export function validateAndNormalizePatch(raw: unknown): ValidationResult {
           max_milestone_total: expected,
         };
       }
+      if (next.subtitle) {
+        notes.push(
+          `[BM 중복 부제 제거] ${next.id}: bm_cost_breakdown 존재로 subtitle("${next.subtitle}") 제거`,
+        );
+        delete next.subtitle;
+      }
+    } else if (next.subtitle) {
+      const cleanedSubtitle = sanitizeSubtitle(next.id, next.subtitle, notes);
+      if (cleanedSubtitle) {
+        next.subtitle = cleanedSubtitle;
+      } else {
+        delete next.subtitle;
+      }
     }
 
-    // Ensure critical bugfixes are never buried with low baseScore
+    // 치명적 오류 수정 기본점수 승격 (밸런스 패치 오탐 방지 포함)
     if (
       next.baseScore < BUGFIX_PROMOTION.minBaseScore &&
       isBugfixCandidate(next) &&
@@ -155,8 +422,34 @@ export function validateAndNormalizePatch(raw: unknown): ValidationResult {
       ]);
     }
 
+    // archive 단독 항목 상한 가드레일 (<= 34)
+    if (
+      next.categories.length === 1 &&
+      next.categories[0] === "archive" &&
+      next.baseScore > SCORE_GUARDRAILS.archiveMaxBaseScore
+    ) {
+      notes.push(
+        `[기타 상한 점수 보정] ${next.id}: baseScore ${next.baseScore} → ${SCORE_GUARDRAILS.archiveMaxBaseScore}`,
+      );
+      next.baseScore = SCORE_GUARDRAILS.archiveMaxBaseScore;
+    }
+
+    // 경제·메소 축소/종료 핵심 항목 하한 가드레일 (>= 78)
+    if (
+      (next.categories.includes("economy") || next.categories.includes("meso")) &&
+      hasEconomyNerfKeyword(next) &&
+      next.baseScore < SCORE_GUARDRAILS.economyNerfMinBaseScore
+    ) {
+      notes.push(
+        `[경제 하향 기본점수 보정] ${next.id}: baseScore ${next.baseScore} → ${SCORE_GUARDRAILS.economyNerfMinBaseScore}`,
+      );
+      next.baseScore = SCORE_GUARDRAILS.economyNerfMinBaseScore;
+    }
+
     return next;
   });
+
+  const sortedItems = sortPatchItemsByBaseScore(normalizedItems);
 
   const normalizedDiffs = parsed.diff_from_prev.map((d) => ({
     ...d,
@@ -167,7 +460,7 @@ export function validateAndNormalizePatch(raw: unknown): ValidationResult {
     patch: {
       ...parsed,
       diff_from_prev: normalizedDiffs,
-      items: normalizedItems,
+      items: sortedItems,
     },
     notes,
   };

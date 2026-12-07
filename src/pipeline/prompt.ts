@@ -1,12 +1,14 @@
 import { Type, type Schema } from "@google/genai";
 import {
+  BALANCE_STRUCTURAL_TAG_GUIDE,
   CATEGORY_CLASSIFICATION_RULES,
   EXTRACTION_RULES,
   IMPORTANCE_TIERS,
 } from "../algorithms/patchScoring";
 
 const CATEGORY_GUIDE_LINES = CATEGORY_CLASSIFICATION_RULES.map(
-  (r) => `- ${r.category} (${r.label}): ${r.criteria}`,
+  (r) =>
+    `- ${r.category} (${r.label}, 권장 점수 ${r.scoreRange}): ${r.criteria} | 공존·구분: ${r.coexistRule}`,
 ).join("\n");
 
 const IMPORTANCE_TIER_LINES = IMPORTANCE_TIERS.map(
@@ -17,19 +19,24 @@ const EXTRACTION_RULE_LINES = EXTRACTION_RULES.map(
   (rule, idx) => `${idx + 1}. ${rule}`,
 ).join("\n");
 
+const STRUCTURAL_TAG_LINE = BALANCE_STRUCTURAL_TAG_GUIDE.join(", ");
+
 const CATEGORY_ENUM = CATEGORY_CLASSIFICATION_RULES.map((r) => r.category);
 
 export const SYSTEM_PROMPT = `당신은 메이플스토리 공식 패치노트를 사실 기반으로 간결하게 구조화하는 '멮패치핵심' 분석가입니다.
 과장된 표현("긴급", "경보", "떡상", "논란 예상", "호평 예상", "역대급" 등)을 일절 사용하지 말고, 담백하고 정확한 한국어 개조식으로 정리하세요.
 
-## 카테고리 분류 기준 (categories — 1개 이상 다중 태그 허용)
+## 카테고리 분류 기준 (categories — 1개 이상 다중 태그 허용, archive는 단독 사용)
 분류를 임의로 묶지 말고, 하나의 항목이 복수 카테고리에 해당하면 해당하는 태그를 모두 categories 배열에 넣으세요.
 ${CATEGORY_GUIDE_LINES}
 
 ## 기본 측정 점수(baseScore: 0~100) 산정 기준
 ${IMPORTANCE_TIER_LINES}
 
-## 핵심 사실 추출 규칙
+## 밸런스 표준 구조 태그 (balance_analysis.structural_tags 권장 어휘)
+${STRUCTURAL_TAG_LINE}
+
+## 핵심 사실 추출 및 UI 계약 규칙
 ${EXTRACTION_RULE_LINES}`;
 
 export function buildUserPrompt(params: {
@@ -41,6 +48,7 @@ export function buildUserPrompt(params: {
   publishedAt: string;
   prevRawText?: string | null;
   previousVersionId?: string | null;
+  revisionNotes?: string[];
 }): string {
   const parts = [
     `[메타 정보]`,
@@ -51,10 +59,20 @@ export function buildUserPrompt(params: {
     `- updatedAt: ${new Date().toISOString().slice(0, 10)}`,
     `- sourceUrl: ${params.sourceUrl}`,
     `- previousVersionId: ${params.previousVersionId ?? "null"}`,
-    ``,
-    `[공식 패치노트 원문]`,
-    params.rawText,
   ];
+
+  const cleanRevisionNotes = (params.revisionNotes ?? [])
+    .map((n) => n.trim())
+    .filter(Boolean);
+  if (cleanRevisionNotes.length > 0) {
+    parts.push(
+      ``,
+      `[공지 내 감지된 사후 수정 안내 — diff_from_prev 및 관련 항목의 item.diff_from_prev에 반영]`,
+      ...cleanRevisionNotes.map((note, idx) => `${idx + 1}. ${note}`),
+    );
+  }
+
+  parts.push(``, `[공식 패치노트 원문]`, params.rawText);
 
   if (params.prevRawText) {
     parts.push(
@@ -143,11 +161,28 @@ export const PATCH_SUMMARY_RESPONSE_SCHEMA: Schema = {
             },
             minItems: "1",
           },
-          title: { type: Type.STRING },
-          subtitle: { type: Type.STRING },
-          summary: { type: Type.STRING },
-          details: { type: Type.ARRAY, items: { type: Type.STRING } },
-          original_text: { type: Type.STRING },
+          title: {
+            type: Type.STRING,
+            description: "15~32자 개조식 핵심 주제명 (괄호 세부 목록 금지)",
+          },
+          subtitle: {
+            type: Type.STRING,
+            description:
+              "bm_cost_breakdown이 없는 캐시/가격 항목의 1줄 개조식 가격·조건 태그(그 외 생략)",
+          },
+          summary: {
+            type: Type.STRING,
+            description: "핵심 결론 1~2문장",
+          },
+          details: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+            description: "가장 중요한 핵심 수치·사실 3개를 앞쪽에 배치한 개조식 목록",
+          },
+          original_text: {
+            type: Type.STRING,
+            description: "[구버전 호환용] 신규 분석에서는 생략",
+          },
           persona_impacts: {
             type: Type.ARRAY,
             items: {
@@ -222,6 +257,7 @@ export const PATCH_SUMMARY_RESPONSE_SCHEMA: Schema = {
           },
           cosmetic_meta: {
             type: Type.OBJECT,
+            description: "cosmetic 카테고리 항목의 염색·거래·공유 정보",
             required: ["image_urls", "dyeable", "tradable"],
             properties: {
               image_urls: { type: Type.ARRAY, items: { type: Type.STRING } },
@@ -321,11 +357,28 @@ export const PATCH_SUMMARY_JSON_SCHEMA: Record<string, unknown> = {
             },
             minItems: 1,
           },
-          title: { type: "string" },
-          subtitle: { type: ["string", "null"] },
-          summary: { type: "string" },
-          details: { type: "array", items: { type: "string" } },
-          original_text: { type: ["string", "null"] },
+          title: {
+            type: "string",
+            description: "15~32자 개조식 핵심 주제명 (괄호 세부 목록 금지)",
+          },
+          subtitle: {
+            type: ["string", "null"],
+            description:
+              "bm_cost_breakdown이 없는 캐시/가격 항목의 1줄 개조식 가격·조건 태그(그 외 null)",
+          },
+          summary: {
+            type: "string",
+            description: "핵심 결론 1~2문장",
+          },
+          details: {
+            type: "array",
+            items: { type: "string" },
+            description: "가장 중요한 핵심 수치·사실 3개를 앞쪽에 배치한 개조식 목록",
+          },
+          original_text: {
+            type: ["string", "null"],
+            description: "[구버전 호환용] 신규 분석에서는 null 반환",
+          },
           persona_impacts: {
             type: "array",
             items: {
@@ -410,6 +463,7 @@ export const PATCH_SUMMARY_JSON_SCHEMA: Record<string, unknown> = {
             ],
           },
           cosmetic_meta: {
+            description: "cosmetic 카테고리 항목의 염색·거래·공유 정보",
             anyOf: [
               {
                 type: "object",

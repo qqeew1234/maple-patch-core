@@ -57,7 +57,7 @@ export function buildPatchDetailSlide(item: PatchItem): ModalSlideData {
         )}
       </div>
 
-      {/* Original Full Text Excerpt (only when original_text is provided) */}
+      {/* [구버전 호환] 이전 스키마에서 생성된 original_text가 포함된 패치 JSON만 표시 */}
       {hasOriginalText && (
         <section className="border-t ui-divider pt-6 space-y-3">
           <h3 className="text-[0.8125rem] font-bold tracking-[-0.01em] text-[var(--accent)]">
