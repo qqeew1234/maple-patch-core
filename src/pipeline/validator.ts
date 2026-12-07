@@ -6,10 +6,16 @@ import {
   sortPatchItemsByBaseScore,
 } from "../algorithms/patchScoring";
 import {
+  findMatchingDiffForItem,
+  inferRevisionKind,
+  resolveDiffMeta,
+} from "@/lib/revisions";
+import {
   PatchSummarySchema,
   type Category,
   type PatchItem,
   type PatchSummary,
+  type RevisionKind,
 } from "@/lib/schema";
 
 export const BUGFIX_PROMOTION_KEYWORDS = BUGFIX_PROMOTION.keywords;
@@ -100,6 +106,28 @@ const VALID_PERSONA_GROUPS = new Set([
 ]);
 
 const VALID_DIFF_SEVERITIES = new Set(["critical", "major", "minor"]);
+
+const REVISION_KIND_ALIASES: Record<string, RevisionKind> = {
+  added: "added",
+  add: "added",
+  추가: "added",
+  신규: "added",
+  modified: "modified",
+  modify: "modified",
+  changed: "modified",
+  수정: "modified",
+  변경: "modified",
+};
+
+function resolveRevisionKindAlias(raw: unknown): RevisionKind | undefined {
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  return (
+    REVISION_KIND_ALIASES[trimmed] ??
+    REVISION_KIND_ALIASES[trimmed.toLowerCase()]
+  );
+}
 
 function coerceItemDiffFromPrev(raw: unknown): string | null {
   if (raw === undefined || raw === null) return null;
@@ -208,6 +236,22 @@ function preNormalizeRawPatch(raw: unknown, notes: string[]): unknown {
       ) {
         nextDiff.severity = "minor";
       }
+      if (nextDiff.changeType !== undefined) {
+        const mappedKind = resolveRevisionKindAlias(nextDiff.changeType);
+        if (mappedKind) {
+          nextDiff.changeType = mappedKind;
+        } else {
+          delete nextDiff.changeType;
+        }
+      }
+      if (
+        typeof nextDiff.updatedAt !== "string" ||
+        !nextDiff.updatedAt.trim()
+      ) {
+        delete nextDiff.updatedAt;
+      } else {
+        nextDiff.updatedAt = nextDiff.updatedAt.trim();
+      }
       return nextDiff;
     });
   }
@@ -271,6 +315,16 @@ function preNormalizeRawPatch(raw: unknown, notes: string[]): unknown {
       }
       if (!Array.isArray(item.warnings)) {
         item.warnings = coerceStringArray(item.warnings);
+      }
+
+      // item.changeType 한글/별칭 보정
+      if (item.changeType !== undefined) {
+        const mappedKind = resolveRevisionKindAlias(item.changeType);
+        if (mappedKind) {
+          item.changeType = mappedKind;
+        } else {
+          delete item.changeType;
+        }
       }
 
       // item.diff_from_prev 객체·배열·누락 보정
@@ -622,12 +676,43 @@ export function validateAndNormalizePatch(raw: unknown): ValidationResult {
     return next;
   });
 
-  const sortedItems = sortPatchItemsByBaseScore(normalizedItems);
+  const fallbackYear = parsed.publishedAt.slice(0, 4);
+  const normalizedDiffs = parsed.diff_from_prev.map((d) => {
+    const meta = resolveDiffMeta(d, fallbackYear);
+    return {
+      ...d,
+      categories: normalizeDiffCategories(d.categories),
+      changeType: d.changeType ?? meta.kind,
+      ...(d.updatedAt ?? meta.dateIso
+        ? { updatedAt: d.updatedAt ?? meta.dateIso! }
+        : {}),
+    };
+  });
 
-  const normalizedDiffs = parsed.diff_from_prev.map((d) => ({
-    ...d,
-    categories: normalizeDiffCategories(d.categories),
-  }));
+  // LLM이 root.diff_from_prev만 채우고 해당 카드의 item.diff_from_prev를 누락한 경우 자동 연결
+  const linkedItems = normalizedItems.map((item) => {
+    if (item.diff_from_prev) {
+      return item.changeType
+        ? item
+        : {
+            ...item,
+            changeType: inferRevisionKind(item.diff_from_prev),
+          };
+    }
+    const matched = findMatchingDiffForItem(item, normalizedDiffs);
+    if (!matched) return item;
+    const meta = resolveDiffMeta(matched, fallbackYear);
+    notes.push(
+      `[사후 수정 항목 연결] ${item.id}: "${matched.summary}" (${meta.kind})`,
+    );
+    return {
+      ...item,
+      changeType: item.changeType ?? meta.kind,
+      diff_from_prev: matched.summary,
+    };
+  });
+
+  const sortedItems = sortPatchItemsByBaseScore(linkedItems);
 
   return {
     patch: {

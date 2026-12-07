@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import * as cheerio from "cheerio";
+import { extractLatestRevisionDate } from "../lib/revisions";
 import {
   DEFAULT_FETCH_TIMEOUT_MS,
   extractNoticeIdFromUrl,
@@ -19,6 +20,7 @@ export interface FetchedPatchNotice {
   sha256: string;
   fetchedAt: string;
   publishedAt?: string;
+  latestRevisionDate?: string;
   noticeId?: number;
   source?: NoticeSource;
 }
@@ -178,6 +180,10 @@ export function parsePatchHtml(
     .trim();
 
   const revisionNotes = extractRevisionNotes(rawText);
+  const latestRevisionDate = extractLatestRevisionDate(
+    revisionNotes,
+    options.publishedAt?.slice(0, 4),
+  );
 
   return {
     sourceUrl,
@@ -188,6 +194,7 @@ export function parsePatchHtml(
     sha256: computeSha256(rawText),
     fetchedAt: new Date().toISOString(),
     ...(options.publishedAt ? { publishedAt: options.publishedAt } : {}),
+    ...(latestRevisionDate ? { latestRevisionDate } : {}),
     ...(options.noticeId !== undefined ? { noticeId: options.noticeId } : {}),
     source: options.source ?? "html-crawl",
   };
@@ -329,6 +336,7 @@ export async function loadRawNotice(
   const lines = normalized.split("\n");
   const title = lines[0]?.trim() || "메이플스토리 업데이트 공지";
   const revisionNotes = extractRevisionNotes(normalized);
+  const latestRevisionDate = extractLatestRevisionDate(revisionNotes);
 
   return {
     sourceUrl,
@@ -338,6 +346,7 @@ export async function loadRawNotice(
     imageUrls: [],
     sha256: computeSha256(normalized),
     fetchedAt: new Date().toISOString(),
+    ...(latestRevisionDate ? { latestRevisionDate } : {}),
     source: "local-file",
   };
 }

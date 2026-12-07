@@ -1,4 +1,10 @@
 import { CATEGORY_LABEL, formatDiffCategoryLabel } from "@/lib/labels";
+import {
+  resolveDiffMeta,
+  resolvePatchUpdatedAt,
+  revisionKindLabel,
+  type ResolvedItemRevision,
+} from "@/lib/revisions";
 import type { PatchItem, PatchSummary } from "@/lib/schema";
 import type { ModalSlideData } from "./ModalDialogShell";
 
@@ -6,7 +12,11 @@ export function buildPatchOverviewSlide(
   patch: PatchSummary,
   items: PatchItem[],
   onSelectItem: (itemId: string) => void,
+  revisionMap?: Map<string, ResolvedItemRevision>,
 ): ModalSlideData {
+  const displayUpdatedAt = resolvePatchUpdatedAt(patch);
+  const fallbackYear = patch.publishedAt.slice(0, 4);
+
   const header = (
     <div className="space-y-1.5">
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-y-0.5 sm:gap-x-2 tabular-nums text-xs sm:text-[0.8125rem] ui-ink-muted">
@@ -18,11 +28,11 @@ export function buildPatchOverviewSlide(
         </span>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <span className="whitespace-nowrap">적용일 {patch.publishedAt}</span>
-          {patch.updatedAt !== patch.publishedAt && (
+          {displayUpdatedAt !== patch.publishedAt && (
             <>
               <span aria-hidden="true">·</span>
               <span className="whitespace-nowrap">
-                수정 반영 {patch.updatedAt}
+                수정 반영 {displayUpdatedAt}
               </span>
             </>
           )}
@@ -79,29 +89,42 @@ export function buildPatchOverviewSlide(
               수정 공지 변경점
             </h3>
             <div className="divide-y divide-[var(--line-inner)]">
-              {patch.diff_from_prev.map((d, idx) => (
-                <div
-                  key={idx}
-                  className="py-3 first:pt-0 last:pb-0 space-y-1.5"
-                >
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {d.categories.map((cat) => (
+              {patch.diff_from_prev.map((d, idx) => {
+                const meta = resolveDiffMeta(d, fallbackYear);
+                const kindTone =
+                  meta.kind === "added"
+                    ? "text-emerald-700 dark:text-emerald-300"
+                    : "text-amber-700 dark:text-amber-300";
+                return (
+                  <div
+                    key={idx}
+                    className="py-3 first:pt-0 last:pb-0 space-y-1.5"
+                  >
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <span
-                        key={cat}
-                        className="inline-flex items-center px-2 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs font-semibold text-[var(--accent)]"
+                        className={`inline-flex items-center px-2 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs font-semibold tabular-nums ${kindTone}`}
                       >
-                        {formatDiffCategoryLabel(cat)}
+                        {meta.dateShort ? `${meta.dateShort} ` : ""}
+                        {revisionKindLabel(meta.kind)}
                       </span>
-                    ))}
+                      {d.categories.map((cat) => (
+                        <span
+                          key={cat}
+                          className="inline-flex items-center px-2 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs font-semibold text-[var(--accent)]"
+                        >
+                          {formatDiffCategoryLabel(cat)}
+                        </span>
+                      ))}
+                    </div>
+                    <p className="text-[0.9375rem] sm:text-base font-semibold ui-ink ko-wrap">
+                      {d.summary}
+                    </p>
+                    <p className="text-sm sm:text-[0.9375rem] ui-ink-sub leading-[1.65] ko-wrap">
+                      {d.detail}
+                    </p>
                   </div>
-                  <p className="text-[0.9375rem] sm:text-base font-semibold ui-ink ko-wrap">
-                    {d.summary}
-                  </p>
-                  <p className="text-sm sm:text-[0.9375rem] ui-ink-sub leading-[1.65] ko-wrap">
-                    {d.detail}
-                  </p>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </section>
@@ -113,29 +136,43 @@ export function buildPatchOverviewSlide(
           포함된 변경 항목 ({items.length})
         </h3>
         <ul className="divide-y divide-[var(--line-inner)]">
-          {items.map((item) => (
-            <li key={item.id}>
-              <button
-                type="button"
-                onClick={() => onSelectItem(item.id)}
-                className="w-full py-3 flex items-center justify-between gap-3 text-left group cursor-pointer"
-              >
-                <span className="min-w-0 block text-[0.9375rem] font-medium ui-ink ko-wrap group-hover:text-[var(--accent)] transition-colors">
-                  {item.title}
-                </span>
-                <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
-                  {item.categories.map((cat) => (
-                    <span
-                      key={cat}
-                      className="text-xs font-medium px-2 py-0.5 rounded-md bg-[var(--pill-bg)] ui-ink-sub"
-                    >
-                      {CATEGORY_LABEL[cat]}
-                    </span>
-                  ))}
-                </div>
-              </button>
-            </li>
-          ))}
+          {items.map((item) => {
+            const rev = revisionMap?.get(item.id);
+            return (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => onSelectItem(item.id)}
+                  className="w-full py-3 flex items-center justify-between gap-3 text-left group cursor-pointer"
+                >
+                  <span className="min-w-0 block text-[0.9375rem] font-medium ui-ink ko-wrap group-hover:text-[var(--accent)] transition-colors">
+                    {item.title}
+                  </span>
+                  <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                    {rev && (
+                      <span
+                        className={`text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--pill-bg)] tabular-nums ${
+                          rev.kind === "added"
+                            ? "text-emerald-700 dark:text-emerald-300"
+                            : "text-amber-700 dark:text-amber-300"
+                        }`}
+                      >
+                        {revisionKindLabel(rev.kind)}
+                      </span>
+                    )}
+                    {item.categories.map((cat) => (
+                      <span
+                        key={cat}
+                        className="text-xs font-medium px-2 py-0.5 rounded-md bg-[var(--pill-bg)] ui-ink-sub"
+                      >
+                        {CATEGORY_LABEL[cat]}
+                      </span>
+                    ))}
+                  </div>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       </section>
     </div>

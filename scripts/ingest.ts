@@ -164,6 +164,7 @@ async function main() {
   const publishedAt = args.dateExplicit
     ? args.publishedAt
     : (fetched.publishedAt ?? args.publishedAt);
+  const updatedAt = fetched.latestRevisionDate ?? publishedAt;
 
   console.log(
     `[ingest] 수집 완료: ${patchId} (source=${fetched.source ?? "unknown"}, publishedAt=${publishedAt})`,
@@ -246,6 +247,7 @@ async function main() {
     sourceUrl: fetched.sourceUrl,
     patchId,
     publishedAt,
+    updatedAt,
     prevRawText,
     previousVersionId: args.prev ?? null,
     revisionNotes: fetched.revisionNotes,

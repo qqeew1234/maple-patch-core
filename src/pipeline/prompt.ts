@@ -46,6 +46,7 @@ export function buildUserPrompt(params: {
   sourceUrl: string;
   patchId: string;
   publishedAt: string;
+  updatedAt?: string;
   prevRawText?: string | null;
   previousVersionId?: string | null;
   revisionNotes?: string[];
@@ -56,7 +57,7 @@ export function buildUserPrompt(params: {
     `- version: ${params.version}`,
     `- server: ${params.server}`,
     `- publishedAt: ${params.publishedAt}`,
-    `- updatedAt: ${new Date().toISOString().slice(0, 10)}`,
+    `- updatedAt: ${params.updatedAt ?? params.publishedAt}`,
     `- sourceUrl: ${params.sourceUrl}`,
     `- previousVersionId: ${params.previousVersionId ?? "null"}`,
   ];
@@ -132,6 +133,15 @@ export const PATCH_SUMMARY_RESPONSE_SCHEMA: Schema = {
           summary: { type: Type.STRING },
           detail: { type: Type.STRING },
           severity: { type: Type.STRING, enum: ["critical", "major", "minor"] },
+          changeType: {
+            type: Type.STRING,
+            enum: ["added", "modified"],
+            description: "사후 추가된 항목이면 added, 기존 내용 수정이면 modified",
+          },
+          updatedAt: {
+            type: Type.STRING,
+            description: "사후 수정·추가 일자 (YYYY-MM-DD)",
+          },
         },
       },
     },
@@ -262,6 +272,11 @@ export const PATCH_SUMMARY_RESPONSE_SCHEMA: Schema = {
               shared_scope: { type: Type.STRING },
             },
           },
+          changeType: {
+            type: Type.STRING,
+            enum: ["added", "modified"],
+            description: "사후 추가·수정된 항목인 경우 added 또는 modified",
+          },
           diff_from_prev: { type: Type.STRING, nullable: true },
         },
       },
@@ -305,7 +320,7 @@ export const PATCH_SUMMARY_JSON_SCHEMA: Record<string, unknown> = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["categories", "summary", "detail", "severity"],
+        required: ["categories", "summary", "detail", "severity", "changeType", "updatedAt"],
         properties: {
           categories: {
             type: "array",
@@ -318,6 +333,15 @@ export const PATCH_SUMMARY_JSON_SCHEMA: Record<string, unknown> = {
           summary: { type: "string" },
           detail: { type: "string" },
           severity: { type: "string", enum: ["critical", "major", "minor"] },
+          changeType: {
+            type: ["string", "null"],
+            enum: ["added", "modified", null],
+            description: "사후 추가된 항목이면 added, 기존 내용 수정이면 modified",
+          },
+          updatedAt: {
+            type: ["string", "null"],
+            description: "사후 수정·추가 일자 (YYYY-MM-DD)",
+          },
         },
       },
     },
@@ -339,6 +363,7 @@ export const PATCH_SUMMARY_JSON_SCHEMA: Record<string, unknown> = {
           "balance_analysis",
           "bm_cost_breakdown",
           "cosmetic_meta",
+          "changeType",
           "diff_from_prev",
         ],
         properties: {
@@ -474,6 +499,11 @@ export const PATCH_SUMMARY_JSON_SCHEMA: Record<string, unknown> = {
               },
               { type: "null" },
             ],
+          },
+          changeType: {
+            type: ["string", "null"],
+            enum: ["added", "modified", null],
+            description: "사후 추가·수정된 항목인 경우 added 또는 modified (그 외 null)",
           },
           diff_from_prev: { type: ["string", "null"] },
         },

@@ -77,6 +77,13 @@ describe("parsePatchHtml", () => {
     expect(notes[0]).toContain("2026년 12월 3일");
     expect(notes[1]).toContain("코스모 확성기");
     expect(notes[1]).toContain("2026년 11월 24일");
+
+    const parsed = parsePatchHtml(
+      `<div class="se-contents"><table><tr><td>12/3(목) 손자국메달 이벤트 내용이 추가되었습니다.(2026년 12월 3일(목) 오전 10시 수정)</td></tr></table></div>`,
+      "https://maplestory.nexon.com/news/update/816",
+      { publishedAt: "2026-11-19", source: "nexon-api" },
+    );
+    expect(parsed.latestRevisionDate).toBe("2026-12-03");
   });
 });
 

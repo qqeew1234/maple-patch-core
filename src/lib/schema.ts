@@ -63,11 +63,15 @@ export const CosmeticMetaSchema = z.object({
   shared_scope: z.string().optional(),
 });
 
+export const RevisionKindSchema = z.enum(["added", "modified"]);
+
 export const DiffEntrySchema = z.object({
   categories: z.array(z.string()).min(1),
   summary: z.string(),
   detail: z.string(),
   severity: z.enum(["critical", "major", "minor"]),
+  changeType: RevisionKindSchema.optional(),
+  updatedAt: z.string().optional(),
 });
 
 export const PatchItemSchema = z.object({
@@ -84,6 +88,7 @@ export const PatchItemSchema = z.object({
   balance_analysis: BalanceAnalysisSchema.optional(),
   bm_cost_breakdown: BmCostBreakdownSchema.optional(),
   cosmetic_meta: CosmeticMetaSchema.optional(),
+  changeType: RevisionKindSchema.optional(),
   diff_from_prev: z.string().nullable(),
 });
 
@@ -117,6 +122,7 @@ export const PatchIndexSchema = z.array(PatchIndexEntrySchema);
 
 export type PersonaGroup = z.infer<typeof PersonaGroupSchema>;
 export type Category = z.infer<typeof CategorySchema>;
+export type RevisionKind = z.infer<typeof RevisionKindSchema>;
 export type FocusMetrics = z.infer<typeof FocusMetricsSchema>;
 export type PersonaImpact = z.infer<typeof PersonaImpactSchema>;
 export type BalanceAnalysis = z.infer<typeof BalanceAnalysisSchema>;

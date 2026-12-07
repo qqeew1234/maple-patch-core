@@ -344,4 +344,66 @@ describe("validateAndNormalizePatch", () => {
     const third = patch.items.find((i) => i.id === "arr-diff-item")!;
     expect(third.diff_from_prev).toBe("11/24 수정 · 12/3 추가");
   });
+
+  it("infers diff changeType/updatedAt and links matching items when item.diff_from_prev is null", () => {
+    const { patch } = validateAndNormalizePatch({
+      ...basePatch,
+      publishedAt: "2026-11-19",
+      diff_from_prev: [
+        {
+          categories: ["event_routine"],
+          summary: "12/3(목) 손자국메달 이벤트 내용 추가됨",
+          detail: "경험치 4배 쿠폰 2장 및 영구 훈장 지급",
+          severity: "minor" as const,
+        },
+        {
+          categories: ["cash"],
+          summary: "11/24(화) 코스모 확성기 월드 범위 수정",
+          detail: "동일 옥션 그룹 월드로 전송 범위 축소",
+          severity: "major" as const,
+        },
+      ],
+      items: [
+        {
+          id: "handprint",
+          baseScore: 50,
+          categories: ["event_routine"] as const,
+          title: "손자국 메달 이벤트",
+          summary: "이벤트 안내",
+          details: [],
+          persona_impacts: [],
+          warnings: [],
+          diff_from_prev: null,
+        },
+        {
+          id: "cosmo",
+          baseScore: 55,
+          categories: ["cash"] as const,
+          title: "코스모 확성기 판매",
+          summary: "확성기 안내",
+          details: [],
+          persona_impacts: [],
+          warnings: [],
+          diff_from_prev: null,
+        },
+      ],
+    });
+
+    expect(patch.diff_from_prev[0]).toMatchObject({
+      changeType: "added",
+      updatedAt: "2026-12-03",
+    });
+    expect(patch.diff_from_prev[1]).toMatchObject({
+      changeType: "modified",
+      updatedAt: "2026-11-24",
+    });
+
+    const handprint = patch.items.find((i) => i.id === "handprint")!;
+    expect(handprint.changeType).toBe("added");
+    expect(handprint.diff_from_prev).toContain("손자국메달");
+
+    const cosmo = patch.items.find((i) => i.id === "cosmo")!;
+    expect(cosmo.changeType).toBe("modified");
+    expect(cosmo.diff_from_prev).toContain("코스모 확성기");
+  });
 });

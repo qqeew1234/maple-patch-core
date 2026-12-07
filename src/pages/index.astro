@@ -2,6 +2,7 @@
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { AxiosPatchFeed } from "@/components/AxiosPatchFeed";
 import { patchRepository } from "@/lib/repository";
+import { resolvePatchUpdatedAt } from "@/lib/revisions";
 
 const patches = await patchRepository.listPatches();
 const latest = await patchRepository.getLatestPatch();
@@ -16,7 +17,7 @@ if (!latest) {
   description={`메이플스토리 ${latest.publishedAt} 업데이트(v${latest.version}) 핵심 요약 — ${latest.tldr[0]}`}
   patches={patches}
   currentPatchId={latest.id}
-  updatedAt={latest.updatedAt}
+  updatedAt={resolvePatchUpdatedAt(latest)}
 >
   <AxiosPatchFeed client:load patch={latest} />
 </BaseLayout>

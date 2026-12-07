@@ -196,6 +196,7 @@ export interface AnalyzePatchOptions {
   sourceUrl: string;
   patchId: string;
   publishedAt: string;
+  updatedAt?: string;
   prevRawText?: string | null;
   previousVersionId?: string | null;
   revisionNotes?: string[];
@@ -269,6 +270,18 @@ function stripNullOptionalFields(raw: unknown): unknown {
 
   const root = { ...(raw as Record<string, unknown>) };
 
+  if (Array.isArray(root.diff_from_prev)) {
+    root.diff_from_prev = root.diff_from_prev.map((entry) => {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+        return entry;
+      }
+      const nextDiff = { ...(entry as Record<string, unknown>) };
+      if (nextDiff.changeType === null) delete nextDiff.changeType;
+      if (nextDiff.updatedAt === null) delete nextDiff.updatedAt;
+      return nextDiff;
+    });
+  }
+
   if (Array.isArray(root.items)) {
     root.items = root.items.map((entry) => {
       if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
@@ -281,6 +294,7 @@ function stripNullOptionalFields(raw: unknown): unknown {
         "balance_analysis",
         "bm_cost_breakdown",
         "cosmetic_meta",
+        "changeType",
       ] as const;
 
       for (const key of optionalItemKeys) {
@@ -383,6 +397,7 @@ export async function analyzePatchWithOpenRouter(
     sourceUrl: options.sourceUrl,
     patchId: options.patchId,
     publishedAt: options.publishedAt,
+    updatedAt: options.updatedAt,
     prevRawText: options.prevRawText,
     previousVersionId: options.previousVersionId,
     revisionNotes: options.revisionNotes,
@@ -573,6 +588,7 @@ export async function analyzePatchWithOpenRouter(
         server: options.server,
         sourceUrl: options.sourceUrl,
         publishedAt: options.publishedAt,
+        updatedAt: options.updatedAt ?? validated.patch.updatedAt,
         previousVersionId: options.previousVersionId ?? null,
       };
 
@@ -688,6 +704,7 @@ export async function analyzePatchWithGemini(
     sourceUrl: options.sourceUrl,
     patchId: options.patchId,
     publishedAt: options.publishedAt,
+    updatedAt: options.updatedAt,
     prevRawText: options.prevRawText,
     previousVersionId: options.previousVersionId,
     revisionNotes: options.revisionNotes,
@@ -724,6 +741,7 @@ export async function analyzePatchWithGemini(
     server: options.server,
     sourceUrl: options.sourceUrl,
     publishedAt: options.publishedAt,
+    updatedAt: options.updatedAt ?? validated.patch.updatedAt,
     previousVersionId: options.previousVersionId ?? null,
   };
 

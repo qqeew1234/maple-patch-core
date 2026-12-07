@@ -5,10 +5,28 @@ import {
   formatStructuralTag,
   personaWhoLabel,
 } from "@/lib/labels";
+import {
+  revisionKindLabel,
+  type ResolvedItemRevision,
+} from "@/lib/revisions";
 import type { PatchItem } from "@/lib/schema";
 import type { ModalSlideData } from "./ModalDialogShell";
 
-export function buildPatchDetailSlide(item: PatchItem): ModalSlideData {
+export function buildPatchDetailSlide(
+  item: PatchItem,
+  revision?: ResolvedItemRevision | null,
+): ModalSlideData {
+  const effectiveRevision =
+    revision ??
+    (item.diff_from_prev
+      ? {
+          kind: item.changeType ?? ("modified" as const),
+          dateIso: null,
+          dateShort: null,
+          text: item.diff_from_prev,
+        }
+      : null);
+
   const header = (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-1.5">
@@ -20,8 +38,17 @@ export function buildPatchDetailSlide(item: PatchItem): ModalSlideData {
             {CATEGORY_LABEL[cat]}
           </span>
         ))}
-        {item.diff_from_prev && (
-          <span className="text-xs font-medium ui-ink-muted">· 수정 반영</span>
+        {effectiveRevision && (
+          <span
+            className={`text-xs font-semibold tabular-nums ${
+              effectiveRevision.kind === "added"
+                ? "text-emerald-700 dark:text-emerald-300"
+                : "text-amber-700 dark:text-amber-300"
+            }`}
+          >
+            · {effectiveRevision.dateShort ? `${effectiveRevision.dateShort} ` : ""}
+            {revisionKindLabel(effectiveRevision.kind)}
+          </span>
         )}
       </div>
       <h2
@@ -40,12 +67,18 @@ export function buildPatchDetailSlide(item: PatchItem): ModalSlideData {
         <p className="text-[0.9375rem] sm:text-[1.0625rem] font-medium leading-[1.65] ui-ink ko-wrap">
           {item.summary}
         </p>
-        {item.diff_from_prev && (
+        {effectiveRevision && (
           <p className="rounded-xl bg-[var(--bg-inset)] px-4 py-3 text-sm leading-[1.6] ui-ink ko-wrap">
-            <strong className="font-semibold text-[var(--accent)]">
-              변경 내역 ·{" "}
+            <strong
+              className={`font-semibold ${
+                effectiveRevision.kind === "added"
+                  ? "text-emerald-700 dark:text-emerald-300"
+                  : "text-[var(--accent)]"
+              }`}
+            >
+              {effectiveRevision.kind === "added" ? "추가 내역 · " : "수정 내역 · "}
             </strong>
-            {item.diff_from_prev}
+            {effectiveRevision.text}
           </p>
         )}
         {item.subtitle && !item.bm_cost_breakdown && (

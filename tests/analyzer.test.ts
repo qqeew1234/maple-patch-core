@@ -46,6 +46,7 @@ function makeValidOpenRouterPatchJson() {
         balance_analysis: null,
         bm_cost_breakdown: null,
         cosmetic_meta: null,
+        changeType: null,
         diff_from_prev: null,
       },
     ],
@@ -267,6 +268,7 @@ describe("analyzePatchWithOpenRouter & analyzePatch", () => {
       sourceUrl: "https://maplestory.nexon.com/news/update/999",
       patchId: "1.2.999-live",
       publishedAt: "2026-12-07",
+      updatedAt: "2026-12-03",
       apiKey: "test-or-key",
       fetchImpl: mockFetch as unknown as typeof fetch,
       retryDelayMs: 0,
@@ -275,6 +277,7 @@ describe("analyzePatchWithOpenRouter & analyzePatch", () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
     expect(result.patch.id).toBe("1.2.999-live");
     expect(result.patch.version).toBe("1.2.999");
+    expect(result.patch.updatedAt).toBe("2026-12-03");
     expect(result.patch.previousVersionId).toBeNull();
     expect(result.patch.items[0].subtitle).toBeUndefined();
     expect(result.patch.items[0].diff_from_prev).toBeNull();
@@ -339,6 +342,7 @@ describe("analyzePatchWithOpenRouter & analyzePatch", () => {
       sourceUrl: "https://maplestory.nexon.com/news/update/999",
       patchId: "1.2.999-live",
       publishedAt: "2026-12-07",
+      updatedAt: "2026-12-03",
       apiKey: "test-or-key",
       fetchImpl: mockFetch as unknown as typeof fetch,
       maxAttempts: 2,
@@ -390,6 +394,7 @@ describe("analyzePatchWithOpenRouter & analyzePatch", () => {
       sourceUrl: "https://maplestory.nexon.com/news/update/999",
       patchId: "1.2.999-live",
       publishedAt: "2026-12-07",
+      updatedAt: "2026-12-03",
       apiKey: "test-or-key",
       fetchImpl: mockFetch as unknown as typeof fetch,
       maxAttempts: 3,
@@ -479,6 +484,7 @@ describe("analyzePatchWithOpenRouter & analyzePatch", () => {
       sourceUrl: "https://maplestory.nexon.com/news/update/999",
       patchId: "1.2.999-live",
       publishedAt: "2026-12-07",
+      updatedAt: "2026-12-03",
       apiKey: "test-or-key",
       fetchImpl: mockFetch as unknown as typeof fetch,
       maxAttempts: 2,

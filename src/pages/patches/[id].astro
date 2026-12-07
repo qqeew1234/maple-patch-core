@@ -2,6 +2,7 @@
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { AxiosPatchFeed } from "@/components/AxiosPatchFeed";
 import { patchRepository } from "@/lib/repository";
+import { resolvePatchUpdatedAt } from "@/lib/revisions";
 
 export async function getStaticPaths() {
   const patches = await patchRepository.listPatches();
@@ -24,7 +25,7 @@ if (!patch) {
   description={`메이플스토리 ${patch.publishedAt} ${patch.server === "live" ? "본섭" : "테섭"} 업데이트(v${patch.version}) 핵심 요약 — ${patch.tldr[0]}`}
   patches={patches}
   currentPatchId={patch.id}
-  updatedAt={patch.updatedAt}
+  updatedAt={resolvePatchUpdatedAt(patch)}
 >
   <AxiosPatchFeed client:load patch={patch} />
 </BaseLayout>

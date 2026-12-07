@@ -5,10 +5,15 @@ import {
   formatStructuralTag,
   personaWhoLabel,
 } from "@/lib/labels";
+import {
+  revisionKindLabel,
+  type ResolvedItemRevision,
+} from "@/lib/revisions";
 import type { PatchItem } from "@/lib/schema";
 
 interface AxiosStoryItemProps {
   item: PatchItem;
+  revision?: ResolvedItemRevision | null;
   isFocused: boolean;
   onHoverChange: (hovered: boolean) => void;
   onOpenDetail: () => void;
@@ -17,11 +22,22 @@ interface AxiosStoryItemProps {
 
 export function AxiosStoryItem({
   item,
+  revision,
   isFocused,
   onHoverChange,
   onOpenDetail,
   onRegisterElement,
 }: AxiosStoryItemProps) {
+  const effectiveRevision =
+    revision ??
+    (item.diff_from_prev
+      ? {
+          kind: item.changeType ?? ("modified" as const),
+          dateIso: null,
+          dateShort: null,
+          text: item.diff_from_prev,
+        }
+      : null);
   const hasMeta =
     Boolean(item.balance_analysis) ||
     Boolean(item.bm_cost_breakdown) ||
@@ -68,9 +84,16 @@ export function AxiosStoryItem({
               {CATEGORY_LABEL[cat]}
             </span>
           ))}
-          {item.diff_from_prev && (
-            <span className="text-xs font-medium ui-ink-muted">
-              · 수정 반영
+          {effectiveRevision && (
+            <span
+              className={`text-xs font-semibold tabular-nums ${
+                effectiveRevision.kind === "added"
+                  ? "text-emerald-700 dark:text-emerald-300"
+                  : "text-amber-700 dark:text-amber-300"
+              }`}
+            >
+              · {effectiveRevision.dateShort ? `${effectiveRevision.dateShort} ` : ""}
+              {revisionKindLabel(effectiveRevision.kind)}
             </span>
           )}
         </div>
@@ -94,12 +117,18 @@ export function AxiosStoryItem({
           {item.summary}
         </p>
 
-        {item.diff_from_prev && (
+        {effectiveRevision && (
           <p className="rounded-lg bg-[var(--bg-inset)] px-3 py-2 text-[0.8125rem] leading-[1.55] ui-ink ko-wrap">
-            <strong className="font-semibold text-[var(--accent)]">
-              변경 내역 ·{" "}
+            <strong
+              className={`font-semibold ${
+                effectiveRevision.kind === "added"
+                  ? "text-emerald-700 dark:text-emerald-300"
+                  : "text-[var(--accent)]"
+              }`}
+            >
+              {effectiveRevision.kind === "added" ? "추가 내역 · " : "수정 내역 · "}
             </strong>
-            {item.diff_from_prev}
+            {effectiveRevision.text}
           </p>
         )}
       </div>

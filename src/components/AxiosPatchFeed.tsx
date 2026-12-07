@@ -2,6 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CATEGORY_FILTER_ORDER, formatDiffCategoryLabel } from "@/lib/labels";
 import { useFocusTracker } from "@/lib/focusTracker";
 import { rankPatchItems } from "@/lib/ranking";
+import {
+  resolveDiffMeta,
+  resolveItemRevisionMap,
+  resolvePatchUpdatedAt,
+  revisionKindLabel,
+} from "@/lib/revisions";
 import type { Category, FocusMetrics, PatchSummary } from "@/lib/schema";
 import { closeHeaderMenus } from "@/scripts/headerMenus";
 import { AxiosStoryItem } from "./AxiosStoryItem";
@@ -17,7 +23,7 @@ interface AxiosPatchFeedProps {
 }
 
 export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
-  const [category, setCategory] = useState<Category | "all">("all");
+  const [category, setCategory] = useState<Category | "all" | "revised">("all");
   const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
   const [overviewOpen, setOverviewOpen] = useState(false);
@@ -136,10 +142,17 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
     [sortedAll],
   );
 
+  const revisionMap = useMemo(() => resolveItemRevisionMap(patch), [patch]);
+  const displayUpdatedAt = useMemo(() => resolvePatchUpdatedAt(patch), [patch]);
+  const fallbackYear = patch.publishedAt.slice(0, 4);
+
   const filtered = useMemo(() => {
     if (category === "all") return sortedAll;
+    if (category === "revised") {
+      return sortedAll.filter((item) => revisionMap.has(item.id));
+    }
     return sortedAll.filter((item) => item.categories.includes(category));
-  }, [sortedAll, category]);
+  }, [sortedAll, category, revisionMap]);
 
   const slides = useMemo<FeedSlide[]>(() => {
     const itemSlides: FeedSlide[] = filtered.map((item) => ({
@@ -215,12 +228,15 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
           patch,
           sortedAll,
           handleSelectFromOverview,
+          revisionMap,
         );
       }
       const item = itemMap.get(slide.id);
-      return item ? buildPatchDetailSlide(item) : null;
+      return item
+        ? buildPatchDetailSlide(item, revisionMap.get(item.id) ?? null)
+        : null;
     },
-    [slides, patch, sortedAll, handleSelectFromOverview, itemMap],
+    [slides, patch, sortedAll, handleSelectFromOverview, itemMap, revisionMap],
   );
 
   const currentSlide = useMemo(
@@ -302,11 +318,11 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
             </span>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] sm:text-xs">
               <span className="whitespace-nowrap">적용일 {patch.publishedAt}</span>
-              {patch.updatedAt !== patch.publishedAt && (
+              {displayUpdatedAt !== patch.publishedAt && (
                 <>
                   <span aria-hidden="true">·</span>
                   <span className="whitespace-nowrap">
-                    수정 반영 {patch.updatedAt}
+                    수정 반영 {displayUpdatedAt}
                   </span>
                 </>
               )}
@@ -352,6 +368,23 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
               </button>
             );
           })}
+          {revisionMap.size > 0 && (
+            <button
+              type="button"
+              data-active={category === "revised" ? "true" : "false"}
+              aria-pressed={category === "revised"}
+              onClick={() => {
+                hasInteractedRef.current = true;
+                setCategory("revised");
+              }}
+              className="obs-trigger-btn inline-flex flex-col items-center gap-1 text-xs sm:text-[13px] font-semibold tracking-tight whitespace-nowrap cursor-pointer"
+            >
+              <span className="leading-none tabular-nums">
+                수정·추가 ({revisionMap.size})
+              </span>
+              <span className="obs-trigger-indicator" aria-hidden="true" />
+            </button>
+          )}
         </nav>
       </section>
 
@@ -418,24 +451,37 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
                 <div className="text-xs font-bold tracking-[-0.01em] ui-ink-muted">
                   수정 공지 변경점
                 </div>
-                {patch.diff_from_prev.map((d, idx) => (
-                  <div
-                    key={idx}
-                    className="flex flex-wrap items-center gap-x-1.5 gap-y-1 ui-ink-sub ko-wrap"
-                  >
-                    <span className="inline-flex flex-wrap items-center gap-1">
-                      {d.categories.map((cat) => (
-                        <span
-                          key={cat}
-                          className="inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--pill-bg)] text-xs font-semibold text-[var(--accent)]"
-                        >
-                          {formatDiffCategoryLabel(cat)}
-                        </span>
-                      ))}
-                    </span>
-                    <span className="ui-ink font-medium">{d.summary}</span>
-                  </div>
-                ))}
+                {patch.diff_from_prev.map((d, idx) => {
+                  const meta = resolveDiffMeta(d, fallbackYear);
+                  const kindTone =
+                    meta.kind === "added"
+                      ? "text-emerald-700 dark:text-emerald-300"
+                      : "text-amber-700 dark:text-amber-300";
+                  return (
+                    <div
+                      key={idx}
+                      className="flex flex-wrap items-center gap-x-1.5 gap-y-1 ui-ink-sub ko-wrap"
+                    >
+                      <span
+                        className={`inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--pill-bg)] text-xs font-semibold tabular-nums ${kindTone}`}
+                      >
+                        {meta.dateShort ? `${meta.dateShort} ` : ""}
+                        {revisionKindLabel(meta.kind)}
+                      </span>
+                      <span className="inline-flex flex-wrap items-center gap-1">
+                        {d.categories.map((cat) => (
+                          <span
+                            key={cat}
+                            className="inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--pill-bg)] text-xs font-semibold text-[var(--accent)]"
+                          >
+                            {formatDiffCategoryLabel(cat)}
+                          </span>
+                        ))}
+                      </span>
+                      <span className="ui-ink font-medium">{d.summary}</span>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </article>
@@ -451,6 +497,7 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
             <AxiosStoryItem
               key={item.id}
               item={item}
+              revision={revisionMap.get(item.id) ?? null}
               isFocused={activeItemId === item.id}
               onHoverChange={(hovered) => {
                 if (hovered) {
