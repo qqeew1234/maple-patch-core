@@ -254,8 +254,10 @@ async function main() {
     model: args.model,
   });
 
+  const chunkSuffix =
+    llm.chunkCount && llm.chunkCount > 1 ? `, chunks=${llm.chunkCount}` : "";
   console.log(
-    `[ingest] LLM 완료: provider=${llm.provider ?? "openrouter"}, requested=${llm.requestedModel}, modelVersion=${llm.modelVersion ?? "unknown"}, tier=${llm.tier} (${llm.routingReason}), tokens=${llm.usage.totalTokenCount ?? "?"} (in=${llm.usage.promptTokenCount ?? "?"}, out=${llm.usage.candidatesTokenCount ?? "?"}, thought=${llm.usage.thoughtsTokenCount ?? "?"})`,
+    `[ingest] LLM 완료: provider=${llm.provider ?? "openrouter"}, requested=${llm.requestedModel}, modelVersion=${llm.modelVersion ?? "unknown"}, tier=${llm.tier} (${llm.routingReason})${chunkSuffix}, tokens=${llm.usage.totalTokenCount ?? "?"} (in=${llm.usage.promptTokenCount ?? "?"}, out=${llm.usage.candidatesTokenCount ?? "?"}, thought=${llm.usage.thoughtsTokenCount ?? "?"})`,
   );
   if (llm.refinement?.enabled) {
     if (llm.refinement.applied) {
