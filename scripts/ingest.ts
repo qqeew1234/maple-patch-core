@@ -6,7 +6,7 @@ import {
   loadRawNotice,
 } from "@/pipeline/fetcher";
 import { extractVersionFromTitle } from "@/pipeline/nexonApi";
-import { analyzePatchWithGemini } from "@/pipeline/analyzer";
+import { analyzePatch } from "@/pipeline/analyzer";
 import { PatchIndexSchema, type PatchIndexEntry } from "@/lib/schema";
 
 interface CliArgs {
@@ -181,7 +181,7 @@ async function main() {
       );
       await appendStepSummary(
         formatSummaryTable([
-          ["상태", "변경 없음 (Gemini 미호출 · 비용 0원)"],
+          ["상태", "변경 없음 (LLM 미호출 · 비용 0원)"],
           ["패치 ID", `\`${patchId}\``],
           [
             "수집 방식",
@@ -223,7 +223,7 @@ async function main() {
     console.log(`[ingest] --dry-run 완료. 원문 스냅샷 저장됨: ${rawPath}`);
     await appendStepSummary(
       formatSummaryTable([
-        ["상태", "드라이런 완료 (Gemini 분석 생략)"],
+        ["상태", "드라이런 완료 (LLM 분석 생략)"],
         ["패치 ID", `\`${patchId}\``],
         [
           "수집 방식",
@@ -236,8 +236,8 @@ async function main() {
     return;
   }
 
-  console.log(`[ingest] Gemini Structured Outputs 분석 요청 중...`);
-  const { patch, notes, llm } = await analyzePatchWithGemini({
+  console.log(`[ingest] OpenRouter 무료 모델 자동 라우팅 분석 요청 중...`);
+  const { patch, notes, llm } = await analyzePatch({
     rawText: fetched.bodyText,
     version,
     server: args.server,
@@ -250,10 +250,10 @@ async function main() {
   });
 
   console.log(
-    `[ingest] LLM 완료: requested=${llm.requestedModel}, modelVersion=${llm.modelVersion ?? "unknown"}, tier=${llm.tier} (${llm.routingReason}), tokens=${llm.usage.totalTokenCount ?? "?"} (in=${llm.usage.promptTokenCount ?? "?"}, out=${llm.usage.candidatesTokenCount ?? "?"}, thought=${llm.usage.thoughtsTokenCount ?? "?"})`,
+    `[ingest] LLM 완료: provider=${llm.provider ?? "openrouter"}, requested=${llm.requestedModel}, modelVersion=${llm.modelVersion ?? "unknown"}, tier=${llm.tier} (${llm.routingReason}), tokens=${llm.usage.totalTokenCount ?? "?"} (in=${llm.usage.promptTokenCount ?? "?"}, out=${llm.usage.candidatesTokenCount ?? "?"}, thought=${llm.usage.thoughtsTokenCount ?? "?"})`,
   );
 
-  // Persist raw snapshot & metadata only after Gemini analysis succeeds
+  // Persist raw snapshot & metadata only after LLM analysis succeeds
   await writeFile(rawPath, fetched.bodyText, "utf-8");
   await writeFile(
     metaPath,
@@ -308,7 +308,7 @@ async function main() {
       ["원문 링크", fetched.sourceUrl],
       [
         "사용 모델",
-        `\`${llm.requestedModel}\` (응답: \`${llm.modelVersion ?? "unknown"}\`, \`${llm.tier}\` — ${llm.routingReason})`,
+        `\`${llm.provider ?? "openrouter"}\` / \`${llm.requestedModel}\` (응답: \`${llm.modelVersion ?? "unknown"}\`, \`${llm.tier}\` — ${llm.routingReason})`,
       ],
       ["토큰 사용량", tokenSummary],
       ["추출 항목", `${patch.items.length}개`],

@@ -236,3 +236,203 @@ export const PATCH_SUMMARY_RESPONSE_SCHEMA: Schema = {
     },
   },
 };
+
+export const PATCH_SUMMARY_JSON_SCHEMA: Record<string, unknown> = {
+  type: "object",
+  additionalProperties: false,
+  required: [
+    "id",
+    "version",
+    "server",
+    "title",
+    "publishedAt",
+    "updatedAt",
+    "sourceUrl",
+    "previousVersionId",
+    "tldr",
+    "diff_from_prev",
+    "items",
+  ],
+  properties: {
+    id: { type: "string" },
+    version: { type: "string" },
+    server: { type: "string", enum: ["live", "test"] },
+    title: { type: "string" },
+    publishedAt: { type: "string" },
+    updatedAt: { type: "string" },
+    sourceUrl: { type: "string" },
+    previousVersionId: { type: ["string", "null"] },
+    tldr: {
+      type: "array",
+      items: { type: "string" },
+      minItems: 3,
+      maxItems: 3,
+    },
+    diff_from_prev: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["categories", "summary", "detail", "severity"],
+        properties: {
+          categories: {
+            type: "array",
+            items: {
+              type: "string",
+              enum: CATEGORY_ENUM,
+            },
+            minItems: 1,
+          },
+          summary: { type: "string" },
+          detail: { type: "string" },
+          severity: { type: "string", enum: ["critical", "major", "minor"] },
+        },
+      },
+    },
+    items: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: [
+          "id",
+          "baseScore",
+          "categories",
+          "title",
+          "subtitle",
+          "summary",
+          "details",
+          "original_text",
+          "persona_impacts",
+          "warnings",
+          "balance_analysis",
+          "bm_cost_breakdown",
+          "cosmetic_meta",
+          "diff_from_prev",
+        ],
+        properties: {
+          id: { type: "string" },
+          baseScore: { type: "number" },
+          categories: {
+            type: "array",
+            items: {
+              type: "string",
+              enum: CATEGORY_ENUM,
+            },
+            minItems: 1,
+          },
+          title: { type: "string" },
+          subtitle: { type: ["string", "null"] },
+          summary: { type: "string" },
+          details: { type: "array", items: { type: "string" } },
+          original_text: { type: ["string", "null"] },
+          persona_impacts: {
+            type: "array",
+            items: {
+              type: "object",
+              additionalProperties: false,
+              required: ["group", "job", "impact", "reason"],
+              properties: {
+                group: {
+                  type: "string",
+                  enum: [
+                    "all",
+                    "single_world",
+                    "multi_world_boss",
+                    "low_spec",
+                    "mid_spec",
+                    "high_spec",
+                    "cosmetic",
+                    "job_specific",
+                  ],
+                },
+                job: { type: ["string", "null"] },
+                impact: {
+                  type: "string",
+                  enum: ["buff", "nerf", "neutral", "mixed"],
+                },
+                reason: { type: "string" },
+              },
+            },
+          },
+          warnings: { type: "array", items: { type: "string" } },
+          balance_analysis: {
+            anyOf: [
+              {
+                type: "object",
+                additionalProperties: false,
+                required: [
+                  "job",
+                  "skill",
+                  "theoretical_damage_delta_pct",
+                  "structural_tags",
+                  "verdict",
+                ],
+                properties: {
+                  job: { type: "string" },
+                  skill: { type: "string" },
+                  theoretical_damage_delta_pct: { type: ["number", "null"] },
+                  structural_tags: {
+                    type: "array",
+                    items: { type: "string" },
+                  },
+                  verdict: { type: "string" },
+                },
+              },
+              { type: "null" },
+            ],
+          },
+          bm_cost_breakdown: {
+            anyOf: [
+              {
+                type: "object",
+                additionalProperties: false,
+                required: [
+                  "item_name",
+                  "unit_price",
+                  "max_milestone_count",
+                  "max_milestone_total",
+                  "maple_point_allowed",
+                  "tradable",
+                  "auction_note",
+                ],
+                properties: {
+                  item_name: { type: "string" },
+                  unit_price: { type: "number" },
+                  max_milestone_count: { type: "integer" },
+                  max_milestone_total: { type: "number" },
+                  maple_point_allowed: { type: "boolean" },
+                  tradable: { type: "boolean" },
+                  auction_note: { type: ["string", "null"] },
+                },
+              },
+              { type: "null" },
+            ],
+          },
+          cosmetic_meta: {
+            anyOf: [
+              {
+                type: "object",
+                additionalProperties: false,
+                required: [
+                  "image_urls",
+                  "dyeable",
+                  "tradable",
+                  "shared_scope",
+                ],
+                properties: {
+                  image_urls: { type: "array", items: { type: "string" } },
+                  dyeable: { type: "boolean" },
+                  tradable: { type: "boolean" },
+                  shared_scope: { type: ["string", "null"] },
+                },
+              },
+              { type: "null" },
+            ],
+          },
+          diff_from_prev: { type: ["string", "null"] },
+        },
+      },
+    },
+  },
+};

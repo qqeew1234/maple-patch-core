@@ -54,12 +54,17 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run Gemini patch ingestion
+      - name: Run OpenRouter free patch ingestion
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.8-flash' }}
-          GEMINI_LITE_MODEL: ${{ vars.GEMINI_LITE_MODEL || 'gemini-3.5-flash-lite' }}
-          GEMINI_SHORT_NOTICE_MAX_CHARS: ${{ vars.GEMINI_SHORT_NOTICE_MAX_CHARS || '12000' }}
+          LLM_PROVIDER: openrouter
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL || 'openrouter/free' }}
+          OPENROUTER_FREE_ONLY: "true"
+          # [비활성화] 기존 Gemini 호출 설정 (삭제하지 않고 보존; 재활성화 시 아래 주석 해제 + LLM_PROVIDER=gemini + ENABLE_GEMINI_ANALYZER=true)
+          # GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.8-flash' }}
+          # GEMINI_LITE_MODEL: ${{ vars.GEMINI_LITE_MODEL || 'gemini-3.5-flash-lite' }}
+          # GEMINI_SHORT_NOTICE_MAX_CHARS: ${{ vars.GEMINI_SHORT_NOTICE_MAX_CHARS || '12000' }}
           NEXON_OPEN_API_KEY: ${{ secrets.NEXON_OPEN_API_KEY }}
           INPUT_SERVER: ${{ inputs.server || 'live' }}
           INPUT_URL: ${{ inputs.url }}

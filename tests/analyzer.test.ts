@@ -1,11 +1,57 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_LITE_MODEL,
   DEFAULT_MAIN_MODEL,
+  DEFAULT_OPENROUTER_MODEL,
   DEFAULT_SHORT_NOTICE_MAX_CHARS,
+  OPENROUTER_API_URL,
+  analyzePatch,
   analyzePatchWithGemini,
+  analyzePatchWithOpenRouter,
+  isOpenRouterFreeModel,
   selectGeminiModel,
+  selectOpenRouterModel,
 } from "@/pipeline/analyzer";
+
+function makeValidOpenRouterPatchJson() {
+  return {
+    id: "wrong-id",
+    version: "0.0.0",
+    server: "live",
+    title: "클라이언트 1.2.999 업데이트 안내",
+    publishedAt: "2026-01-01",
+    updatedAt: "2026-12-07",
+    sourceUrl: "https://maplestory.nexon.com/news/update/999",
+    previousVersionId: null,
+    tldr: ["요약 1", "요약 2", "요약 3"],
+    diff_from_prev: [],
+    items: [
+      {
+        id: "item-1",
+        baseScore: 70,
+        categories: ["qol"],
+        title: "테스트 개선 항목",
+        subtitle: null,
+        summary: "테스트 요약입니다.",
+        details: ["세부 내용 1"],
+        original_text: null,
+        persona_impacts: [
+          {
+            group: "all",
+            job: null,
+            impact: "buff",
+            reason: "전반적 편의성 향상",
+          },
+        ],
+        warnings: [],
+        balance_analysis: null,
+        bm_cost_breakdown: null,
+        cosmetic_meta: null,
+        diff_from_prev: null,
+      },
+    ],
+  };
+}
 
 describe("selectGeminiModel", () => {
   it("routes short notices (<= 12,000 chars) without diff to gemini-3.5-flash-lite", () => {
@@ -68,8 +114,27 @@ describe("selectGeminiModel", () => {
   });
 });
 
-describe("analyzePatchWithGemini", () => {
-  it("throws a clear error when GEMINI_API_KEY is missing", async () => {
+describe("analyzePatchWithGemini (disabled legacy path)", () => {
+  it("blocks Gemini calls by default while keeping logic intact", async () => {
+    const prevFlag = process.env.ENABLE_GEMINI_ANALYZER;
+    delete process.env.ENABLE_GEMINI_ANALYZER;
+    try {
+      await expect(
+        analyzePatchWithGemini({
+          rawText: "테스트 공지",
+          version: "1.2.999",
+          server: "live",
+          sourceUrl: "https://maplestory.nexon.com/news/update/999",
+          patchId: "1.2.999-live",
+          publishedAt: "2026-12-06",
+        }),
+      ).rejects.toThrow("비활성화");
+    } finally {
+      if (prevFlag !== undefined) process.env.ENABLE_GEMINI_ANALYZER = prevFlag;
+    }
+  });
+
+  it("throws a clear error when GEMINI_API_KEY is missing and legacy Gemini is explicitly re-enabled", async () => {
     const prevKey = process.env.GEMINI_API_KEY;
     delete process.env.GEMINI_API_KEY;
     try {
@@ -81,10 +146,255 @@ describe("analyzePatchWithGemini", () => {
           sourceUrl: "https://maplestory.nexon.com/news/update/999",
           patchId: "1.2.999-live",
           publishedAt: "2026-12-06",
+          enableDisabledGemini: true,
         }),
       ).rejects.toThrow("GEMINI_API_KEY");
     } finally {
       if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
     }
+  });
+});
+
+describe("selectOpenRouterModel", () => {
+  it("defaults to openrouter/free with free-auto tier", () => {
+    const res = selectOpenRouterModel({
+      rawText: "테스트 공지",
+      env: {},
+    });
+
+    expect(res.model).toBe(DEFAULT_OPENROUTER_MODEL);
+    expect(res.tier).toBe("free-auto");
+    expect(isOpenRouterFreeModel(res.model)).toBe(true);
+  });
+
+  it("allows explicit :free model overrides", () => {
+    const res = selectOpenRouterModel({
+      rawText: "테스트 공지",
+      modelOverride: "particle-ai/particle-1:free",
+      env: {},
+    });
+
+    expect(res.model).toBe("particle-ai/particle-1:free");
+    expect(res.tier).toBe("override");
+  });
+
+  it("rejects paid models and openrouter/auto in free-only mode", () => {
+    expect(() =>
+      selectOpenRouterModel({
+        rawText: "테스트 공지",
+        modelOverride: "openrouter/auto",
+        env: {},
+      }),
+    ).toThrow("무료 전용 모드");
+
+    expect(() =>
+      selectOpenRouterModel({
+        rawText: "테스트 공지",
+        modelOverride: "openai/gpt-4o",
+        env: {},
+      }),
+    ).toThrow("무료 전용 모드");
+  });
+});
+
+describe("analyzePatchWithOpenRouter & analyzePatch", () => {
+  it("throws a clear error when OPENROUTER_API_KEY is missing", async () => {
+    const prevKey = process.env.OPENROUTER_API_KEY;
+    delete process.env.OPENROUTER_API_KEY;
+    try {
+      await expect(
+        analyzePatchWithOpenRouter({
+          rawText: "테스트 공지",
+          version: "1.2.999",
+          server: "live",
+          sourceUrl: "https://maplestory.nexon.com/news/update/999",
+          patchId: "1.2.999-live",
+          publishedAt: "2026-12-07",
+        }),
+      ).rejects.toThrow("OPENROUTER_API_KEY");
+    } finally {
+      if (prevKey !== undefined) process.env.OPENROUTER_API_KEY = prevKey;
+    }
+  });
+
+  it("sends free-only OpenRouter payload, strips fences/null optionals, and maps metadata", async () => {
+    const mockFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      expect(String(input)).toBe(OPENROUTER_API_URL);
+      expect(init?.method).toBe("POST");
+      const headers = init?.headers as Record<string, string>;
+      expect(headers.Authorization).toBe("Bearer test-or-key");
+
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      expect(body.model).toBe("openrouter/free");
+      expect(body.provider).toEqual({
+        max_price: { prompt: 0, completion: 0 },
+      });
+      expect(body.plugins).toEqual([{ id: "response-healing" }]);
+      expect((body.response_format as { type: string }).type).toBe("json_schema");
+
+      return new Response(
+        JSON.stringify({
+          model: "particle-ai/particle-1:free",
+          provider: "Particle AI",
+          choices: [
+            {
+              finish_reason: "stop",
+              message: {
+                content:
+                  "```json\n" +
+                  JSON.stringify(makeValidOpenRouterPatchJson()) +
+                  "\n```",
+              },
+            },
+          ],
+          usage: {
+            prompt_tokens: 120,
+            completion_tokens: 80,
+            total_tokens: 200,
+            cost: 0,
+            completion_tokens_details: { reasoning_tokens: 15 },
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+
+    const result = await analyzePatch({
+      rawText: "테스트 패치노트 원문",
+      version: "1.2.999",
+      server: "live",
+      sourceUrl: "https://maplestory.nexon.com/news/update/999",
+      patchId: "1.2.999-live",
+      publishedAt: "2026-12-07",
+      apiKey: "test-or-key",
+      fetchImpl: mockFetch as unknown as typeof fetch,
+      retryDelayMs: 0,
+    });
+
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(result.patch.id).toBe("1.2.999-live");
+    expect(result.patch.version).toBe("1.2.999");
+    expect(result.patch.previousVersionId).toBeNull();
+    expect(result.patch.items[0].subtitle).toBeUndefined();
+    expect(result.patch.items[0].diff_from_prev).toBeNull();
+    expect(result.llm.provider).toBe("openrouter");
+    expect(result.llm.requestedModel).toBe("openrouter/free");
+    expect(result.llm.modelVersion).toBe("particle-ai/particle-1:free");
+    expect(result.llm.upstreamProvider).toBe("Particle AI");
+    expect(result.llm.cost).toBe(0);
+    expect(result.llm.usage).toEqual({
+      promptTokenCount: 120,
+      candidatesTokenCount: 80,
+      thoughtsTokenCount: 15,
+      totalTokenCount: 200,
+    });
+  });
+
+  it("falls back to json_object when json_schema is unsupported (HTTP 404)", async () => {
+    let callCount = 0;
+    const mockFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      callCount++;
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      if (callCount === 1) {
+        expect((body.response_format as { type: string }).type).toBe(
+          "json_schema",
+        );
+        return new Response(
+          JSON.stringify({
+            error: { message: "No endpoints found that support structured_outputs" },
+          }),
+          { status: 404 },
+        );
+      }
+
+      expect((body.response_format as { type: string }).type).toBe("json_object");
+      expect(body.provider).toEqual({
+        max_price: { prompt: 0, completion: 0 },
+      });
+
+      return new Response(
+        JSON.stringify({
+          model: "google/gemma-4-31b-it:free",
+          provider: "Google",
+          choices: [
+            {
+              finish_reason: "stop",
+              message: {
+                content: JSON.stringify(makeValidOpenRouterPatchJson()),
+              },
+            },
+          ],
+          usage: { prompt_tokens: 100, completion_tokens: 50, total_tokens: 150, cost: 0 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+
+    const result = await analyzePatchWithOpenRouter({
+      rawText: "테스트 패치노트",
+      version: "1.2.999",
+      server: "live",
+      sourceUrl: "https://maplestory.nexon.com/news/update/999",
+      patchId: "1.2.999-live",
+      publishedAt: "2026-12-07",
+      apiKey: "test-or-key",
+      fetchImpl: mockFetch as unknown as typeof fetch,
+      maxAttempts: 2,
+      retryDelayMs: 0,
+    });
+
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(result.llm.modelVersion).toBe("google/gemma-4-31b-it:free");
+    expect(result.llm.routingReason).toContain("json_object");
+  });
+
+  it("retries on 429 rate-limit and empty content responses", async () => {
+    let callCount = 0;
+    const mockFetch = vi.fn(async () => {
+      callCount++;
+      if (callCount === 1) {
+        return new Response("rate limited", { status: 429 });
+      }
+      if (callCount === 2) {
+        return new Response(
+          JSON.stringify({
+            model: "nvidia/nemotron-3.5-super-vl:free",
+            choices: [{ finish_reason: "length", message: { content: "" } }],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          model: "particle-ai/particle-1:free",
+          choices: [
+            {
+              finish_reason: "stop",
+              message: {
+                content: JSON.stringify(makeValidOpenRouterPatchJson()),
+              },
+            },
+          ],
+          usage: { prompt_tokens: 90, completion_tokens: 45, total_tokens: 135, cost: 0 },
+        }),
+        { status: 200 },
+      );
+    });
+
+    const result = await analyzePatchWithOpenRouter({
+      rawText: "테스트 패치노트",
+      version: "1.2.999",
+      server: "live",
+      sourceUrl: "https://maplestory.nexon.com/news/update/999",
+      patchId: "1.2.999-live",
+      publishedAt: "2026-12-07",
+      apiKey: "test-or-key",
+      fetchImpl: mockFetch as unknown as typeof fetch,
+      maxAttempts: 3,
+      retryDelayMs: 0,
+    });
+
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+    expect(result.llm.modelVersion).toBe("particle-ai/particle-1:free");
   });
 });
