@@ -6,21 +6,28 @@
   "title": "클라이언트 1.2.421 업데이트 안내",
   "publishedAt": "2026-11-19",
   "sha256": "66c7328f30e75d27156c1662df25c0a5f242ac959ed75237329276b7329f29a0",
-  "fetchedAt": "2026-12-04T07:02:17.918Z",
-  "revisionNotes": [],
+  "fetchedAt": "2026-12-07T16:18:20.377Z",
+  "revisionNotes": [
+    "12/3(목) 손자국메달 이벤트 내용이 추가되었습니다.(2026년 12월 3일(목) 오전 10시 수정)",
+    "11/19(목) ver1.2.421 마이너버전(2) 패치를 통한 코스모 확성기 관련 변경 사항으로 아래 내용이 수정되었습니다. 기존 : - 코스모 확성기는 모든 월드에 메시지를 보낼 수 있는 신규 아이템입니다.수정 : - 코스모 확성기는 메이플 옥션이 같은 그룹인 월드에 메시지를 보낼 수 있는 신규 아이템입니다.다음 문구는 삭제되었습니다.- ‘메이플 옥션이 같은 그룹인 월드에만 메시지’를 체크할 경우, 메이플 옥션이 같은 그룹인 월드에만 메시지가 표시되며, 메시지에 같은 그룹 내 월드 간 거래 가능한 아이템을 링크할 경우 자동으로 체크됩니다. - 같은 월드에서만 거래 가능하거나 메이플 옥션에서 거래할 수 없는 아이템을 링크하면 확인 팝업이 출력되며, 확인 시 ‘메이플 옥션이 같은 그룹인 월드에만 메시지’ 체크가 자동으로 해제됩니다.(2026년 11월 24일(화) 오후 12시 45분 수정)",
+    "- 코스모 확성기는 메이플 옥션이 같은 그룹인 월드에 메시지를 보낼 수 있는 신규 아이템입니다. (2026년 11월 24일(화) 오후 12시 45분 수정)"
+  ],
   "imageCount": 1,
   "llm": {
-    "requestedModel": "gemini-3.8-flash",
-    "modelVersion": "gemini-3.8-flash",
-    "tier": "main",
-    "routingReason": "일반/대형 공지 (68,487자 > 12,000자)",
+    "provider": "openrouter",
+    "requestedModel": "openrouter/free",
+    "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "upstreamProvider": "Nvidia",
+    "cost": 0,
+    "tier": "free-auto",
+    "routingReason": "OpenRouter 무료 모델 자동 라우팅 (max_price=0)",
     "charCount": 68487,
-    "threshold": 12000,
+    "threshold": 0,
     "usage": {
-      "promptTokenCount": 44933,
-      "candidatesTokenCount": 6618,
-      "thoughtsTokenCount": 956,
-      "totalTokenCount": 52507
+      "promptTokenCount": 46211,
+      "candidatesTokenCount": 19403,
+      "thoughtsTokenCount": 624,
+      "totalTokenCount": 65614
     }
   }
 }
