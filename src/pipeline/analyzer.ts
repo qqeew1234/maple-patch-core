@@ -19,11 +19,11 @@ export const GEMINI_ANALYZER_DISABLED = true;
 export const OPENROUTER_API_URL =
   "https://openrouter.ai/api/v1/chat/completions";
 export const DEFAULT_OPENROUTER_MODEL = "openrouter/free";
-export const DEFAULT_OPENROUTER_MAX_ATTEMPTS = 4;
+export const DEFAULT_OPENROUTER_MAX_ATTEMPTS = 3;
 export const DEFAULT_OPENROUTER_RETRY_DELAY_MS = 1_500;
-export const DEFAULT_OPENROUTER_REQUEST_TIMEOUT_MS = 120_000;
+export const DEFAULT_OPENROUTER_REQUEST_TIMEOUT_MS = 180_000;
 export const DEFAULT_OPENROUTER_REFINEMENT_MAX_ATTEMPTS = 2;
-export const DEFAULT_OPENROUTER_REFINEMENT_TIMEOUT_MS = 60_000;
+export const DEFAULT_OPENROUTER_REFINEMENT_TIMEOUT_MS = 90_000;
 
 export const DEFAULT_MAIN_MODEL = "gemini-3.8-flash";
 export const DEFAULT_LITE_MODEL = "gemini-3.5-flash-lite";
@@ -908,10 +908,7 @@ export async function analyzePatchWithOpenRouter(
           0,
           Math.floor(
             options.refinementTimeoutMs ??
-              Math.min(
-                requestTimeoutMs || DEFAULT_OPENROUTER_REFINEMENT_TIMEOUT_MS,
-                DEFAULT_OPENROUTER_REFINEMENT_TIMEOUT_MS,
-              ),
+              DEFAULT_OPENROUTER_REFINEMENT_TIMEOUT_MS,
           ),
         );
         try {
