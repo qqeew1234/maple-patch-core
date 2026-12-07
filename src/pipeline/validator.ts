@@ -74,9 +74,83 @@ function normalizeDiffCategories(categories: string[]): string[] {
   return result.length > 0 ? result : categories;
 }
 
+const IMPACT_ALIASES: Record<string, "buff" | "nerf" | "neutral" | "mixed"> = {
+  buff: "buff",
+  상향: "buff",
+  개선: "buff",
+  nerf: "nerf",
+  하향: "nerf",
+  축소: "nerf",
+  mixed: "mixed",
+  복합: "mixed",
+  neutral: "neutral",
+  변동없음: "neutral",
+  중립: "neutral",
+};
+
+const VALID_PERSONA_GROUPS = new Set([
+  "all",
+  "single_world",
+  "multi_world_boss",
+  "low_spec",
+  "mid_spec",
+  "high_spec",
+  "cosmetic",
+  "job_specific",
+]);
+
+const VALID_DIFF_SEVERITIES = new Set(["critical", "major", "minor"]);
+
+function coerceItemDiffFromPrev(raw: unknown): string | null {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
+  if (Array.isArray(raw)) {
+    const parts = raw
+      .map((el) => coerceItemDiffFromPrev(el))
+      .filter((s): s is string => Boolean(s));
+    return parts.length > 0 ? parts.join(" · ") : null;
+  }
+  if (typeof raw === "object") {
+    const obj = raw as Record<string, unknown>;
+    const summary = typeof obj.summary === "string" ? obj.summary.trim() : "";
+    const detail = typeof obj.detail === "string" ? obj.detail.trim() : "";
+    if (summary && detail && summary !== detail) {
+      return `${summary} (${detail})`;
+    }
+    if (summary) return summary;
+    if (detail) return detail;
+    const text = typeof obj.text === "string" ? obj.text.trim() : "";
+    if (text) return text;
+    const message = typeof obj.message === "string" ? obj.message.trim() : "";
+    if (message) return message;
+
+    const fallbackValues = Object.values(obj)
+      .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+      .map((v) => v.trim());
+    return fallbackValues.length > 0 ? fallbackValues.join(" · ") : null;
+  }
+  return null;
+}
+
+function coerceStringArray(raw: unknown): string[] {
+  if (Array.isArray(raw)) {
+    return raw
+      .filter((v): v is string => typeof v === "string")
+      .map((v) => v.trim())
+      .filter(Boolean);
+  }
+  if (typeof raw === "string" && raw.trim()) {
+    return [raw.trim()];
+  }
+  return [];
+}
+
 /**
  * Zod 파싱 전 사전 정규화: OpenRouter 무료 모델 폴백 등에서 발생할 수 있는
- * 한글/별칭 카테고리, 점수 범위 이탈, 빈 job_specific, tldr 길이 이탈을 안전하게 보정합니다.
+ * 한글/별칭 카테고리, 점수 범위 이탈, 빈 job_specific, tldr 길이 이탈, 객체형 diff_from_prev 등을 안전하게 보정합니다.
  */
 function preNormalizeRawPatch(raw: unknown, notes: string[]): unknown {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
@@ -108,20 +182,31 @@ function preNormalizeRawPatch(raw: unknown, notes: string[]): unknown {
     }
   }
 
-  // diff_from_prev 카테고리 별칭 정규화
-  if (Array.isArray(root.diff_from_prev)) {
+  // diff_from_prev 누락 방어 및 카테고리·심각도 정규화
+  if (root.diff_from_prev === undefined || root.diff_from_prev === null) {
+    root.diff_from_prev = [];
+  } else if (Array.isArray(root.diff_from_prev)) {
     root.diff_from_prev = root.diff_from_prev.map((entry) => {
       if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
         return entry;
       }
       const nextDiff = { ...(entry as Record<string, unknown>) };
       if (Array.isArray(nextDiff.categories)) {
-        nextDiff.categories = nextDiff.categories
+        const cleanedCats = nextDiff.categories
           .map((c) => {
-            if (typeof c !== "string") return c;
+            if (typeof c !== "string") return "";
             return resolveCategoryAlias(c) ?? c.trim();
           })
-          .filter((c) => typeof c !== "string" || c.length > 0);
+          .filter(Boolean);
+        nextDiff.categories = cleanedCats.length > 0 ? cleanedCats : ["archive"];
+      } else {
+        nextDiff.categories = ["archive"];
+      }
+      if (
+        typeof nextDiff.severity !== "string" ||
+        !VALID_DIFF_SEVERITIES.has(nextDiff.severity)
+      ) {
+        nextDiff.severity = "minor";
       }
       return nextDiff;
     });
@@ -180,11 +265,50 @@ function preNormalizeRawPatch(raw: unknown, notes: string[]): unknown {
         }
       }
 
-      // persona_impacts: job_specific인데 job이 비어 있으면 all로 안전 폴백
-      if (Array.isArray(item.persona_impacts)) {
+      // details / warnings 누락·단일 문자열 보정
+      if (!Array.isArray(item.details)) {
+        item.details = coerceStringArray(item.details);
+      }
+      if (!Array.isArray(item.warnings)) {
+        item.warnings = coerceStringArray(item.warnings);
+      }
+
+      // item.diff_from_prev 객체·배열·누락 보정
+      if (
+        item.diff_from_prev === undefined ||
+        (item.diff_from_prev !== null && typeof item.diff_from_prev !== "string")
+      ) {
+        const coerced = coerceItemDiffFromPrev(item.diff_from_prev);
+        if (item.diff_from_prev !== undefined) {
+          notes.push(
+            `[항목 변경내역 형식 보정] ${itemId}: 비문자열 diff_from_prev → ${coerced ? `"${coerced}"` : "null"}`,
+          );
+        }
+        item.diff_from_prev = coerced;
+      }
+
+      // persona_impacts 누락·한글 impact·빈 job_specific 보정
+      if (item.persona_impacts === undefined || item.persona_impacts === null) {
+        item.persona_impacts = [];
+      } else if (Array.isArray(item.persona_impacts)) {
         item.persona_impacts = item.persona_impacts.map((pi) => {
           if (!pi || typeof pi !== "object" || Array.isArray(pi)) return pi;
           const nextPi = { ...(pi as Record<string, unknown>) };
+          if (
+            typeof nextPi.group !== "string" ||
+            !VALID_PERSONA_GROUPS.has(nextPi.group)
+          ) {
+            nextPi.group = "all";
+            delete nextPi.job;
+          }
+          if (typeof nextPi.impact === "string") {
+            const mappedImpact =
+              IMPACT_ALIASES[nextPi.impact.trim()] ??
+              IMPACT_ALIASES[nextPi.impact.trim().toLowerCase()];
+            if (mappedImpact) {
+              nextPi.impact = mappedImpact;
+            }
+          }
           if (nextPi.group === "job_specific") {
             const jobText =
               typeof nextPi.job === "string" ? nextPi.job.trim() : "";
@@ -200,6 +324,55 @@ function preNormalizeRawPatch(raw: unknown, notes: string[]): unknown {
           }
           return nextPi;
         });
+      }
+
+      // balance_analysis.structural_tags 누락 보정
+      if (
+        item.balance_analysis &&
+        typeof item.balance_analysis === "object" &&
+        !Array.isArray(item.balance_analysis)
+      ) {
+        const ba = { ...(item.balance_analysis as Record<string, unknown>) };
+        if (!Array.isArray(ba.structural_tags)) {
+          ba.structural_tags = coerceStringArray(ba.structural_tags);
+        }
+        item.balance_analysis = ba;
+      }
+
+      // cosmetic_meta.image_urls 누락 보정
+      if (
+        item.cosmetic_meta &&
+        typeof item.cosmetic_meta === "object" &&
+        !Array.isArray(item.cosmetic_meta)
+      ) {
+        const cm = { ...(item.cosmetic_meta as Record<string, unknown>) };
+        if (!Array.isArray(cm.image_urls)) {
+          cm.image_urls = coerceStringArray(cm.image_urls);
+        }
+        item.cosmetic_meta = cm;
+      }
+
+      // bm_cost_breakdown 숫자·양의 정수 보정
+      if (
+        item.bm_cost_breakdown &&
+        typeof item.bm_cost_breakdown === "object" &&
+        !Array.isArray(item.bm_cost_breakdown)
+      ) {
+        const bm = { ...(item.bm_cost_breakdown as Record<string, unknown>) };
+        for (const key of [
+          "unit_price",
+          "max_milestone_count",
+          "max_milestone_total",
+        ] as const) {
+          if (typeof bm[key] === "string" && bm[key].trim() !== "") {
+            const n = Number(bm[key].replace(/,/g, "").trim());
+            if (Number.isFinite(n)) bm[key] = n;
+          }
+        }
+        if (typeof bm.max_milestone_count === "number" && Number.isFinite(bm.max_milestone_count)) {
+          bm.max_milestone_count = Math.max(1, Math.round(bm.max_milestone_count));
+        }
+        item.bm_cost_breakdown = bm;
       }
 
       return item;

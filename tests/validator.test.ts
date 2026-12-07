@@ -285,4 +285,63 @@ describe("validateAndNormalizePatch", () => {
     expect(second.id).toBe("dup-item-2");
     expect(second.subtitle).toBe("1,500캐시 · 메포 불가");
   });
+
+  it("coerces non-string item.diff_from_prev objects/arrays, missing arrays, and Korean impact labels", () => {
+    const { patch } = validateAndNormalizePatch({
+      ...basePatch,
+      diff_from_prev: null,
+      items: [
+        {
+          id: "obj-diff-item",
+          baseScore: 60,
+          categories: ["cash"],
+          title: "코스모 확성기",
+          summary: "확성기 변경",
+          details: undefined,
+          warnings: "메포 불가",
+          persona_impacts: [
+            {
+              group: "all",
+              impact: "상향",
+              reason: "편의성 개선",
+            },
+          ],
+          diff_from_prev: {
+            summary: "전송 범위 축소",
+            detail: "옥션 그룹 월드로 제한",
+          },
+        },
+        {
+          id: "empty-obj-diff-item",
+          baseScore: 50,
+          categories: ["event_routine"],
+          title: "손자국 메달",
+          summary: "이벤트 안내",
+          diff_from_prev: {},
+        },
+        {
+          id: "arr-diff-item",
+          baseScore: 45,
+          categories: ["qol"],
+          title: "전투분석",
+          summary: "자동 시작",
+          diff_from_prev: ["11/24 수정", "12/3 추가"],
+        },
+      ],
+    });
+
+    expect(patch.diff_from_prev).toEqual([]);
+    const first = patch.items.find((i) => i.id === "obj-diff-item")!;
+    expect(first.diff_from_prev).toBe("전송 범위 축소 (옥션 그룹 월드로 제한)");
+    expect(first.details).toEqual([]);
+    expect(first.warnings).toEqual(["메포 불가"]);
+    expect(first.persona_impacts[0].impact).toBe("buff");
+
+    const second = patch.items.find((i) => i.id === "empty-obj-diff-item")!;
+    expect(second.diff_from_prev).toBeNull();
+    expect(second.persona_impacts).toEqual([]);
+
+    const third = patch.items.find((i) => i.id === "arr-diff-item")!;
+    expect(third.diff_from_prev).toBe("11/24 수정 · 12/3 추가");
+  });
 });
