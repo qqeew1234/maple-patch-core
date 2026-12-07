@@ -433,6 +433,7 @@ export async function analyzePatchWithOpenRouter(
         { role: "user", content: activeUserPrompt },
       ],
       temperature: 0.2,
+      reasoning: { effort: "low" },
       response_format: useStrictSchema
         ? {
             type: "json_schema",
@@ -444,16 +445,17 @@ export async function analyzePatchWithOpenRouter(
           }
         : { type: "json_object" },
       plugins: [{ id: "response-healing" }],
-      ...(freeOnly
+      provider: freeOnly
         ? {
-            provider: {
-              max_price: {
-                prompt: 0,
-                completion: 0,
-              },
+            sort: "throughput",
+            max_price: {
+              prompt: 0,
+              completion: 0,
             },
           }
-        : {}),
+        : {
+            sort: "throughput",
+          },
     };
 
     try {

@@ -225,7 +225,9 @@ describe("analyzePatchWithOpenRouter & analyzePatch", () => {
 
       const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
       expect(body.model).toBe("openrouter/free");
+      expect(body.reasoning).toEqual({ effort: "low" });
       expect(body.provider).toEqual({
+        sort: "throughput",
         max_price: { prompt: 0, completion: 0 },
       });
       expect(body.plugins).toEqual([{ id: "response-healing" }]);
@@ -308,6 +310,7 @@ describe("analyzePatchWithOpenRouter & analyzePatch", () => {
 
       expect((body.response_format as { type: string }).type).toBe("json_object");
       expect(body.provider).toEqual({
+        sort: "throughput",
         max_price: { prompt: 0, completion: 0 },
       });
 
