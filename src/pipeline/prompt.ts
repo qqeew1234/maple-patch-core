@@ -179,10 +179,6 @@ export const PATCH_SUMMARY_RESPONSE_SCHEMA: Schema = {
             items: { type: Type.STRING },
             description: "가장 중요한 핵심 수치·사실 3개를 앞쪽에 배치한 개조식 목록",
           },
-          original_text: {
-            type: Type.STRING,
-            description: "[구버전 호환용] 신규 분석에서는 생략",
-          },
           persona_impacts: {
             type: Type.ARRAY,
             items: {
@@ -338,7 +334,6 @@ export const PATCH_SUMMARY_JSON_SCHEMA: Record<string, unknown> = {
           "subtitle",
           "summary",
           "details",
-          "original_text",
           "persona_impacts",
           "warnings",
           "balance_analysis",
@@ -374,10 +369,6 @@ export const PATCH_SUMMARY_JSON_SCHEMA: Record<string, unknown> = {
             type: "array",
             items: { type: "string" },
             description: "가장 중요한 핵심 수치·사실 3개를 앞쪽에 배치한 개조식 목록",
-          },
-          original_text: {
-            type: ["string", "null"],
-            description: "[구버전 호환용] 신규 분석에서는 null 반환",
           },
           persona_impacts: {
             type: "array",

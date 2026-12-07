@@ -33,8 +33,6 @@ export function buildPatchDetailSlide(item: PatchItem): ModalSlideData {
     </div>
   );
 
-  const hasOriginalText = Boolean(item.original_text?.trim());
-
   const body = (
     <div className="px-5 sm:px-8 py-5 sm:py-6 space-y-6">
       {/* Lead Summary */}
@@ -57,26 +55,10 @@ export function buildPatchDetailSlide(item: PatchItem): ModalSlideData {
         )}
       </div>
 
-      {/* [구버전 호환] 이전 스키마에서 생성된 original_text가 포함된 패치 JSON만 표시 */}
-      {hasOriginalText && (
-        <section className="border-t ui-divider pt-6 space-y-3">
-          <h3 className="text-[0.8125rem] font-bold tracking-[-0.01em] text-[var(--accent)]">
-            공식 공지 원본 전문
-          </h3>
-          <div className="border-l-2 border-[var(--accent)]/70 pl-4 text-[0.9375rem] sm:text-base leading-[1.75] ui-ink whitespace-pre-line ko-wrap">
-            {item.original_text}
-          </div>
-        </section>
-      )}
-
       {/* Structured Details */}
       {item.details.length > 0 && (
         <section className="border-t ui-divider pt-6 space-y-3">
-          <h3
-            className={`text-[0.8125rem] font-bold tracking-[-0.01em] ${
-              hasOriginalText ? "ui-ink-muted" : "text-[var(--accent)]"
-            }`}
-          >
+          <h3 className="text-[0.8125rem] font-bold tracking-[-0.01em] text-[var(--accent)]">
             핵심 수치 정리
           </h3>
           <ul className="space-y-2.5 text-[0.9375rem] sm:text-base ui-ink-sub leading-[1.7]">

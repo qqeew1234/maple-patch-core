@@ -172,10 +172,12 @@ async function main() {
   const metaPath = path.join(rawDir, `${patchId}.meta.json`);
   const rawPath = path.join(rawDir, `${patchId}.txt`);
   const existingMetaRaw = await readIfExists(metaPath);
+  const existingSha256 = existingMetaRaw
+    ? ((JSON.parse(existingMetaRaw) as { sha256?: string }).sha256 ?? null)
+    : null;
 
   if (existingMetaRaw && !args.force) {
-    const existingMeta = JSON.parse(existingMetaRaw) as { sha256?: string };
-    if (existingMeta.sha256 === fetched.sha256) {
+    if (existingSha256 === fetched.sha256) {
       console.log(
         `[ingest] 원문 해시 동일 (${fetched.sha256.slice(0, 10)}). 변경 없음 — 분석 생략 (--force로 강제 재실행 가능).`,
       );
@@ -199,7 +201,7 @@ async function main() {
   let prevRawText: string | null = null;
   if (args.prev) {
     prevRawText = await readIfExists(path.join(rawDir, `${args.prev}.txt`));
-  } else if (existingMetaRaw) {
+  } else if (existingMetaRaw && existingSha256 && existingSha256 !== fetched.sha256) {
     // Same patch revised after publication: diff against its own prior raw snapshot
     prevRawText = await readIfExists(rawPath);
   }
@@ -294,7 +296,9 @@ async function main() {
   console.log(`[ingest] 완료! 저장됨: ${outPath} (총 ${patch.items.length}개 항목)`);
 
   const statusLabel = existingMetaRaw
-    ? "사후 수정 공지 재분석 완료"
+    ? existingSha256 === fetched.sha256
+      ? "강제 재분석 완료 (--force)"
+      : "사후 수정 공지 재분석 완료"
     : "새 패치 반영 완료";
   const tokenSummary = `총 \`${llm.usage.totalTokenCount?.toLocaleString("en-US") ?? "?"}\` (입력 \`${llm.usage.promptTokenCount?.toLocaleString("en-US") ?? "?"}\` / 출력 \`${llm.usage.candidatesTokenCount?.toLocaleString("en-US") ?? "?"}\` / thinking \`${llm.usage.thoughtsTokenCount?.toLocaleString("en-US") ?? "?"}\`)`;
   await appendStepSummary(

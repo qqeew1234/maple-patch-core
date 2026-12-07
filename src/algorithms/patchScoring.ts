@@ -270,7 +270,6 @@ export const EXTRACTION_RULES: readonly string[] = [
   `[다중 태그 독립 분류 & 배타 규칙]: 하나의 항목이 복수 카테고리에 해당하면 해당하는 태그를 모두 categories 배열에 중복 없이 넣으세요(예: 결정석 제한 → ["economy", "meso"], 콜라보 코디 가챠 → ["cash", "bm", "cosmetic"], 성장 재화 이벤트 → ["reward", "event_routine"]). "archive"는 다른 실질 카테고리와 절대 공존시키지 마세요.`,
   `[대상별 영향(persona_impacts)]: 단일월드, 멀티월드 보돌, 저스펙·메린이, 중간스펙, 고스펙, 코디 유저, 특정 직업 중 핵심 대상 1~3개만 선별해 작성하세요. group이 "job_specific"이면 반드시 구체적 직업명(job)을 기입하세요.`,
   `[TL;DR 3줄 구성 & 사후 수정 Diff]: tldr은 정확히 3줄로 01=경제·재화·시스템 핵심, 02=밸런스·오류수정·편의 핵심, 03=이벤트·BM·코디 핵심 순으로 요약하세요. 이전 버전 원문(prevRawText)이 없더라도 공지 상단·본문에 포함된 사후 수정 안내('(20xx년 ... 수정)', '기존/수정' 등)를 diff_from_prev[]와 해당 항목의 item.diff_from_prev에 빠짐없이 반영하세요.`,
-  `[구버전 호환 필드]: original_text는 구버전 호환용(legacy) 필드이므로 신규 분석에서는 항상 null을 반환하세요.`,
 ] as const;
 
 /**

@@ -27,6 +27,11 @@ on:
         description: "비교할 이전 패치 ID (선택, 예: 1.2.422-test)"
         required: false
         type: string
+      force:
+        description: "원문 해시가 동일해도 강제로 재분석 실행 (--force)"
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: sync-patches
@@ -70,6 +75,7 @@ jobs:
           INPUT_URL: ${{ inputs.url }}
           INPUT_VERSION: ${{ inputs.version }}
           INPUT_PREV: ${{ inputs.prev }}
+          INPUT_FORCE: ${{ inputs.force }}
         run: |
           SERVER="${INPUT_SERVER:-live}"
           ARGS=(--server "$SERVER")
@@ -83,6 +89,9 @@ jobs:
           fi
           if [ -n "$INPUT_PREV" ]; then
             ARGS+=(--prev "$INPUT_PREV")
+          fi
+          if [ "$INPUT_FORCE" = "true" ]; then
+            ARGS+=(--force)
           fi
           npm run ingest -- "${ARGS[@]}"
 

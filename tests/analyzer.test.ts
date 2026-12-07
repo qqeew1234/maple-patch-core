@@ -34,7 +34,6 @@ function makeValidOpenRouterPatchJson() {
         subtitle: null,
         summary: "테스트 요약입니다.",
         details: ["세부 내용 1"],
-        original_text: null,
         persona_impacts: [
           {
             group: "all",

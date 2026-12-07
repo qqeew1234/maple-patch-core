@@ -276,7 +276,6 @@ function stripNullOptionalFields(raw: unknown): unknown {
       const item = { ...(entry as Record<string, unknown>) };
       const optionalItemKeys = [
         "subtitle",
-        "original_text",
         "balance_analysis",
         "bm_cost_breakdown",
         "cosmetic_meta",
