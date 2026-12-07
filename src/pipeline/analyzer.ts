@@ -1,11 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
 import {
-  DEFAULT_CHUNK_THRESHOLD_CHARS,
-  DEFAULT_MAX_CHUNKS,
-  DEFAULT_TARGET_CHUNK_CHARS,
-  splitNoticeIntoChunks,
-} from "./chunker";
-import {
   PATCH_REFINEMENT_JSON_SCHEMA,
   PATCH_SUMMARY_JSON_SCHEMA,
   PATCH_SUMMARY_RESPONSE_SCHEMA,
@@ -31,11 +25,10 @@ export const DEFAULT_OPENROUTER_RATE_LIMIT_DELAY_MS = 15_000;
 export const DEFAULT_OPENROUTER_MIN_REQUEST_INTERVAL_MS = 3_500;
 export const DEFAULT_OPENROUTER_FIRST_TOKEN_TIMEOUT_MS = 45_000;
 export const DEFAULT_OPENROUTER_IDLE_TIMEOUT_MS = 45_000;
-export const DEFAULT_OPENROUTER_REQUEST_TIMEOUT_MS = 420_000;
+export const DEFAULT_OPENROUTER_REQUEST_TIMEOUT_MS = 600_000;
 export const DEFAULT_OPENROUTER_REFINEMENT_MAX_ATTEMPTS = 2;
-export const DEFAULT_OPENROUTER_REFINEMENT_TIMEOUT_MS = 180_000;
-export const DEFAULT_OPENROUTER_TOTAL_BUDGET_MS = 900_000;
-export const DEFAULT_OPENROUTER_CHUNK_CONCURRENCY = 2;
+export const DEFAULT_OPENROUTER_REFINEMENT_TIMEOUT_MS = 300_000;
+export const DEFAULT_OPENROUTER_TOTAL_BUDGET_MS = 1_200_000;
 
 export const DEFAULT_MAIN_MODEL = "gemini-3.8-flash";
 export const DEFAULT_LITE_MODEL = "gemini-3.5-flash-lite";
@@ -80,7 +73,6 @@ export interface LlmExecutionMeta {
   routingReason: string;
   charCount: number;
   threshold: number;
-  chunkCount?: number;
   usage: LlmUsageMetadata;
   refinement?: LlmRefinementMeta;
 }
@@ -247,11 +239,6 @@ export interface AnalyzePatchOptions {
   idleTimeoutMs?: number;
   totalBudgetMs?: number;
   enableStreaming?: boolean;
-  enableChunking?: boolean;
-  chunkThresholdChars?: number;
-  targetChunkChars?: number;
-  maxChunks?: number;
-  chunkConcurrency?: number;
   enableSecondPassRefinement?: boolean;
   refinementMaxAttempts?: number;
   refinementTimeoutMs?: number;
@@ -633,43 +620,6 @@ function buildUsageMetadata(
     ...(usage?.total_tokens !== undefined
       ? { totalTokenCount: usage.total_tokens }
       : {}),
-  };
-}
-
-function mergeUsageMetadata(usages: LlmUsageMetadata[]): LlmUsageMetadata {
-  let prompt = 0;
-  let hasPrompt = false;
-  let candidates = 0;
-  let hasCandidates = false;
-  let thoughts = 0;
-  let hasThoughts = false;
-  let total = 0;
-  let hasTotal = false;
-
-  for (const u of usages) {
-    if (u.promptTokenCount !== undefined) {
-      prompt += u.promptTokenCount;
-      hasPrompt = true;
-    }
-    if (u.candidatesTokenCount !== undefined) {
-      candidates += u.candidatesTokenCount;
-      hasCandidates = true;
-    }
-    if (u.thoughtsTokenCount !== undefined) {
-      thoughts += u.thoughtsTokenCount;
-      hasThoughts = true;
-    }
-    if (u.totalTokenCount !== undefined) {
-      total += u.totalTokenCount;
-      hasTotal = true;
-    }
-  }
-
-  return {
-    ...(hasPrompt ? { promptTokenCount: prompt } : {}),
-    ...(hasCandidates ? { candidatesTokenCount: candidates } : {}),
-    ...(hasThoughts ? { thoughtsTokenCount: thoughts } : {}),
-    ...(hasTotal ? { totalTokenCount: total } : {}),
   };
 }
 
@@ -1269,53 +1219,6 @@ async function refinePatchClassificationWithOpenRouter(params: {
   };
 }
 
-function buildGlobalTldrFromItems(
-  items: PatchSummary["items"],
-  fallbackTldr: [string, string, string],
-): [string, string, string] {
-  const lines: string[] = [];
-  const seen = new Set<string>();
-  for (const item of items) {
-    const candidate = item.summary.trim() || item.title.trim();
-    if (!candidate || seen.has(candidate)) continue;
-    seen.add(candidate);
-    const line = item.title.trim()
-      ? `${item.title.trim()} — ${candidate}`
-      : candidate;
-    lines.push(line.length > 140 ? `${line.slice(0, 137)}...` : line);
-    if (lines.length === 3) break;
-  }
-  for (const fb of fallbackTldr) {
-    if (lines.length >= 3) break;
-    if (fb.trim()) lines.push(fb.trim());
-  }
-  while (lines.length < 3) {
-    lines.push("주요 업데이트 내역");
-  }
-  return [lines[0], lines[1], lines[2]];
-}
-
-async function runWithConcurrency<T, R>(
-  items: T[],
-  concurrency: number,
-  worker: (item: T, index: number) => Promise<R>,
-): Promise<R[]> {
-  const results = new Array<R>(items.length);
-  const limit = Math.max(1, Math.min(concurrency, items.length));
-  let nextIndex = 0;
-
-  const runners = Array.from({ length: limit }, async () => {
-    while (true) {
-      const current = nextIndex++;
-      if (current >= items.length) break;
-      results[current] = await worker(items[current], current);
-    }
-  });
-
-  await Promise.all(runners);
-  return results;
-}
-
 export async function analyzePatchWithOpenRouter(
   options: AnalyzePatchOptions,
 ): Promise<AnalyzePatchResult> {
@@ -1396,260 +1299,73 @@ export async function analyzePatchWithOpenRouter(
     Math.floor(options.totalBudgetMs ?? DEFAULT_OPENROUTER_TOTAL_BUDGET_MS),
   );
   const enableStreaming = options.enableStreaming ?? true;
-  const enableChunking = options.enableChunking ?? true;
-  const chunkThresholdChars = Math.max(
-    1,
-    Math.floor(
-      options.chunkThresholdChars ??
-        readEnvNonNegativeInt(
-          process.env.OPENROUTER_CHUNK_THRESHOLD_CHARS,
-          DEFAULT_CHUNK_THRESHOLD_CHARS,
-        ),
-    ),
-  );
-  const targetChunkChars = Math.max(
-    1_000,
-    Math.floor(options.targetChunkChars ?? DEFAULT_TARGET_CHUNK_CHARS),
-  );
-  const maxChunks = Math.max(
-    1,
-    Math.floor(options.maxChunks ?? DEFAULT_MAX_CHUNKS),
-  );
-  const chunkConcurrency = Math.max(
-    1,
-    Math.floor(options.chunkConcurrency ?? DEFAULT_OPENROUTER_CHUNK_CONCURRENCY),
-  );
-
   const rateLimiter = new OpenRouterRateLimiter(minRequestIntervalMs);
 
-  const chunks =
-    enableChunking && !options.prevRawText
-      ? splitNoticeIntoChunks(options.rawText, {
-          thresholdChars: chunkThresholdChars,
-          targetChunkChars,
-          maxChunks,
-        })
-      : [
-          {
-            index: 0,
-            total: 1,
-            heading: "전체 공지",
-            text: options.rawText,
-          },
-        ];
+  const baseUserPrompt = buildUserPrompt({
+    rawText: options.rawText,
+    version: options.version,
+    server: options.server,
+    sourceUrl: options.sourceUrl,
+    patchId: options.patchId,
+    publishedAt: options.publishedAt,
+    updatedAt: options.updatedAt,
+    prevRawText: options.prevRawText,
+    previousVersionId: options.previousVersionId,
+    revisionNotes: options.revisionNotes,
+  });
 
-  let authoritativePatch: PatchSummary;
-  let pass1Notes: string[];
-  let llm: LlmExecutionMeta;
+  const res = await executeOpenRouterJsonRequest({
+    apiKey,
+    model: selection.model,
+    freeOnly,
+    fetchFn,
+    rateLimiter,
+    systemPrompt: SYSTEM_PROMPT,
+    baseUserPrompt,
+    schemaName: "maple_patch_summary",
+    jsonSchema: PATCH_SUMMARY_JSON_SCHEMA,
+    temperature: 0.2,
+    maxAttempts,
+    retryDelayMs,
+    rateLimitDelayMs,
+    requestTimeoutMs,
+    firstTokenTimeoutMs,
+    idleTimeoutMs,
+    enableStreaming,
+    logPrefix: "openrouter",
+  });
 
-  if (chunks.length === 1) {
-    const baseUserPrompt = buildUserPrompt({
-      rawText: options.rawText,
-      version: options.version,
-      server: options.server,
-      sourceUrl: options.sourceUrl,
-      patchId: options.patchId,
-      publishedAt: options.publishedAt,
-      updatedAt: options.updatedAt,
-      prevRawText: options.prevRawText,
-      previousVersionId: options.previousVersionId,
-      revisionNotes: options.revisionNotes,
-    });
+  const normalizedJson = stripNullOptionalFields(res.parsedJson);
+  const validated = validateAndNormalizePatch(normalizedJson);
+  console.log(
+    `[openrouter] 시도 ${res.attempt}/${maxAttempts} 성공 (${res.elapsedSec}s, model=${res.model ?? selection.model}, provider=${res.provider ?? "unknown"}, items=${validated.patch.items.length})`,
+  );
 
-    const res = await executeOpenRouterJsonRequest({
-      apiKey,
-      model: selection.model,
-      freeOnly,
-      fetchFn,
-      rateLimiter,
-      systemPrompt: SYSTEM_PROMPT,
-      baseUserPrompt,
-      schemaName: "maple_patch_summary",
-      jsonSchema: PATCH_SUMMARY_JSON_SCHEMA,
-      temperature: 0.2,
-      maxAttempts,
-      retryDelayMs,
-      rateLimitDelayMs,
-      requestTimeoutMs,
-      firstTokenTimeoutMs,
-      idleTimeoutMs,
-      enableStreaming,
-      logPrefix: "openrouter",
-    });
-
-    const normalizedJson = stripNullOptionalFields(res.parsedJson);
-    const validated = validateAndNormalizePatch(normalizedJson);
-    console.log(
-      `[openrouter] 시도 ${res.attempt}/${maxAttempts} 성공 (${res.elapsedSec}s, model=${res.model ?? selection.model}, provider=${res.provider ?? "unknown"}, items=${validated.patch.items.length})`,
-    );
-
-    authoritativePatch = {
-      ...validated.patch,
-      id: options.patchId,
-      version: options.version,
-      server: options.server,
-      sourceUrl: options.sourceUrl,
-      publishedAt: options.publishedAt,
-      updatedAt: options.updatedAt ?? validated.patch.updatedAt,
-      previousVersionId: options.previousVersionId ?? null,
-    };
-    pass1Notes = validated.notes;
-    llm = {
-      provider: "openrouter",
-      requestedModel: selection.model,
-      modelVersion: res.model,
-      upstreamProvider: res.provider,
-      cost: res.cost,
-      tier: selection.tier,
-      routingReason: res.usedStrictSchema
-        ? selection.reason
-        : `${selection.reason} (json_object 폴백)`,
-      charCount: selection.charCount,
-      threshold: selection.threshold,
-      usage: res.usage,
-    };
-  } else {
-    console.log(
-      `[openrouter] 대형 공지 분할 분석 시작: ${chunks.length}개 청크 (동시성=${chunkConcurrency}, 최소간격=${minRequestIntervalMs}ms, 원문=${options.rawText.trim().length.toLocaleString("en-US")}자)`,
-    );
-
-    const perChunkTimeoutMs =
-      requestTimeoutMs > 0 ? Math.min(requestTimeoutMs, 240_000) : 0;
-
-    const chunkResults = await runWithConcurrency(
-      chunks,
-      chunkConcurrency,
-      async (chunk) => {
-        const chunkUserPrompt = buildUserPrompt({
-          rawText: chunk.text,
-          version: options.version,
-          server: options.server,
-          sourceUrl: options.sourceUrl,
-          patchId: options.patchId,
-          publishedAt: options.publishedAt,
-          updatedAt: options.updatedAt,
-          previousVersionId: options.previousVersionId,
-          revisionNotes: options.revisionNotes,
-          chunkContext: {
-            index: chunk.index,
-            total: chunk.total,
-            heading: chunk.heading,
-          },
-        });
-
-        const res = await executeOpenRouterJsonRequest({
-          apiKey,
-          model: selection.model,
-          freeOnly,
-          fetchFn,
-          rateLimiter,
-          systemPrompt: SYSTEM_PROMPT,
-          baseUserPrompt: chunkUserPrompt,
-          schemaName: "maple_patch_summary",
-          jsonSchema: PATCH_SUMMARY_JSON_SCHEMA,
-          temperature: 0.2,
-          maxAttempts,
-          retryDelayMs,
-          rateLimitDelayMs,
-          requestTimeoutMs: perChunkTimeoutMs,
-          firstTokenTimeoutMs,
-          idleTimeoutMs,
-          enableStreaming,
-          logPrefix: `openrouter:chunk${chunk.index + 1}/${chunk.total}`,
-        });
-
-        const normalizedJson = stripNullOptionalFields(res.parsedJson);
-        const validated = validateAndNormalizePatch(normalizedJson);
-        console.log(
-          `[openrouter:chunk${chunk.index + 1}/${chunk.total}] 완료 (${res.elapsedSec}s, model=${res.model ?? selection.model}, items=${validated.patch.items.length})`,
-        );
-
-        return { res, validated };
-      },
-    );
-
-    // Merge chunk patches in deterministic chunk order
-    const allItems = chunkResults.flatMap((c) => c.validated.patch.items);
-    const seenDiffSummaries = new Set<string>();
-    const mergedDiffs: PatchSummary["diff_from_prev"] = [];
-    for (const c of chunkResults) {
-      for (const diff of c.validated.patch.diff_from_prev) {
-        const key = diff.summary.trim();
-        if (key && !seenDiffSummaries.has(key)) {
-          seenDiffSummaries.add(key);
-          mergedDiffs.push(diff);
-        }
-      }
-    }
-
-    const firstPatch = chunkResults[0].validated.patch;
-    const title =
-      chunkResults.find((c) => c.validated.patch.title.trim())?.validated.patch
-        .title ?? firstPatch.title;
-
-    const mergedRaw = {
-      id: options.patchId,
-      version: options.version,
-      server: options.server,
-      title,
-      publishedAt: options.publishedAt,
-      updatedAt: options.updatedAt ?? firstPatch.updatedAt,
-      sourceUrl: options.sourceUrl,
-      previousVersionId: options.previousVersionId ?? null,
-      tldr: firstPatch.tldr,
-      diff_from_prev: mergedDiffs,
-      items: allItems,
-    };
-
-    const revalidated = validateAndNormalizePatch(mergedRaw);
-    const globalTldr = buildGlobalTldrFromItems(
-      revalidated.patch.items,
-      firstPatch.tldr,
-    );
-
-    authoritativePatch = {
-      ...revalidated.patch,
-      id: options.patchId,
-      version: options.version,
-      server: options.server,
-      sourceUrl: options.sourceUrl,
-      publishedAt: options.publishedAt,
-      updatedAt: options.updatedAt ?? revalidated.patch.updatedAt,
-      previousVersionId: options.previousVersionId ?? null,
-      tldr: globalTldr,
-    };
-
-    pass1Notes = [
-      ...chunkResults.flatMap((c) => c.validated.notes),
-      ...revalidated.notes,
-    ];
-
-    const anyFallback = chunkResults.some((c) => !c.res.usedStrictSchema);
-    const numericCosts = chunkResults
-      .map((c) => c.res.cost)
-      .filter((v): v is number => typeof v === "number");
-    const totalCost =
-      numericCosts.length > 0
-        ? numericCosts.reduce((sum, v) => sum + v, 0)
-        : null;
-    const primaryMeta = chunkResults[0].res;
-
-    llm = {
-      provider: "openrouter",
-      requestedModel: selection.model,
-      modelVersion: primaryMeta.model,
-      upstreamProvider: primaryMeta.provider,
-      cost: totalCost,
-      tier: selection.tier,
-      routingReason: anyFallback
-        ? `${selection.reason} (${chunks.length}청크 분할, json_object 폴백 포함)`
-        : `${selection.reason} (${chunks.length}청크 분할)`,
-      charCount: selection.charCount,
-      threshold: selection.threshold,
-      chunkCount: chunks.length,
-      usage: mergeUsageMetadata(chunkResults.map((c) => c.res.usage)),
-    };
-  }
+  const authoritativePatch: PatchSummary = {
+    ...validated.patch,
+    id: options.patchId,
+    version: options.version,
+    server: options.server,
+    sourceUrl: options.sourceUrl,
+    publishedAt: options.publishedAt,
+    updatedAt: options.updatedAt ?? validated.patch.updatedAt,
+    previousVersionId: options.previousVersionId ?? null,
+  };
+  const pass1Notes = validated.notes;
+  const llm: LlmExecutionMeta = {
+    provider: "openrouter",
+    requestedModel: selection.model,
+    modelVersion: res.model,
+    upstreamProvider: res.provider,
+    cost: res.cost,
+    tier: selection.tier,
+    routingReason: res.usedStrictSchema
+      ? selection.reason
+      : `${selection.reason} (json_object 폴백)`,
+    charCount: selection.charCount,
+    threshold: selection.threshold,
+    usage: res.usage,
+  };
 
   const enableRefinement =
     options.enableSecondPassRefinement ??

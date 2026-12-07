@@ -51,11 +51,6 @@ export function buildUserPrompt(params: {
   prevRawText?: string | null;
   previousVersionId?: string | null;
   revisionNotes?: string[];
-  chunkContext?: {
-    index: number;
-    total: number;
-    heading?: string;
-  };
 }): string {
   const parts = [
     `[메타 정보]`,
@@ -67,18 +62,6 @@ export function buildUserPrompt(params: {
     `- sourceUrl: ${params.sourceUrl}`,
     `- previousVersionId: ${params.previousVersionId ?? "null"}`,
   ];
-
-  if (params.chunkContext && params.chunkContext.total > 1) {
-    const label = `${params.chunkContext.index + 1}/${params.chunkContext.total}`;
-    const headingSuffix = params.chunkContext.heading
-      ? ` — ${params.chunkContext.heading}`
-      : "";
-    parts.push(
-      ``,
-      `[분할 분석 구간: ${label}${headingSuffix}]`,
-      `이 입력은 전체 대형 패치노트의 일부 구간입니다. 이 구간에 실제로 포함된 항목만 빠짐없이 items에 추출하세요(타 구간 내용을 추측하거나 중복 생성 금지). tldr는 이 구간의 핵심 3줄로 채우고, 해당 구간과 무관한 사후 수정 안내는 diff_from_prev에 억지로 넣지 마세요.`,
-    );
-  }
 
   const cleanRevisionNotes = (params.revisionNotes ?? [])
     .map((n) => n.trim())

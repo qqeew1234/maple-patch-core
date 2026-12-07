@@ -3,6 +3,8 @@ import {
   DEFAULT_LITE_MODEL,
   DEFAULT_MAIN_MODEL,
   DEFAULT_OPENROUTER_MODEL,
+  DEFAULT_OPENROUTER_REFINEMENT_TIMEOUT_MS,
+  DEFAULT_OPENROUTER_REQUEST_TIMEOUT_MS,
   DEFAULT_SHORT_NOTICE_MAX_CHARS,
   OPENROUTER_API_URL,
   analyzePatch,
@@ -952,70 +954,25 @@ describe("analyzePatchWithOpenRouter & analyzePatch", () => {
     expect(timestamps[1] - timestamps[0]).toBeGreaterThanOrEqual(30);
   });
 
-  it("chunks large notices, merges items/tokens across chunks, and runs Pass 2 on the merged patch", async () => {
-    const largeRawText = [
-      "섹션 A\n섹션 A\n" + "가나다라마바사 ".repeat(350),
-      "섹션 B\n섹션 B\n" + "아자차카타파하 ".repeat(350),
-      "섹션 C\n섹션 C\n" + "메이플스토리패치 ".repeat(350),
-    ].join("\n\n");
+  it("sends large notices (30,000+ chars) as a single full-context request with 10m/5m default ceilings", async () => {
+    expect(DEFAULT_OPENROUTER_REQUEST_TIMEOUT_MS).toBe(600_000);
+    expect(DEFAULT_OPENROUTER_REFINEMENT_TIMEOUT_MS).toBe(300_000);
 
-    let inFlight = 0;
-    let maxInFlight = 0;
-    let chunkCalls = 0;
-    let pass2Calls = 0;
+    const largeRawText = "메이플스토리 대형 패치 본문 내용입니다.\n".repeat(1_500);
+    expect(largeRawText.length).toBeGreaterThan(30_000);
 
-    const mockFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
-      inFlight++;
-      maxInFlight = Math.max(maxInFlight, inFlight);
-      await new Promise((r) => setTimeout(r, 15));
-      inFlight--;
-
-      const body = JSON.parse(String(init?.body)) as {
-        response_format?: { json_schema?: { name?: string } };
-      };
-      if (body.response_format?.json_schema?.name === "maple_patch_refinement") {
-        pass2Calls++;
-        return new Response(
-          JSON.stringify({
-            model: "google/gemma-4-26b-a4b-it:free",
-            choices: [
-              {
-                finish_reason: "stop",
-                message: {
-                  content: JSON.stringify({
-                    refinements: [
-                      {
-                        id: "shared-item",
-                        categories: ["economy"],
-                        baseScore: 88,
-                        warnings: ["거래 불가"],
-                        changeType: null,
-                        diff_from_prev: null,
-                      },
-                    ],
-                  }),
-                },
-              },
-            ],
-            usage: { prompt_tokens: 200, completion_tokens: 60, total_tokens: 260, cost: 0 },
-          }),
-          { status: 200, headers: { "Content-Type": "application/json" } },
-        );
-      }
-
-      chunkCalls++;
-      const chunkPatch = makeValidOpenRouterPatchJson();
-      chunkPatch.items[0].id = "shared-item";
-      chunkPatch.items[0].title = `청크 ${chunkCalls} 핵심 항목`;
-      chunkPatch.items[0].baseScore = 60 + chunkCalls * 5;
+    const mockFetch = vi.fn(async () => {
       return new Response(
         JSON.stringify({
           model: "nvidia/nemotron-3-ultra-550b-a55b:free",
           provider: "Nvidia",
           choices: [
-            { finish_reason: "stop", message: { content: JSON.stringify(chunkPatch) } },
+            {
+              finish_reason: "stop",
+              message: { content: JSON.stringify(makeValidOpenRouterPatchJson()) },
+            },
           ],
-          usage: { prompt_tokens: 1000, completion_tokens: 300, total_tokens: 1300, cost: 0 },
+          usage: { prompt_tokens: 20_000, completion_tokens: 10_000, total_tokens: 30_000, cost: 0 },
         }),
         { status: 200, headers: { "Content-Type": "application/json" } },
       );
@@ -1031,26 +988,11 @@ describe("analyzePatchWithOpenRouter & analyzePatch", () => {
       apiKey: "test-or-key",
       fetchImpl: mockFetch as unknown as typeof fetch,
       retryDelayMs: 0,
-      chunkThresholdChars: 3_000,
-      targetChunkChars: 2_500,
-      maxChunks: 3,
-      chunkConcurrency: 2,
-      enableSecondPassRefinement: true,
+      enableSecondPassRefinement: false,
     });
 
-    expect(chunkCalls).toBe(3);
-    expect(pass2Calls).toBe(1);
-    expect(maxInFlight).toBeLessThanOrEqual(2);
-    expect(result.llm.chunkCount).toBe(3);
-    expect(result.llm.usage).toEqual({
-      promptTokenCount: 3000,
-      candidatesTokenCount: 900,
-      totalTokenCount: 3900,
-    });
-    expect(result.patch.items).toHaveLength(3);
-    // Duplicate IDs across chunks are uniquified
-    expect(new Set(result.patch.items.map((i) => i.id)).size).toBe(3);
-    expect(result.llm.refinement?.applied).toBe(true);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(result.patch.items).toHaveLength(1);
   });
 
   it("skips second-pass refinement safely when totalBudgetMs is exhausted, preserving Pass 1 result", async () => {
