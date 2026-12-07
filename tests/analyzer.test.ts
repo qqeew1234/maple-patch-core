@@ -438,4 +438,53 @@ describe("analyzePatchWithOpenRouter & analyzePatch", () => {
     expect(capturedUserPrompt).toContain("[공지 내 감지된 사후 수정 안내");
     expect(capturedUserPrompt).toContain("손자국메달");
   });
+
+  it("attaches AbortSignal timeout and falls back to json_object after a timeout error", async () => {
+    let callCount = 0;
+    const mockFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      callCount++;
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      if (callCount === 1) {
+        expect((body.response_format as { type: string }).type).toBe("json_schema");
+        const timeoutErr = new Error("The operation was aborted due to timeout");
+        timeoutErr.name = "TimeoutError";
+        throw timeoutErr;
+      }
+
+      expect((body.response_format as { type: string }).type).toBe("json_object");
+      return new Response(
+        JSON.stringify({
+          model: "google/gemma-4-31b-it:free",
+          provider: "Google",
+          choices: [
+            {
+              finish_reason: "stop",
+              message: { content: JSON.stringify(makeValidOpenRouterPatchJson()) },
+            },
+          ],
+          usage: { prompt_tokens: 100, completion_tokens: 50, total_tokens: 150, cost: 0 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+
+    const result = await analyzePatchWithOpenRouter({
+      rawText: "테스트 패치노트",
+      version: "1.2.999",
+      server: "live",
+      sourceUrl: "https://maplestory.nexon.com/news/update/999",
+      patchId: "1.2.999-live",
+      publishedAt: "2026-12-07",
+      apiKey: "test-or-key",
+      fetchImpl: mockFetch as unknown as typeof fetch,
+      maxAttempts: 2,
+      retryDelayMs: 0,
+      requestTimeoutMs: 5_000,
+    });
+
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(result.llm.modelVersion).toBe("google/gemma-4-31b-it:free");
+    expect(result.llm.routingReason).toContain("json_object");
+  });
 });

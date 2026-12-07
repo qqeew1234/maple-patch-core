@@ -15,8 +15,9 @@ export const GEMINI_ANALYZER_DISABLED = true;
 export const OPENROUTER_API_URL =
   "https://openrouter.ai/api/v1/chat/completions";
 export const DEFAULT_OPENROUTER_MODEL = "openrouter/free";
-export const DEFAULT_OPENROUTER_MAX_ATTEMPTS = 3;
+export const DEFAULT_OPENROUTER_MAX_ATTEMPTS = 4;
 export const DEFAULT_OPENROUTER_RETRY_DELAY_MS = 1_500;
+export const DEFAULT_OPENROUTER_REQUEST_TIMEOUT_MS = 120_000;
 
 export const DEFAULT_MAIN_MODEL = "gemini-3.8-flash";
 export const DEFAULT_LITE_MODEL = "gemini-3.5-flash-lite";
@@ -206,6 +207,7 @@ export interface AnalyzePatchOptions {
   fetchImpl?: typeof fetch;
   maxAttempts?: number;
   retryDelayMs?: number;
+  requestTimeoutMs?: number;
 }
 
 interface OpenRouterChatResponse {
@@ -340,6 +342,15 @@ function isSchemaIncompatibilityError(status: number, bodyText: string): boolean
   );
 }
 
+function isTimeoutError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  return (
+    err.name === "TimeoutError" ||
+    err.name === "AbortError" ||
+    /timed?\s*out|aborted/i.test(err.message)
+  );
+}
+
 function sleep(ms: number): Promise<void> {
   if (ms <= 0) return Promise.resolve();
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -386,11 +397,31 @@ export async function analyzePatchWithOpenRouter(
     0,
     options.retryDelayMs ?? DEFAULT_OPENROUTER_RETRY_DELAY_MS,
   );
+  const envTimeoutRaw = process.env.OPENROUTER_TIMEOUT_MS?.trim();
+  const parsedEnvTimeout =
+    envTimeoutRaw !== undefined && envTimeoutRaw !== ""
+      ? Number(envTimeoutRaw)
+      : NaN;
+  const requestTimeoutMs = Math.max(
+    0,
+    Math.floor(
+      options.requestTimeoutMs ??
+        (Number.isFinite(parsedEnvTimeout) && parsedEnvTimeout >= 0
+          ? parsedEnvTimeout
+          : DEFAULT_OPENROUTER_REQUEST_TIMEOUT_MS),
+    ),
+  );
 
   let useStrictSchema = true;
   let lastError: Error | null = null;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const startedAt = Date.now();
+    const formatLabel = useStrictSchema ? "json_schema" : "json_object";
+    console.log(
+      `[openrouter] 시도 ${attempt}/${maxAttempts} 요청 (model=${selection.model}, format=${formatLabel}, timeout=${Math.round(requestTimeoutMs / 1000)}s)`,
+    );
+
     const activeUserPrompt = useStrictSchema
       ? baseUserPrompt
       : `${baseUserPrompt}\n\n[출력 형식]\n반드시 아래 JSON Schema를 정확히 따르는 순수 JSON 객체만 출력하세요(설명·마크다운 코드블록 금지).\n${JSON.stringify(PATCH_SUMMARY_JSON_SCHEMA)}`;
@@ -435,6 +466,9 @@ export async function analyzePatchWithOpenRouter(
           "X-Title": "maple-patch-core",
         },
         body: JSON.stringify(payload),
+        ...(requestTimeoutMs > 0
+          ? { signal: AbortSignal.timeout(requestTimeoutMs) }
+          : {}),
       });
 
       if (!response.ok) {
@@ -453,6 +487,9 @@ export async function analyzePatchWithOpenRouter(
           lastError = new Error(
             `OpenRouter json_schema 미지원 응답 (HTTP ${response.status}): ${errText || response.statusText}`,
           );
+          console.warn(
+            `[openrouter] 시도 ${attempt}/${maxAttempts} 실패 (json_object 폴백 전환): ${lastError.message}`,
+          );
           if (attempt < maxAttempts) {
             await sleep(retryDelayMs * attempt);
             continue;
@@ -462,6 +499,9 @@ export async function analyzePatchWithOpenRouter(
 
         lastError = new Error(
           `OpenRouter API 오류 (HTTP ${response.status}): ${errText || response.statusText}`,
+        );
+        console.warn(
+          `[openrouter] 시도 ${attempt}/${maxAttempts} 실패: ${lastError.message}`,
         );
         if (attempt < maxAttempts) {
           await sleep(retryDelayMs * attempt);
@@ -473,6 +513,9 @@ export async function analyzePatchWithOpenRouter(
       const data = (await response.json()) as OpenRouterChatResponse;
       if (data.error?.message) {
         lastError = new Error(`OpenRouter 응답 오류: ${data.error.message}`);
+        console.warn(
+          `[openrouter] 시도 ${attempt}/${maxAttempts} 실패: ${lastError.message}`,
+        );
         if (attempt < maxAttempts) {
           await sleep(retryDelayMs * attempt);
           continue;
@@ -484,6 +527,9 @@ export async function analyzePatchWithOpenRouter(
       if (!rawText) {
         lastError = new Error(
           `OpenRouter 응답이 비어 있습니다 (model=${data.model ?? selection.model}, finish_reason=${data.choices?.[0]?.finish_reason ?? "unknown"}).`,
+        );
+        console.warn(
+          `[openrouter] 시도 ${attempt}/${maxAttempts} 실패: ${lastError.message}`,
         );
         if (attempt < maxAttempts) {
           await sleep(retryDelayMs * attempt);
@@ -499,6 +545,12 @@ export async function analyzePatchWithOpenRouter(
       } catch (err) {
         const reason = err instanceof Error ? err.message : String(err);
         lastError = new Error(`OpenRouter JSON 응답 파싱 실패: ${reason}`);
+        if (useStrictSchema) {
+          useStrictSchema = false;
+        }
+        console.warn(
+          `[openrouter] 시도 ${attempt}/${maxAttempts} 실패: ${lastError.message}`,
+        );
         if (attempt < maxAttempts) {
           await sleep(retryDelayMs * attempt);
           continue;
@@ -508,6 +560,10 @@ export async function analyzePatchWithOpenRouter(
 
       const normalizedJson = stripNullOptionalFields(parsedJson);
       const validated = validateAndNormalizePatch(normalizedJson);
+      const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(1);
+      console.log(
+        `[openrouter] 시도 ${attempt}/${maxAttempts} 성공 (${elapsedSec}s, model=${data.model ?? selection.model}, provider=${data.provider ?? "unknown"}, items=${validated.patch.items.length})`,
+      );
       const authoritativePatch = {
         ...validated.patch,
         id: options.patchId,
@@ -562,7 +618,22 @@ export async function analyzePatchWithOpenRouter(
       ) {
         throw err;
       }
-      lastError = err instanceof Error ? err : new Error(String(err));
+      if (isTimeoutError(err)) {
+        lastError = new Error(
+          `OpenRouter 요청 타임아웃 (${Math.round(requestTimeoutMs / 1000)}s 초과, format=${formatLabel})`,
+        );
+        if (useStrictSchema) {
+          useStrictSchema = false;
+        }
+      } else {
+        lastError = err instanceof Error ? err : new Error(String(err));
+        if (useStrictSchema) {
+          useStrictSchema = false;
+        }
+      }
+      console.warn(
+        `[openrouter] 시도 ${attempt}/${maxAttempts} 예외: ${lastError.message}`,
+      );
       if (attempt < maxAttempts) {
         await sleep(retryDelayMs * attempt);
         continue;

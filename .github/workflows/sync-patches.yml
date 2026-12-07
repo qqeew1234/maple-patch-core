@@ -32,6 +32,11 @@ on:
         required: false
         default: false
         type: boolean
+      model:
+        description: "OpenRouter 무료 모델 직접 지정 (선택, 예: google/gemma-4-31b-it:free)"
+        required: false
+        default: ""
+        type: string
 
 concurrency:
   group: sync-patches
@@ -76,6 +81,7 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
           INPUT_PREV: ${{ inputs.prev }}
           INPUT_FORCE: ${{ inputs.force }}
+          INPUT_MODEL: ${{ inputs.model }}
         run: |
           SERVER="${INPUT_SERVER:-live}"
           ARGS=(--server "$SERVER")
@@ -92,6 +98,9 @@ jobs:
           fi
           if [ "$INPUT_FORCE" = "true" ]; then
             ARGS+=(--force)
+          fi
+          if [ -n "$INPUT_MODEL" ]; then
+            ARGS+=(--model "$INPUT_MODEL")
           fi
           npm run ingest -- "${ARGS[@]}"
 
