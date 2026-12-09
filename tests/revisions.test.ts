@@ -5,6 +5,8 @@ import {
   inferRevisionKind,
   resolveItemRevisionMap,
   resolvePatchUpdatedAt,
+  revisionKindLabel,
+  revisionToneClass,
 } from "@/lib/revisions";
 import type { PatchSummary } from "@/lib/schema";
 
@@ -133,5 +135,12 @@ describe("revisions helper", () => {
 
     // Real official latest revision date should override ingest run date
     expect(resolvePatchUpdatedAt(SAMPLE_PATCH)).toBe("2026-12-03");
+  });
+
+  it("maps revision kinds to labels and tone classes", () => {
+    expect(revisionKindLabel("added")).toBe("추가");
+    expect(revisionKindLabel("modified")).toBe("수정");
+    expect(revisionToneClass("added")).toContain("emerald");
+    expect(revisionToneClass("modified")).toContain("amber");
   });
 });

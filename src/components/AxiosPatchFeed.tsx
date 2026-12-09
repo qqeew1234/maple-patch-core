@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CATEGORY_FILTER_ORDER, formatDiffCategoryLabel } from "@/lib/labels";
 import { useFocusTracker } from "@/lib/focusTracker";
 import { rankPatchItems } from "@/lib/ranking";
 import {
-  resolveDiffMeta,
   resolveItemRevisionMap,
   resolvePatchUpdatedAt,
-  revisionKindLabel,
 } from "@/lib/revisions";
-import type { Category, FocusMetrics, PatchSummary } from "@/lib/schema";
+import type { FocusMetrics, PatchSummary } from "@/lib/schema";
 import { closeHeaderMenus } from "@/scripts/headerMenus";
 import { AxiosStoryItem } from "./AxiosStoryItem";
+import {
+  CategoryFilterStrip,
+  type CategoryFilter,
+} from "./CategoryFilterStrip";
+import { PatchOverviewCard } from "./PatchOverviewCard";
 import { ModalDialogShell, type ModalSlideData } from "./ModalDialogShell";
 import { buildPatchDetailSlide } from "./PatchDetailModal";
 import { buildPatchOverviewSlide } from "./PatchOverviewModal";
@@ -23,7 +25,7 @@ interface AxiosPatchFeedProps {
 }
 
 export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
-  const [category, setCategory] = useState<Category | "all" | "revised">("all");
+  const [category, setCategory] = useState<CategoryFilter>("all");
   const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
   const [overviewOpen, setOverviewOpen] = useState(false);
@@ -344,148 +346,36 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
           {patch.title}
         </h1>
 
-        {/* Borderless Category Filter Strip */}
-        <nav
-          aria-label="카테고리 필터"
-          className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1"
-        >
-          {CATEGORY_FILTER_ORDER.map((c) => {
-            const active = category === c.id;
-            return (
-              <button
-                key={c.id}
-                type="button"
-                data-active={active ? "true" : "false"}
-                aria-pressed={active}
-                onClick={() => {
-                  hasInteractedRef.current = true;
-                  setCategory(c.id);
-                }}
-                className="obs-trigger-btn inline-flex flex-col items-center gap-1 text-xs sm:text-[13px] font-semibold tracking-tight whitespace-nowrap cursor-pointer"
-              >
-                <span className="leading-none">{c.label}</span>
-                <span className="obs-trigger-indicator" aria-hidden="true" />
-              </button>
-            );
-          })}
-          {revisionMap.size > 0 && (
-            <button
-              type="button"
-              data-active={category === "revised" ? "true" : "false"}
-              aria-pressed={category === "revised"}
-              onClick={() => {
-                hasInteractedRef.current = true;
-                setCategory("revised");
-              }}
-              className="obs-trigger-btn inline-flex flex-col items-center gap-1 text-xs sm:text-[13px] font-semibold tracking-tight whitespace-nowrap cursor-pointer"
-            >
-              <span className="leading-none tabular-nums">
-                수정·추가 ({revisionMap.size})
-              </span>
-              <span className="obs-trigger-indicator" aria-hidden="true" />
-            </button>
-          )}
-        </nav>
+        <CategoryFilterStrip
+          category={category}
+          revisedCount={revisionMap.size}
+          onCategoryChange={(next) => {
+            hasInteractedRef.current = true;
+            setCategory(next);
+          }}
+        />
       </section>
 
       {/* Main Feed: Top full-width Patch Overview + 1–2 col uniform story grid */}
       {category === "all" && (
-          <article
-            data-focused={
-              overviewOpen || activeItemId === "__overview__" ? "true" : "false"
-            }
-            onPointerEnter={(e) => {
-              if (e.pointerType === "mouse") {
-                hasInteractedRef.current = true;
-                setHoveredItemId("__overview__");
-              }
-            }}
-            onPointerLeave={(e) => {
-              if (e.pointerType === "mouse") setHoveredItemId(null);
-            }}
-            onClick={(e) => {
+        <PatchOverviewCard
+          patch={patch}
+          fallbackYear={fallbackYear}
+          isFocused={overviewOpen || activeItemId === "__overview__"}
+          onHoverChange={(hovered) => {
+            if (hovered) {
               hasInteractedRef.current = true;
-              e.currentTarget.blur();
-              setOverviewOpen(true);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                hasInteractedRef.current = true;
-                e.preventDefault();
-                setOverviewOpen(true);
-              }
-            }}
-            role="button"
-            tabIndex={0}
-            aria-label="패치 전체 요약 자세히 보기"
-            className="axios-article group rounded-2xl p-5 sm:p-6 cursor-pointer text-left"
-          >
-            <div className="pb-3 border-b ui-divider flex items-center justify-between gap-2">
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs font-semibold tracking-[-0.01em] text-[var(--accent)]">
-                패치 전체 요약
-              </span>
-              <span
-                aria-hidden="true"
-                className="inline-flex shrink-0 items-center text-xs font-medium ui-ink-muted transition-colors group-hover:text-[var(--accent)]"
-              >
-                자세히 보기
-              </span>
-            </div>
-
-            <ol className="divide-y divide-[var(--line-inner)] text-[0.9375rem] leading-[1.65] ui-ink">
-              {patch.tldr.map((line, idx) => (
-                <li
-                  key={idx}
-                  className="grid grid-cols-[1.5rem_1fr] items-baseline gap-x-2.5 py-3 first:pt-3.5 last:pb-0.5"
-                >
-                  <span className="text-xs font-bold tabular-nums text-[var(--accent)]">
-                    0{idx + 1}
-                  </span>
-                  <span className="min-w-0 ko-wrap">{line}</span>
-                </li>
-              ))}
-            </ol>
-
-            {patch.diff_from_prev.length > 0 && (
-              <div className="mt-3.5 border-t ui-divider pt-3.5 space-y-2 text-[0.8125rem] leading-[1.6]">
-                <div className="text-xs font-bold tracking-[-0.01em] ui-ink-muted">
-                  수정 공지 변경점
-                </div>
-                {patch.diff_from_prev.map((d, idx) => {
-                  const meta = resolveDiffMeta(d, fallbackYear);
-                  const kindTone =
-                    meta.kind === "added"
-                      ? "text-emerald-700 dark:text-emerald-300"
-                      : "text-amber-700 dark:text-amber-300";
-                  return (
-                    <div
-                      key={idx}
-                      className="flex flex-wrap items-center gap-x-1.5 gap-y-1 ui-ink-sub ko-wrap"
-                    >
-                      <span
-                        className={`inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--pill-bg)] text-xs font-semibold tabular-nums ${kindTone}`}
-                      >
-                        {meta.dateShort ? `${meta.dateShort} ` : ""}
-                        {revisionKindLabel(meta.kind)}
-                      </span>
-                      <span className="inline-flex flex-wrap items-center gap-1">
-                        {d.categories.map((cat) => (
-                          <span
-                            key={cat}
-                            className="inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--pill-bg)] text-xs font-semibold text-[var(--accent)]"
-                          >
-                            {formatDiffCategoryLabel(cat)}
-                          </span>
-                        ))}
-                      </span>
-                      <span className="ui-ink font-medium">{d.summary}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </article>
-        )}
+              setHoveredItemId("__overview__");
+            } else {
+              setHoveredItemId(null);
+            }
+          }}
+          onOpen={() => {
+            hasInteractedRef.current = true;
+            setOverviewOpen(true);
+          }}
+        />
+      )}
 
       <section className="grid grid-cols-1 lg:grid-cols-2 items-stretch lg:auto-rows-fr gap-5">
         {filtered.length === 0 ? (

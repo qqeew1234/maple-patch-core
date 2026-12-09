@@ -304,9 +304,9 @@ const articleJsonLdJson = articleJsonLd
       aria-live="polite"
       class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50"
     >
-      <div class="ui-surface-strong px-4 py-2 rounded-full text-xs font-medium ui-ink flex items-center gap-3 whitespace-nowrap shadow-xl">
+      <div class="ui-surface-strong px-4 py-2 rounded-full text-xs font-medium ui-ink flex items-center gap-3 whitespace-nowrap shadow-xl max-w-[calc(100vw-2.5rem)] overflow-hidden">
         <span class="w-1.5 h-1.5 rounded-full bg-[var(--accent)] shrink-0"></span>
-        <span>새 업데이트가 있습니다</span>
+        <span class="min-w-0 truncate">새 업데이트가 있습니다</span>
         <button
           type="button"
           id="update-reload-btn"
@@ -330,9 +330,9 @@ const articleJsonLdJson = articleJsonLd
       id="toast"
       class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-200 opacity-0 translate-y-2"
     >
-      <div class="ui-surface-strong px-4 py-2 rounded-full text-xs font-medium ui-ink flex items-center gap-2 whitespace-nowrap">
+      <div class="ui-surface-strong px-4 py-2 rounded-full text-xs font-medium ui-ink flex items-center gap-2 whitespace-nowrap max-w-[calc(100vw-2.5rem)] overflow-hidden">
         <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
-        <span id="toast-message"></span>
+        <span id="toast-message" class="min-w-0 truncate"></span>
       </div>
     </div>
 

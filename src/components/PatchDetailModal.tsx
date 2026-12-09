@@ -7,6 +7,7 @@ import {
 } from "@/lib/labels";
 import {
   revisionKindLabel,
+  revisionToneClass,
   type ResolvedItemRevision,
 } from "@/lib/revisions";
 import type { PatchItem } from "@/lib/schema";
@@ -40,11 +41,7 @@ export function buildPatchDetailSlide(
         ))}
         {effectiveRevision && (
           <span
-            className={`text-xs font-semibold tabular-nums ${
-              effectiveRevision.kind === "added"
-                ? "text-emerald-700 dark:text-emerald-300"
-                : "text-amber-700 dark:text-amber-300"
-            }`}
+            className={`text-xs font-semibold tabular-nums ${revisionToneClass(effectiveRevision.kind)}`}
           >
             · {effectiveRevision.dateShort ? `${effectiveRevision.dateShort} ` : ""}
             {revisionKindLabel(effectiveRevision.kind)}

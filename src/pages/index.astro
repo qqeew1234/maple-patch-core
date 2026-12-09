@@ -6,18 +6,27 @@ import { resolvePatchUpdatedAt } from "@/lib/revisions";
 
 const patches = await patchRepository.listPatches();
 const latest = await patchRepository.getLatestPatch();
-
-if (!latest) {
-  throw new Error("등록된 패치 데이터가 없습니다. data/patches/index.json을 확인하세요.");
-}
 ---
 
-<BaseLayout
-  title={`멮패치핵심 · v${latest.version}`}
-  description={`메이플스토리 ${latest.publishedAt} 업데이트(v${latest.version}) 핵심 요약 — ${latest.tldr[0]}`}
-  patches={patches}
-  currentPatchId={latest.id}
-  updatedAt={resolvePatchUpdatedAt(latest)}
->
-  <AxiosPatchFeed client:load patch={latest} />
-</BaseLayout>
+{
+  latest ? (
+    <BaseLayout
+      title={`멮패치핵심 · v${latest.version}`}
+      description={`메이플스토리 ${latest.publishedAt} 업데이트(v${latest.version}) 핵심 요약 — ${latest.tldr[0]}`}
+      patches={patches}
+      currentPatchId={latest.id}
+      updatedAt={resolvePatchUpdatedAt(latest)}
+    >
+      <AxiosPatchFeed client:load patch={latest} />
+    </BaseLayout>
+  ) : (
+    <BaseLayout title="멮패치핵심" patches={patches} noindex>
+      <div class="mx-auto max-w-md py-20 text-center space-y-4">
+        <h1 class="text-xl font-bold ui-ink">아직 등록된 패치가 없습니다</h1>
+        <p class="text-sm ui-ink-sub">
+          패치 데이터가 수집되면 메인 페이지에 핵심 요약이 표시됩니다.
+        </p>
+      </div>
+    </BaseLayout>
+  )
+}
