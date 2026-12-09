@@ -10,6 +10,7 @@ interface Props {
   currentPatchId?: string;
   updatedAt?: string;
   noindex?: boolean;
+  ogType?: "article" | "website";
 }
 
 const {
@@ -19,6 +20,7 @@ const {
   currentPatchId,
   updatedAt,
   noindex = false,
+  ogType = "article",
 } = Astro.props;
 
 const currentPatch =
@@ -31,7 +33,7 @@ const canonicalUrl = new URL(
 
 const ogImageUrl = "https://maplepatch.yunyun.page/icon-192.png";
 const currentYear = new Date().getFullYear();
-const articleJsonLd = !noindex && currentPatch
+const articleJsonLd = !noindex && ogType === "article" && currentPatch
   ? {
       "@context": "https://schema.org",
       "@type": "Article",
@@ -55,6 +57,18 @@ const articleJsonLd = !noindex && currentPatch
 const articleJsonLdJson = articleJsonLd
   ? JSON.stringify(articleJsonLd).replace(/</g, "\\u003c")
   : null;
+const websiteJsonLd = !noindex && ogType === "website"
+  ? {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: "멮패치핵심",
+      url: new URL("/", Astro.site ?? "https://maplepatch.yunyun.page").toString(),
+      inLanguage: "ko-KR",
+    }
+  : null;
+const websiteJsonLdJson = websiteJsonLd
+  ? JSON.stringify(websiteJsonLd).replace(/</g, "\\u003c")
+  : null;
 ---
 
 <!doctype html>
@@ -76,14 +90,19 @@ const articleJsonLdJson = articleJsonLd
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:image" content={ogImageUrl} />
-    <meta property="og:type" content="article" />
+    <meta property="og:image:alt" content={title} />
+    <meta property="og:type" content={ogType} />
     <meta property="og:locale" content="ko_KR" />
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImageUrl} />
+    <meta name="twitter:image:alt" content={title} />
     {articleJsonLdJson && (
       <script type="application/ld+json" set:html={articleJsonLdJson} />
+    )}
+    {websiteJsonLdJson && (
+      <script type="application/ld+json" set:html={websiteJsonLdJson} />
     )}
     <link
       rel="preconnect"
@@ -221,6 +240,7 @@ const articleJsonLdJson = articleJsonLd
                 <button
                   type="button"
                   data-theme-mode="system"
+                  aria-pressed="true"
                   class="drawer-btn drawer-on"
                 >
                   시스템
@@ -228,6 +248,7 @@ const articleJsonLdJson = articleJsonLd
                 <button
                   type="button"
                   data-theme-mode="dark"
+                  aria-pressed="false"
                   class="drawer-btn drawer-off"
                 >
                   다크
@@ -235,6 +256,7 @@ const articleJsonLdJson = articleJsonLd
                 <button
                   type="button"
                   data-theme-mode="light"
+                  aria-pressed="false"
                   class="drawer-btn drawer-off"
                 >
                   화이트

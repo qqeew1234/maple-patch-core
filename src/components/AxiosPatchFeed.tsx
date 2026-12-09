@@ -296,6 +296,13 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
         }
       }}
     >
+      <noscript>
+        <p className="rounded-xl bg-[var(--bg-inset)] px-4 py-3 text-sm leading-[1.6] ui-ink-sub">
+          카테고리 필터와 상세 보기는 JavaScript가 필요합니다. 핵심 요약과 항목
+          목록은 위에서 그대로 읽을 수 있습니다.
+        </p>
+      </noscript>
+
       {/* Patch Header Strip (Axios Masthead Style) */}
       <section className="space-y-3 border-b ui-divider pb-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3 text-xs">

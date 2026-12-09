@@ -11,6 +11,7 @@ const latest = await patchRepository.getLatestPatch();
 {
   latest ? (
     <BaseLayout
+      ogType="website"
       title={`멮패치핵심 · v${latest.version}`}
       description={`메이플스토리 ${latest.publishedAt} 업데이트(v${latest.version}) 핵심 요약 — ${latest.tldr[0]}`}
       patches={patches}
@@ -20,7 +21,7 @@ const latest = await patchRepository.getLatestPatch();
       <AxiosPatchFeed client:load patch={latest} />
     </BaseLayout>
   ) : (
-    <BaseLayout title="멮패치핵심" patches={patches} noindex>
+    <BaseLayout title="멮패치핵심" patches={patches} noindex ogType="website">
       <div class="mx-auto max-w-md py-20 text-center space-y-4">
         <h1 class="text-xl font-bold ui-ink">아직 등록된 패치가 없습니다</h1>
         <p class="text-sm ui-ink-sub">
