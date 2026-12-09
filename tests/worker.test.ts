@@ -75,7 +75,9 @@ describe("Cloudflare Worker (/api/focus, /version.json, security headers)", () =
     );
 
     expect(res.status).toBe(200);
-    expect(res.headers.get("Cache-Control")).toBe("public, max-age=60");
+    expect(res.headers.get("Cache-Control")).toBe(
+      "public, max-age=60, stale-while-revalidate=120",
+    );
     expect(res.headers.get("Strict-Transport-Security")).toBe(
       "max-age=15552000; includeSubDomains",
     );
@@ -222,7 +224,8 @@ describe("Cloudflare Worker (/api/focus, /version.json, security headers)", () =
       env,
     );
     expect(methodRes.status).toBe(405);
-    expect(methodRes.headers.get("Allow")).toBe("GET, POST");
+    expect(methodRes.headers.get("Allow")).toBe("GET, HEAD, POST");
+    expect(await methodRes.json()).toEqual({ error: "method not allowed" });
 
     const verRes = await worker.fetch(
       new Request("https://maplepatch.yunyun.page/version.json"),
@@ -272,5 +275,64 @@ describe("Cloudflare Worker (/api/focus, /version.json, security headers)", () =
     expect(res.headers.get("Content-Security-Policy")).toBe(
       CONTENT_SECURITY_POLICY,
     );
+  });
+
+  it("answers HEAD /api/focus like GET without a body", async () => {
+    const { env } = createMockEnv({
+      getRows: [
+        { item_id: "item-1", total_focus_sec: 120, focus_views: 5 },
+      ],
+    });
+    const res = await worker.fetch(
+      new Request("https://maplepatch.yunyun.page/api/focus?patchId=1.2.421-live", {
+        method: "HEAD",
+      }),
+      env,
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toContain("max-age=60");
+    expect(await res.text()).toBe("");
+  });
+
+  it("returns JSON errors and rejects non-array items on POST", async () => {
+    const { env } = createMockEnv();
+
+    const forbidden = await worker.fetch(
+      new Request("https://maplepatch.yunyun.page/api/focus", {
+        method: "POST",
+        headers: { Origin: "https://evil.example" },
+        body: JSON.stringify({ patchId: "1.2.421-live", items: [] }),
+      }),
+      env,
+    );
+    expect(forbidden.status).toBe(403);
+    expect(await forbidden.json()).toEqual({ error: "forbidden" });
+
+    const badItems = await worker.fetch(
+      new Request("https://maplepatch.yunyun.page/api/focus", {
+        method: "POST",
+        headers: {
+          Origin: "https://maplepatch.yunyun.page",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ patchId: "1.2.421-live", items: "nope" }),
+      }),
+      env,
+    );
+    expect(badItems.status).toBe(400);
+    expect(await badItems.json()).toEqual({ error: "invalid items" });
+
+    const emptyItems = await worker.fetch(
+      new Request("https://maplepatch.yunyun.page/api/focus", {
+        method: "POST",
+        headers: {
+          Origin: "https://maplepatch.yunyun.page",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ patchId: "1.2.421-live", items: [] }),
+      }),
+      env,
+    );
+    expect(emptyItems.status).toBe(204);
   });
 });

@@ -1,4 +1,5 @@
 import { VIEWERSHIP_CONFIG } from "./algorithms/viewership";
+import { isSafeId } from "./lib/safeId";
 
 interface D1PreparedStatementLike {
   bind(...values: unknown[]): D1PreparedStatementLike;
@@ -15,7 +16,6 @@ interface Env {
   DB: D1DatabaseLike;
 }
 
-const SAFE_ID = /^[a-zA-Z0-9._-]{1,64}$/;
 const MIN_SEC = VIEWERSHIP_CONFIG.minFocusSeconds;
 const MAX_SEC = VIEWERSHIP_CONFIG.maxFocusSecondsPerSession;
 const MAX_ITEMS_PER_BEACON = VIEWERSHIP_CONFIG.maxItemsPerBeacon;
@@ -85,10 +85,21 @@ function withSecurityHeaders(response: Response): Response {
   });
 }
 
+function jsonError(
+  message: string,
+  status: number,
+  extraHeaders?: Record<string, string>,
+): Response {
+  return Response.json(
+    { error: message },
+    { status, headers: { ...extraHeaders } },
+  );
+}
+
 async function handleGetFocus(url: URL, env: Env): Promise<Response> {
   const patchId = url.searchParams.get("patchId") ?? "";
-  if (!SAFE_ID.test(patchId)) {
-    return Response.json({ error: "invalid patchId" }, { status: 400 });
+  if (!isSafeId(patchId)) {
+    return jsonError("invalid patchId", 400);
   }
 
   let results: FocusRow[] | undefined;
@@ -125,36 +136,36 @@ async function handleGetFocus(url: URL, env: Env): Promise<Response> {
     status: 200,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "public, max-age=60",
+      "Cache-Control": "public, max-age=60, stale-while-revalidate=120",
     },
   });
 }
 
 async function handlePostFocus(request: Request, env: Env): Promise<Response> {
   if (!isAllowedPostOrigin(request)) {
-    return new Response("Forbidden", { status: 403 });
+    return jsonError("forbidden", 403);
   }
 
   const contentLength = Number(request.headers.get("Content-Length") ?? "0");
   if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
-    return new Response("Payload Too Large", { status: 413 });
+    return jsonError("payload too large", 413);
   }
 
   const rawText = await request.text();
   const rawBytes = new TextEncoder().encode(rawText).byteLength;
   if (rawBytes > MAX_BODY_BYTES) {
-    return new Response("Payload Too Large", { status: 413 });
+    return jsonError("payload too large", 413);
   }
 
   let payload: unknown;
   try {
     payload = JSON.parse(rawText);
   } catch {
-    return new Response("invalid json", { status: 400 });
+    return jsonError("invalid json", 400);
   }
 
   if (!payload || typeof payload !== "object") {
-    return new Response("invalid payload", { status: 400 });
+    return jsonError("invalid payload", 400);
   }
 
   const { patchId, items } = payload as {
@@ -162,11 +173,14 @@ async function handlePostFocus(request: Request, env: Env): Promise<Response> {
     items?: unknown;
   };
 
-  if (typeof patchId !== "string" || !SAFE_ID.test(patchId)) {
-    return new Response("invalid patchId", { status: 400 });
+  if (typeof patchId !== "string" || !isSafeId(patchId)) {
+    return jsonError("invalid patchId", 400);
   }
 
-  if (!Array.isArray(items) || items.length === 0) {
+  if (!Array.isArray(items)) {
+    return jsonError("invalid items", 400);
+  }
+  if (items.length === 0) {
     return new Response(null, { status: 204 });
   }
 
@@ -184,7 +198,7 @@ async function handlePostFocus(request: Request, env: Env): Promise<Response> {
   for (const entry of items.slice(0, MAX_ITEMS_PER_BEACON)) {
     if (!entry || typeof entry !== "object") continue;
     const { id, sec } = entry as { id?: unknown; sec?: unknown };
-    if (typeof id !== "string" || !SAFE_ID.test(id)) continue;
+    if (typeof id !== "string" || !isSafeId(id)) continue;
     if (seenIds.has(id)) continue;
     seenIds.add(id);
     const rounded = Math.round(Number(sec));
@@ -198,7 +212,7 @@ async function handlePostFocus(request: Request, env: Env): Promise<Response> {
       await env.DB.batch(batch);
     } catch (err) {
       console.error("[worker] D1 POST /api/focus failed:", err);
-      return new Response("Service Unavailable", { status: 503 });
+      return jsonError("service unavailable", 503);
     }
   }
 
@@ -210,17 +224,20 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === "/api/focus") {
-      if (request.method === "GET") {
-        return withSecurityHeaders(await handleGetFocus(url, env));
+      if (request.method === "GET" || request.method === "HEAD") {
+        const res = await handleGetFocus(url, env);
+        // HEAD는 본문 없이 GET과 동일한 상태·헤더를 반환합니다.
+        return withSecurityHeaders(
+          request.method === "HEAD"
+            ? new Response(null, { status: res.status, headers: res.headers })
+            : res,
+        );
       }
       if (request.method === "POST") {
         return withSecurityHeaders(await handlePostFocus(request, env));
       }
       return withSecurityHeaders(
-        new Response("Method Not Allowed", {
-          status: 405,
-          headers: { Allow: "GET, POST" },
-        }),
+        jsonError("method not allowed", 405, { Allow: "GET, HEAD, POST" }),
       );
     }
 

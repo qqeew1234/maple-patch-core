@@ -43,7 +43,7 @@ function devFocusApiProxy() {
 
         if (req.method !== "GET" && req.method !== "HEAD") {
           res.statusCode = 405;
-          res.setHeader("Allow", "GET, POST");
+          res.setHeader("Allow", "GET, HEAD, POST");
           res.end("Method Not Allowed");
           return;
         }
