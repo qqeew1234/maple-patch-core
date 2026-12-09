@@ -1,5 +1,7 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import worker from "@/worker";
+import worker, { CONTENT_SECURITY_POLICY } from "@/worker";
 
 function createMockEnv(options?: {
   getRows?: Array<{
@@ -232,6 +234,43 @@ describe("Cloudflare Worker (/api/focus, /version.json, security headers)", () =
     );
     expect(verRes.headers.get("Strict-Transport-Security")).toBe(
       "max-age=15552000; includeSubDomains",
+    );
+  });
+
+  it("serves a full CSP (not frame-ancestors only) synced with public/_headers", async () => {
+    const { env } = createMockEnv();
+    const res = await worker.fetch(
+      new Request("https://maplepatch.yunyun.page/"),
+      env,
+    );
+    const csp = res.headers.get("Content-Security-Policy");
+    expect(csp).toBe(CONTENT_SECURITY_POLICY);
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).toContain("object-src 'none'");
+    expect(csp).toContain("connect-src 'self'");
+    expect(csp).toContain("frame-ancestors 'self'");
+
+    const headersFile = await readFile(
+      path.resolve(process.cwd(), "public/_headers"),
+      "utf-8",
+    );
+    expect(headersFile).toContain(
+      `Content-Security-Policy: ${CONTENT_SECURITY_POLICY}`,
+    );
+  });
+
+  it("caches hashed /_astro/ assets immutably for one year", async () => {
+    const { env } = createMockEnv();
+    const res = await worker.fetch(
+      new Request("https://maplepatch.yunyun.page/_astro/client.abc123.js"),
+      env,
+    );
+    expect(res.headers.get("Cache-Control")).toBe(
+      "public, max-age=31536000, immutable",
+    );
+    expect(res.headers.get("Content-Security-Policy")).toBe(
+      CONTENT_SECURITY_POLICY,
     );
   });
 });

@@ -4,6 +4,7 @@ node_modules/
 # Build & Astro
 dist/
 .astro/
+coverage/
 
 # Cloudflare Wrangler
 .wrangler/

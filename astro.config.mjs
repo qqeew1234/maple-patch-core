@@ -3,8 +3,25 @@ import react from "@astrojs/react";
 import sitemap from "@astrojs/sitemap";
 import tailwindcss from "@tailwindcss/vite";
 
-const PROD_FOCUS_ORIGIN =
-  process.env.DEV_FOCUS_API_ORIGIN || "https://maplepatch.yunyun.page";
+const DEFAULT_FOCUS_ORIGIN = "https://maplepatch.yunyun.page";
+
+/** DEV_FOCUS_API_ORIGIN은 https(또는 localhost http) origin만 허용합니다. */
+function resolveFocusOrigin(raw) {
+  try {
+    const url = new URL(raw || DEFAULT_FOCUS_ORIGIN);
+    const isLocalHttp =
+      url.protocol === "http:" &&
+      (url.hostname === "localhost" || url.hostname === "127.0.0.1");
+    if (url.protocol === "https:" || isLocalHttp) {
+      return url.origin;
+    }
+  } catch {
+    // 잘못된 형식이면 기본값 사용
+  }
+  return DEFAULT_FOCUS_ORIGIN;
+}
+
+const PROD_FOCUS_ORIGIN = resolveFocusOrigin(process.env.DEV_FOCUS_API_ORIGIN);
 
 /** @returns {import("vite").Plugin} */
 function devFocusApiProxy() {
