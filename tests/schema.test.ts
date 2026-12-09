@@ -1,5 +1,9 @@
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { FilePatchRepository } from "@/lib/repository";
+import { PatchSummarySchema } from "@/lib/schema";
 import { validateAndNormalizePatch } from "@/pipeline/validator";
 
 describe("PatchRepository & patch dataset integrity", () => {
@@ -57,5 +61,41 @@ describe("PatchRepository & patch dataset integrity", () => {
     expect(await repo.getPatchById("../../etc/passwd")).toBeNull();
     expect(await repo.getPatchById("1.2.421-live/../index")).toBeNull();
     expect(await repo.getPatchById("")).toBeNull();
+  });
+
+  it("rejects unsafe ids and malformed dates at the schema layer", async () => {
+    const repo = new FilePatchRepository();
+    const seed = await repo.getPatchById("1.2.421-live");
+    expect(seed).not.toBeNull();
+    const clone = structuredClone(seed!);
+
+    expect(() =>
+      PatchSummarySchema.parse({ ...clone, id: "../evil" }),
+    ).toThrow();
+    expect(() =>
+      PatchSummarySchema.parse({
+        ...clone,
+        items: [{ ...clone.items[0], id: "has space/slash" }],
+      }),
+    ).toThrow();
+    expect(() =>
+      PatchSummarySchema.parse({ ...clone, publishedAt: "2026-13-40" }),
+    ).toThrow();
+    expect(() =>
+      PatchSummarySchema.parse({ ...clone, publishedAt: "2026-1-1" }),
+    ).toThrow();
+  });
+
+  it("returns null for missing files but throws on corrupt patch JSON", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "maple-patch-"));
+    const repo = new FilePatchRepository(dir);
+    expect(await repo.getPatchById("missing-1")).toBeNull();
+
+    await writeFile(
+      path.join(dir, "broken-1.json"),
+      JSON.stringify({ id: "broken-1", nope: true }),
+      "utf-8",
+    );
+    await expect(repo.getPatchById("broken-1")).rejects.toThrow();
   });
 });

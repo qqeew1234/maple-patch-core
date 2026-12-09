@@ -1,5 +1,13 @@
-import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import {
+  appendFile,
+  mkdir,
+  readFile,
+  rename,
+  writeFile,
+} from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { ISO_DATE_RE, VERSION_RE, isSafeId } from "@/lib/safeId";
 import {
   fetchLivePatchNoticeWithFallback,
   fetchPatchNotice,
@@ -25,7 +33,7 @@ interface CliArgs {
   dryRun: boolean;
 }
 
-function parseArgs(argv: string[]): CliArgs {
+export function parseArgs(argv: string[]): CliArgs {
   const map = new Map<string, string | boolean>();
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -60,13 +68,28 @@ function parseArgs(argv: string[]): CliArgs {
   }
 
   const dateExplicit = typeof map.get("date") === "string";
+  const prev =
+    typeof map.get("prev") === "string" ? String(map.get("prev")) : undefined;
+
+  // 경로 조작·깨진 데이터 방지: 버전/이전 패치 ID/날짜 형식을 조기 검증합니다.
+  if (version !== undefined && !VERSION_RE.test(version)) {
+    throw new Error(`--version 형식이 올바르지 않습니다: ${JSON.stringify(version)}`);
+  }
+  if (prev !== undefined && !isSafeId(prev)) {
+    throw new Error(`--prev 패치 ID 형식이 올바르지 않습니다: ${JSON.stringify(prev)}`);
+  }
+  if (dateExplicit && !ISO_DATE_RE.test(String(map.get("date")))) {
+    throw new Error(
+      `--date는 YYYY-MM-DD 형식이어야 합니다: ${JSON.stringify(String(map.get("date")))}`,
+    );
+  }
 
   return {
     url: typeof map.get("url") === "string" ? String(map.get("url")) : undefined,
     file: typeof map.get("file") === "string" ? String(map.get("file")) : undefined,
     version,
     server,
-    prev: typeof map.get("prev") === "string" ? String(map.get("prev")) : undefined,
+    prev,
     publishedAt: dateExplicit
       ? String(map.get("date"))
       : new Date().toISOString().slice(0, 10),
@@ -89,6 +112,16 @@ async function readIfExists(filePath: string): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+/** 임시 파일에 쓴 뒤 rename해 중간에 깨진 JSON이 남지 않게 합니다. */
+async function writeFileAtomic(
+  targetPath: string,
+  content: string,
+): Promise<void> {
+  const tmpPath = `${targetPath}.tmp-${process.pid}`;
+  await writeFile(tmpPath, content, "utf-8");
+  await rename(tmpPath, targetPath);
 }
 
 async function appendStepSummary(markdown: string): Promise<void> {
@@ -221,8 +254,11 @@ async function main() {
   };
 
   if (args.dryRun) {
-    await writeFile(rawPath, fetched.bodyText, "utf-8");
-    await writeFile(metaPath, JSON.stringify(metaPayload, null, 2), "utf-8");
+    await writeFileAtomic(rawPath, fetched.bodyText);
+    await writeFileAtomic(
+      metaPath,
+      JSON.stringify(metaPayload, null, 2),
+    );
     console.log(`[ingest] --dry-run 완료. 원문 스냅샷 저장됨: ${rawPath}`);
     await appendStepSummary(
       formatSummaryTable([
@@ -273,20 +309,14 @@ async function main() {
     }
   }
 
-  // Persist raw snapshot & metadata only after LLM analysis succeeds
-  await writeFile(rawPath, fetched.bodyText, "utf-8");
-  await writeFile(
-    metaPath,
-    JSON.stringify({ ...metaPayload, llm }, null, 2),
-    "utf-8",
-  );
-
   for (const note of notes) {
     console.log(`  ${note}`);
   }
 
+  // 패치 JSON과 인덱스를 먼저 기록하고, 원본 해시 메타는 마지막에 기록합니다.
+  // (중간 중단 시 재실행이 "변경 없음"으로 오판해 낡은 패치를 남기지 않기 위함)
   const outPath = path.join(patchesDir, `${patch.id}.json`);
-  await writeFile(outPath, JSON.stringify(patch, null, 2), "utf-8");
+  await writeFileAtomic(outPath, JSON.stringify(patch, null, 2));
 
   const indexPath = path.join(patchesDir, "index.json");
   const indexRaw = await readIfExists(indexPath);
@@ -309,7 +339,14 @@ async function main() {
     ...existingIndex.filter((entry) => entry.id !== patch.id),
   ].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
 
-  await writeFile(indexPath, JSON.stringify(merged, null, 2), "utf-8");
+  await writeFileAtomic(indexPath, JSON.stringify(merged, null, 2));
+
+  await writeFileAtomic(rawPath, fetched.bodyText);
+  await writeFileAtomic(
+    metaPath,
+    JSON.stringify({ ...metaPayload, llm }, null, 2),
+  );
+
   console.log(`[ingest] 완료! 저장됨: ${outPath} (총 ${patch.items.length}개 항목)`);
 
   const statusLabel = existingMetaRaw
@@ -344,14 +381,21 @@ async function main() {
   );
 }
 
-main().catch(async (err) => {
-  const message = err instanceof Error ? err.message : String(err);
-  console.error("[ingest] 오류:", err);
-  await appendStepSummary(
-    formatSummaryTable([
-      ["상태", "❌ 실패"],
-      ["오류 내용", message],
-    ]),
-  );
-  process.exit(1);
-});
+// 직접 실행(tsx scripts/ingest.ts)일 때만 main을 실행합니다 (테스트 import 대응).
+const isDirectRun =
+  process.argv[1] !== undefined &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isDirectRun) {
+  main().catch(async (err) => {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error("[ingest] 오류:", err);
+    await appendStepSummary(
+      formatSummaryTable([
+        ["상태", "❌ 실패"],
+        ["오류 내용", message],
+      ]),
+    );
+    process.exit(1);
+  });
+}

@@ -406,4 +406,49 @@ describe("validateAndNormalizePatch", () => {
     expect(cosmo.changeType).toBe("modified");
     expect(cosmo.diff_from_prev).toContain("코스모 확성기");
   });
+
+  it("sanitizes unsafe LLM item ids and pads diff updatedAt dates", () => {
+    const { patch } = validateAndNormalizePatch({
+      ...basePatch,
+      diff_from_prev: [
+        {
+          categories: ["qol"],
+          summary: "편의성 수정",
+          detail: "상세",
+          severity: "minor" as const,
+          updatedAt: "2026-12-3",
+        },
+      ],
+      items: [
+        {
+          id: "Bad Item ID/with slash",
+          baseScore: 50,
+          categories: ["qol"] as const,
+          title: "아이템",
+          summary: "요약",
+          details: [],
+          persona_impacts: [],
+          warnings: [],
+          diff_from_prev: null,
+        },
+        {
+          id: "스킬 변경 안내",
+          baseScore: 50,
+          categories: ["qol"] as const,
+          title: "아이템2",
+          summary: "요약2",
+          details: [],
+          persona_impacts: [],
+          warnings: [],
+          diff_from_prev: null,
+        },
+      ],
+    });
+
+    expect(patch.items.map((i) => i.id)).toEqual([
+      "Bad-Item-ID-with-slash",
+      "item",
+    ]);
+    expect(patch.diff_from_prev[0].updatedAt).toBe("2026-12-03");
+  });
 });

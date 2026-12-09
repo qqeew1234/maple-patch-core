@@ -1,4 +1,8 @@
 import { z } from "zod";
+import { ISO_DATE_RE, SAFE_ID_RE, VERSION_RE } from "./safeId";
+
+const SafeIdSchema = z.string().regex(SAFE_ID_RE, "invalid safe id");
+const SafeDateSchema = z.string().regex(ISO_DATE_RE, "invalid YYYY-MM-DD date");
 
 export const PersonaGroupSchema = z.enum([
   "all",
@@ -71,11 +75,11 @@ export const DiffEntrySchema = z.object({
   detail: z.string(),
   severity: z.enum(["critical", "major", "minor"]),
   changeType: RevisionKindSchema.optional(),
-  updatedAt: z.string().optional(),
+  updatedAt: SafeDateSchema.optional(),
 });
 
 export const PatchItemSchema = z.object({
-  id: z.string(),
+  id: SafeIdSchema,
   baseScore: z.number().min(0).max(100).default(50),
   metrics: FocusMetricsSchema.default({ focusSeconds: 0, focusViews: 0 }),
   categories: z.array(CategorySchema).min(1),
@@ -93,28 +97,28 @@ export const PatchItemSchema = z.object({
 });
 
 export const PatchSummarySchema = z.object({
-  id: z.string(),
-  version: z.string(),
+  id: SafeIdSchema,
+  version: z.string().regex(VERSION_RE, "invalid version"),
   server: z.enum(["live", "test"]),
   title: z.string(),
-  publishedAt: z.string(),
-  updatedAt: z.string(),
+  publishedAt: SafeDateSchema,
+  updatedAt: SafeDateSchema,
   sourceUrl: z
     .string()
     .refine((v) => /^https?:\/\//i.test(v), "http/https URL only"),
-  previousVersionId: z.string().nullable(),
+  previousVersionId: SafeIdSchema.nullable(),
   tldr: z.tuple([z.string(), z.string(), z.string()]),
   diff_from_prev: z.array(DiffEntrySchema),
   items: z.array(PatchItemSchema),
 });
 
 export const PatchIndexEntrySchema = z.object({
-  id: z.string(),
-  version: z.string(),
+  id: SafeIdSchema,
+  version: z.string().regex(VERSION_RE, "invalid version"),
   server: z.enum(["live", "test"]),
   title: z.string(),
-  publishedAt: z.string(),
-  updatedAt: z.string(),
+  publishedAt: SafeDateSchema,
+  updatedAt: SafeDateSchema,
   totalItems: z.number().int().nonnegative(),
 });
 

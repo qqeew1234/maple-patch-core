@@ -10,6 +10,7 @@ import {
   inferRevisionKind,
   resolveDiffMeta,
 } from "@/lib/revisions";
+import { sanitizeSafeId } from "@/lib/safeId";
 import {
   PatchSummarySchema,
   type Category,
@@ -250,7 +251,14 @@ function preNormalizeRawPatch(raw: unknown, notes: string[]): unknown {
       ) {
         delete nextDiff.updatedAt;
       } else {
-        nextDiff.updatedAt = nextDiff.updatedAt.trim();
+        // "2026-12-3" 같은 비패딩 날짜를 YYYY-MM-DD로 보정하고, 형식이 아니면 삭제
+        const trimmed = nextDiff.updatedAt.trim();
+        const parts = trimmed.match(/^(20\d{2})-(\d{1,2})-(\d{1,2})$/);
+        if (parts) {
+          nextDiff.updatedAt = `${parts[1]}-${parts[2].padStart(2, "0")}-${parts[3].padStart(2, "0")}`;
+        } else {
+          delete nextDiff.updatedAt;
+        }
       }
       return nextDiff;
     });
@@ -263,6 +271,17 @@ function preNormalizeRawPatch(raw: unknown, notes: string[]): unknown {
         return entry;
       }
       const item = { ...(entry as Record<string, unknown>) };
+
+      // id를 SAFE_ID 형식으로 보정 (공백·슬래시·한글 등 LLM 자유 형식 대응)
+      if (typeof item.id === "string") {
+        const sanitizedId = sanitizeSafeId(item.id, "item");
+        if (sanitizedId !== item.id) {
+          notes.push(
+            `[항목 ID 형식 보정] ${JSON.stringify(item.id)} → ${JSON.stringify(sanitizedId)}`,
+          );
+          item.id = sanitizedId;
+        }
+      }
       const itemId = typeof item.id === "string" ? item.id : "unknown";
 
       // categories 한글/별칭 정규화
