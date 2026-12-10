@@ -275,7 +275,9 @@ async function main() {
     return;
   }
 
-  console.log(`[ingest] OpenRouter 우선순위 무료 모델 폴백 체인 분석 요청 중...`);
+  console.log(
+    `[ingest] LLM 분석 요청 중... (provider=${process.env.LLM_PROVIDER?.trim().toLowerCase() || "gemini"})`,
+  );
   const { patch, notes, llm } = await analyzePatch({
     rawText: fetched.bodyText,
     version,
@@ -295,7 +297,7 @@ async function main() {
       ? `, attempted=${llm.attemptedModels.join("->")}`
       : "";
   console.log(
-    `[ingest] LLM 완료: provider=${llm.provider ?? "openrouter"}, requested=${llm.requestedModel}${attemptedSuffix}, modelVersion=${llm.modelVersion ?? "unknown"}, tier=${llm.tier} (${llm.routingReason}), tokens=${llm.usage.totalTokenCount ?? "?"} (in=${llm.usage.promptTokenCount ?? "?"}, out=${llm.usage.candidatesTokenCount ?? "?"}, thought=${llm.usage.thoughtsTokenCount ?? "?"})`,
+    `[ingest] LLM 완료: provider=${llm.provider ?? "gemini"}, requested=${llm.requestedModel}${attemptedSuffix}, modelVersion=${llm.modelVersion ?? "unknown"}, tier=${llm.tier} (${llm.routingReason}), tokens=${llm.usage.totalTokenCount ?? "?"} (in=${llm.usage.promptTokenCount ?? "?"}, out=${llm.usage.candidatesTokenCount ?? "?"}, thought=${llm.usage.thoughtsTokenCount ?? "?"})`,
   );
   if (llm.refinement?.enabled) {
     if (llm.refinement.applied) {
@@ -372,7 +374,7 @@ async function main() {
       ["원문 링크", fetched.sourceUrl],
       [
         "사용 모델",
-        `\`${llm.provider ?? "openrouter"}\` / \`${llm.requestedModel}\` (응답: \`${llm.modelVersion ?? "unknown"}\`, \`${llm.tier}\` — ${llm.routingReason})`,
+        `\`${llm.provider ?? "gemini"}\` / \`${llm.requestedModel}\` (응답: \`${llm.modelVersion ?? "unknown"}\`, \`${llm.tier}\` — ${llm.routingReason})`,
       ],
       ["토큰 사용량", tokenSummary],
       ["2차 AI 보정", refinementSummary],

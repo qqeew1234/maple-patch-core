@@ -34,8 +34,8 @@ npx wrangler d1 execute maple-patch-core-db --remote --file=./migrations/0001_cr
 
 - **본섭(`--server live`)**: `NEXON_OPEN_API_KEY`가 설정되어 있으면 Nexon Open API(`/maplestory/v1/notice-update`)를 우선 사용하고, API 키가 없거나 API 요청에 실패하면 자동으로 공식 홈페이지 HTML 크롤링으로 폴백합니다. (`--crawl`로 크롤링 강제 가능)
 - **테섭(`--server test`)**: Nexon Open API에서 테스트월드 공지를 제공하지 않으므로 기존대로 공식 테스트월드 URL 직접 크롤링을 사용합니다.
-- **OpenRouter 무료 모델 자동 라우팅 (활성)**: 기본 `openrouter/free` 무료 모델 전용 오토라우터와 `provider.max_price: { prompt: 0, completion: 0 }` 가드를 사용해 비용 `$0`인 무료 모델만 호출합니다. (`OPENROUTER_FREE_ONLY=true` 기본 적용, `--model <모델명:free>`로 무료 모델 직접 지정 가능)
-- **기존 Gemini 호출 로직 (비활성화 보존)**: 기존 `analyzePatchWithGemini` / `selectGeminiModel` 로직은 삭제하지 않고 비활성화 상태로 보존되어 있으며, 필요 시 `LLM_PROVIDER=gemini` 및 `ENABLE_GEMINI_ANALYZER=true`로 재활성화할 수 있습니다.
+- **Gemini 모델 체인 + 일일 할당량 폴백 (활성, 무료 티어)**: 대형 공지·diff는 `gemini-4-hydrogen → gemini-3.8-flash → gemini-3.6-flash → gemini-3.5-flash-lite`, 소형 공지는 `gemini-3.6-flash → gemini-3.5-flash-lite` 체인으로 진입합니다. `quota_exceeded`(일일 할당량 소진) 시 대기 없이 다음 모델로 넘어가고, `rate_limit_exceeded`/`too_many_requests`(분당 제한)는 지수 백오프 후 같은 모델을 재시도합니다. 2차 보정(Pass2)도 본분석 승자 모델부터 같은 체인으로 수행합니다. (`--model <모델명>`으로 1순위 모델 직접 지정 가능)
+- **OpenRouter 호출 로직 (롤백용 보존)**: 기존 OpenRouter 무료 폴백 체인 로직은 삭제하지 않고 보존되어 있으며, 필요 시 `LLM_PROVIDER=openrouter`로 즉시 복귀할 수 있습니다.
 
 ```bash
 # 본섭 최신 업데이트 자동 수집 (버전·날짜 자동 추출)
@@ -59,5 +59,5 @@ npm run ingest -- --url https://maplestory.nexon.com/news/update/816 --version 1
 - `Sync MapleStory Patch Notes`([.github/workflows/sync-patches.yml](.github/workflows/sync-patches.yml)) 워크플로우가 매시간 정각(`0 * * * *`) 또는 수동 실행 시 본섭 최신 공지를 자동 체크하며, 새 패치가 커밋·푸시되면 자동으로 `deploy.yml`까지 이어서 실행됩니다.
 - **GitHub 저장소 Secrets 설정**:
   - 배포용: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`
-  - 수집/분석용: `OPENROUTER_API_KEY`, `NEXON_OPEN_API_KEY` *(미등록·실패 시 HTML 크롤링 자동 폴백; 기존 `GEMINI_API_KEY`는 비활성화 상태로 보존)*
+  - 수집/분석용: `GEMINI_API_KEY`, `NEXON_OPEN_API_KEY` *(미등록·실패 시 HTML 크롤링 자동 폴백; `OPENROUTER_API_KEY`는 롤백용으로 보존)*
 - 중복 배포를 방지하려면 Cloudflare 대시보드(`maple-patch-core` → `Settings` → `Builds`)의 기존 Git 연동(Workers Builds)은 연결 해제해 두세요.

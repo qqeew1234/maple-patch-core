@@ -604,3 +604,46 @@ export const PATCH_REFINEMENT_JSON_SCHEMA: Record<string, unknown> = {
     },
   },
 };
+
+export const PATCH_REFINEMENT_RESPONSE_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  required: ["refinements"],
+  properties: {
+    refinements: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        required: [
+          "id",
+          "categories",
+          "baseScore",
+          "warnings",
+          "changeType",
+          "diff_from_prev",
+        ],
+        properties: {
+          id: { type: Type.STRING },
+          categories: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.STRING,
+              enum: CATEGORY_ENUM,
+            },
+            minItems: "1",
+          },
+          baseScore: { type: Type.NUMBER },
+          warnings: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+          },
+          changeType: {
+            type: Type.STRING,
+            enum: ["added", "modified"],
+            nullable: true,
+          },
+          diff_from_prev: { type: Type.STRING, nullable: true },
+        },
+      },
+    },
+  },
+};

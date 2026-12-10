@@ -1,6 +1,7 @@
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, type Schema } from "@google/genai";
 import {
   PATCH_REFINEMENT_JSON_SCHEMA,
+  PATCH_REFINEMENT_RESPONSE_SCHEMA,
   PATCH_SUMMARY_JSON_SCHEMA,
   PATCH_SUMMARY_RESPONSE_SCHEMA,
   REFINEMENT_SYSTEM_PROMPT,
@@ -13,8 +14,7 @@ import type { PatchSummary } from "@/lib/schema";
 
 export type LlmProvider = "openrouter" | "gemini";
 
-export const DEFAULT_LLM_PROVIDER: LlmProvider = "openrouter";
-export const GEMINI_ANALYZER_DISABLED = true;
+export const DEFAULT_LLM_PROVIDER: LlmProvider = "gemini";
 
 export const OPENROUTER_API_URL =
   "https://openrouter.ai/api/v1/chat/completions";
@@ -45,9 +45,24 @@ export const DEFAULT_OPENROUTER_REFINEMENT_MAX_ATTEMPTS =
 export const DEFAULT_OPENROUTER_REFINEMENT_TIMEOUT_MS = 300_000;
 export const DEFAULT_OPENROUTER_TOTAL_BUDGET_MS = 1_200_000;
 
-export const DEFAULT_MAIN_MODEL = "gemini-3.8-flash";
+export const DEFAULT_MAIN_MODEL = "gemini-4-hydrogen";
+export const DEFAULT_GEMINI_FALLBACK_MODELS = [
+  "gemini-3.8-flash",
+  "gemini-3.6-flash",
+] as const;
 export const DEFAULT_LITE_MODEL = "gemini-3.5-flash-lite";
 export const DEFAULT_SHORT_NOTICE_MAX_CHARS = 12_000;
+export const DEFAULT_GEMINI_REQUEST_TIMEOUT_MS = 600_000;
+export const DEFAULT_GEMINI_REFINEMENT_TIMEOUT_MS = 300_000;
+export const DEFAULT_GEMINI_TOTAL_BUDGET_MS = 1_200_000;
+export const DEFAULT_GEMINI_RETRY_DELAY_MS = 3_000;
+export const DEFAULT_GEMINI_BURST_BASE_DELAY_MS = 15_000;
+export const DEFAULT_GEMINI_MAX_BURST_RETRIES = 2;
+export const DEFAULT_GEMINI_TRANSIENT_ATTEMPTS_PER_MODEL = 2;
+export const DEFAULT_GEMINI_FLASH_MIN_REQUEST_INTERVAL_MS = 13_000;
+export const DEFAULT_GEMINI_LITE_MIN_REQUEST_INTERVAL_MS = 4_000;
+export const DEFAULT_GEMINI_PASS1_MAX_OUTPUT_TOKENS = 32_768;
+export const DEFAULT_GEMINI_REFINEMENT_MAX_OUTPUT_TOKENS = 16_384;
 
 export type ModelSelectionTier = "main" | "lite" | "override" | "free-auto";
 
@@ -72,6 +87,7 @@ export interface LlmRefinementMeta {
   applied: boolean;
   requestedModel: string;
   attemptedModels?: string[];
+  quotaExhaustedModels?: string[];
   modelVersion: string | null;
   upstreamProvider?: string | null;
   cost?: number | null;
@@ -84,6 +100,7 @@ export interface LlmExecutionMeta {
   provider?: LlmProvider;
   requestedModel: string;
   attemptedModels?: string[];
+  quotaExhaustedModels?: string[];
   modelVersion: string | null;
   upstreamProvider?: string | null;
   cost?: number | null;
@@ -105,20 +122,72 @@ export interface SelectGeminiModelOptions {
   modelOverride?: string;
   mainModel?: string;
   liteModel?: string;
+  fallbackModels?: string[];
   shortNoticeMaxChars?: number;
   env?: Record<string, string | undefined>;
 }
 
-export function selectGeminiModel(
+interface GeminiModelConfig {
+  mainModel: string;
+  liteModel: string;
+  fallbackModels: string[];
+  fullChain: string[];
+}
+
+function dedupePreserveOrder(models: string[]): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const raw of models) {
+    const m = raw.trim();
+    if (!m || seen.has(m)) continue;
+    seen.add(m);
+    result.push(m);
+  }
+  return result;
+}
+
+function moveModelLast(models: string[], model: string): string[] {
+  if (models.length <= 1 || !models.includes(model)) return models;
+  return [...models.filter((m) => m !== model), model];
+}
+
+function resolveGeminiModelConfig(
   options: SelectGeminiModelOptions,
-): ModelSelectionResult {
-  const env = options.env ?? process.env;
+  env: Record<string, string | undefined>,
+): GeminiModelConfig {
   const mainModel =
     (options.mainModel ?? env.GEMINI_MODEL ?? DEFAULT_MAIN_MODEL).trim() ||
     DEFAULT_MAIN_MODEL;
   const liteModel =
     (options.liteModel ?? env.GEMINI_LITE_MODEL ?? DEFAULT_LITE_MODEL).trim() ||
     DEFAULT_LITE_MODEL;
+
+  let fallbackModels: string[];
+  if (options.fallbackModels) {
+    fallbackModels = dedupePreserveOrder(options.fallbackModels);
+  } else if (env.GEMINI_FALLBACK_MODELS?.trim()) {
+    fallbackModels = dedupePreserveOrder(
+      env.GEMINI_FALLBACK_MODELS.split(",").map((m) => m.trim()).filter(Boolean),
+    );
+  } else {
+    fallbackModels = [...DEFAULT_GEMINI_FALLBACK_MODELS];
+  }
+
+  const fullChain = dedupePreserveOrder([
+    mainModel,
+    ...fallbackModels,
+    liteModel,
+  ]);
+
+  return { mainModel, liteModel, fallbackModels, fullChain };
+}
+
+export function selectGeminiModel(
+  options: SelectGeminiModelOptions,
+): ModelSelectionResult {
+  const env = options.env ?? process.env;
+  const { mainModel, liteModel, fallbackModels, fullChain } =
+    resolveGeminiModelConfig(options, env);
 
   const envThresholdRaw = env.GEMINI_SHORT_NOTICE_MAX_CHARS;
   const parsedThreshold =
@@ -134,8 +203,17 @@ export function selectGeminiModel(
   const charCount = options.rawText.trim().length;
 
   if (options.modelOverride?.trim()) {
+    const override = options.modelOverride.trim();
+    let models = dedupePreserveOrder([
+      override,
+      ...fullChain.filter((m) => m !== override),
+    ]);
+    if (override !== liteModel) {
+      models = moveModelLast(models, liteModel);
+    }
     return {
-      model: options.modelOverride.trim(),
+      model: override,
+      models,
       tier: "override",
       reason: "CLI/옵션으로 모델 직접 지정",
       charCount,
@@ -146,6 +224,7 @@ export function selectGeminiModel(
   if (options.prevRawText && options.prevRawText.trim().length > 0) {
     return {
       model: mainModel,
+      models: fullChain,
       tier: "main",
       reason: "이전 버전 Diff 비교 포함",
       charCount,
@@ -154,10 +233,16 @@ export function selectGeminiModel(
   }
 
   if (charCount <= threshold) {
+    const entryModel = fallbackModels[fallbackModels.length - 1] ?? mainModel;
+    const models =
+      entryModel === liteModel
+        ? dedupePreserveOrder([liteModel, mainModel, ...fallbackModels])
+        : dedupePreserveOrder([entryModel, liteModel]);
     return {
-      model: liteModel,
+      model: entryModel,
+      models,
       tier: "lite",
-      reason: `짧은 공지 (${charCount.toLocaleString("en-US")}자 <= ${threshold.toLocaleString("en-US")}자)`,
+      reason: `짧은 공지 (${charCount.toLocaleString("en-US")}자 <= ${threshold.toLocaleString("en-US")}자) — Flash 하위 진입, ${liteModel} 최종 폴백`,
       charCount,
       threshold,
     };
@@ -165,8 +250,9 @@ export function selectGeminiModel(
 
   return {
     model: mainModel,
+    models: fullChain,
     tier: "main",
-    reason: `일반/대형 공지 (${charCount.toLocaleString("en-US")}자 > ${threshold.toLocaleString("en-US")}자)`,
+    reason: `일반/대형 공지 (${charCount.toLocaleString("en-US")}자 > ${threshold.toLocaleString("en-US")}자) — 일일 한도 소진 시 체인 폴백, ${liteModel} 최종 폴백`,
     charCount,
     threshold,
   };
@@ -313,8 +399,9 @@ export interface AnalyzePatchOptions {
   models?: string[];
   provider?: LlmProvider;
   freeOnly?: boolean;
-  enableDisabledGemini?: boolean;
   fetchImpl?: typeof fetch;
+  geminiGenerateImpl?: GeminiGenerateImpl;
+  geminiFallbackModels?: string[];
   maxAttempts?: number;
   attemptsPerModel?: number;
   retryDelayMs?: number;
@@ -1310,6 +1397,70 @@ async function executeOpenRouterJsonRequest(params: {
   );
 }
 
+function applyRefinementEntries(
+  basePatch: PatchSummary,
+  refinements: unknown[],
+): { patch: PatchSummary; refinedItemCount: number; notes: string[] } {
+  const refinementById = new Map<string, RawRefinementEntry>();
+  for (const entry of refinements) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const rec = entry as RawRefinementEntry;
+    if (typeof rec.id === "string" && rec.id.trim()) {
+      refinementById.set(rec.id.trim(), rec);
+    }
+  }
+
+  let refinedItemCount = 0;
+  const mergedItems = basePatch.items.map((item) => {
+    const ref = refinementById.get(item.id);
+    if (!ref) return item;
+    refinedItemCount++;
+
+    const next: Record<string, unknown> = { ...item };
+    if (Array.isArray(ref.categories) && ref.categories.length > 0) {
+      next.categories = ref.categories;
+    }
+    if (
+      typeof ref.baseScore === "number" ||
+      typeof ref.baseScore === "string"
+    ) {
+      next.baseScore = ref.baseScore;
+    }
+    if (Array.isArray(ref.warnings)) {
+      next.warnings = ref.warnings;
+    }
+    if (ref.changeType === null) {
+      delete next.changeType;
+    } else if (typeof ref.changeType === "string") {
+      next.changeType = ref.changeType;
+    }
+    if (ref.diff_from_prev !== undefined) {
+      next.diff_from_prev = ref.diff_from_prev;
+    }
+    return next;
+  });
+
+  const revalidated = validateAndNormalizePatch({
+    ...basePatch,
+    items: mergedItems,
+  });
+
+  return {
+    patch: {
+      ...revalidated.patch,
+      id: basePatch.id,
+      version: basePatch.version,
+      server: basePatch.server,
+      sourceUrl: basePatch.sourceUrl,
+      publishedAt: basePatch.publishedAt,
+      updatedAt: basePatch.updatedAt,
+      previousVersionId: basePatch.previousVersionId,
+    },
+    refinedItemCount,
+    notes: revalidated.notes,
+  };
+}
+
 async function refinePatchClassificationWithOpenRouter(params: {
   basePatch: PatchSummary;
   apiKey: string;
@@ -1354,66 +1505,17 @@ async function refinePatchClassificationWithOpenRouter(params: {
     throw new Error("2차 보정 응답에 refinements 배열이 없습니다.");
   }
 
-  const refinementById = new Map<string, RawRefinementEntry>();
-  for (const entry of parsed.refinements) {
-    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
-    const rec = entry as RawRefinementEntry;
-    if (typeof rec.id === "string" && rec.id.trim()) {
-      refinementById.set(rec.id.trim(), rec);
-    }
-  }
-
-  let refinedItemCount = 0;
-  const mergedItems = params.basePatch.items.map((item) => {
-    const ref = refinementById.get(item.id);
-    if (!ref) return item;
-    refinedItemCount++;
-
-    const next: Record<string, unknown> = { ...item };
-    if (Array.isArray(ref.categories) && ref.categories.length > 0) {
-      next.categories = ref.categories;
-    }
-    if (
-      typeof ref.baseScore === "number" ||
-      typeof ref.baseScore === "string"
-    ) {
-      next.baseScore = ref.baseScore;
-    }
-    if (Array.isArray(ref.warnings)) {
-      next.warnings = ref.warnings;
-    }
-    if (ref.changeType === null) {
-      delete next.changeType;
-    } else if (typeof ref.changeType === "string") {
-      next.changeType = ref.changeType;
-    }
-    if (ref.diff_from_prev !== undefined) {
-      next.diff_from_prev = ref.diff_from_prev;
-    }
-    return next;
-  });
-
-  const mergedRaw = {
-    ...params.basePatch,
-    items: mergedItems,
-  };
-  const revalidated = validateAndNormalizePatch(mergedRaw);
+  const { patch, refinedItemCount, notes } = applyRefinementEntries(
+    params.basePatch,
+    parsed.refinements,
+  );
   console.log(
     `[openrouter:pass2] 성공 (시도 ${res.attempt}, ${res.elapsedSec}s, model=${res.model ?? res.requestedModel}, refined=${refinedItemCount}/${params.basePatch.items.length})`,
   );
 
   return {
-    patch: {
-      ...revalidated.patch,
-      id: params.basePatch.id,
-      version: params.basePatch.version,
-      server: params.basePatch.server,
-      sourceUrl: params.basePatch.sourceUrl,
-      publishedAt: params.basePatch.publishedAt,
-      updatedAt: params.basePatch.updatedAt,
-      previousVersionId: params.basePatch.previousVersionId,
-    },
-    notes: revalidated.notes,
+    patch,
+    notes,
     meta: {
       enabled: true,
       applied: true,
@@ -1732,39 +1834,671 @@ export async function analyzePatchWithOpenRouter(
   };
 }
 
+export interface GeminiGenerateRequest {
+  model: string;
+  systemInstruction: string;
+  contents: string;
+  responseSchema: Schema;
+  schemaName: string;
+  temperature: number;
+  maxOutputTokens: number;
+  signal?: AbortSignal;
+}
+
+export interface GeminiGenerateResponse {
+  text?: string | null;
+  modelVersion?: string | null;
+  usageMetadata?: LlmUsageMetadata;
+}
+
+export type GeminiGenerateImpl = (
+  request: GeminiGenerateRequest,
+) => Promise<GeminiGenerateResponse>;
+
+export type GeminiErrorKind =
+  | "quota_exceeded"
+  | "rate_limit_exceeded"
+  | "too_many_requests"
+  | "unknown_429"
+  | "auth"
+  | "unavailable"
+  | "transient"
+  | "unknown";
+
+function readGeminiErrorStatus(err: unknown): number | undefined {
+  if (err && typeof err === "object") {
+    const e = err as { status?: unknown; code?: unknown };
+    if (typeof e.status === "number") return e.status;
+    if (typeof e.code === "number") return e.code;
+  }
+  const msg = err instanceof Error ? err.message : String(err ?? "");
+  const match =
+    msg.match(/"code"\s*:\s*(\d{3})/) ?? msg.match(/^\s*(\d{3})\b/);
+  return match ? Number(match[1]) : undefined;
+}
+
+function collectGeminiErrorText(err: unknown): string {
+  const parts: string[] = [];
+  const push = (value: unknown) => {
+    if (value === undefined || value === null) return;
+    try {
+      parts.push(typeof value === "string" ? value : JSON.stringify(value));
+    } catch {
+      parts.push(String(value));
+    }
+  };
+
+  if (err && typeof err === "object") {
+    const e = err as Record<string, unknown>;
+    push(e.code);
+    push(e.status);
+    push(e.statusText);
+    push(e.error);
+    push(e.errorDetails);
+    push(e.details);
+    push(e.message);
+  }
+  parts.push(err instanceof Error ? err.message : String(err ?? ""));
+  return parts.join(" ").toLowerCase();
+}
+
 /**
- * [비활성화됨] 기존 Gemini 호출 로직.
- * 삭제하지 않고 보존하며, 기본 상태에서는 호출이 차단됩니다.
- * 재활성화가 필요할 경우 ENABLE_GEMINI_ANALYZER=true 또는 enableDisabledGemini: true를 명시하세요.
+ * Gemini 429를 일일 할당량 소진(quota_exceeded)과 분당 제한(rate_limit_exceeded /
+ * too_many_requests)으로 구분합니다. 명시 코드가 없으면 quotaId·retryDelay·메시지를
+ * 방어적으로 파싱해 판정합니다.
  */
+export function classifyGeminiError(err: unknown): GeminiErrorKind {
+  const text = collectGeminiErrorText(err);
+  const status = readGeminiErrorStatus(err);
+
+  const explicit = text.match(
+    /\b(quota_exceeded|rate_limit_exceeded|too_many_requests)\b/,
+  )?.[1];
+  if (explicit === "quota_exceeded") return "quota_exceeded";
+  if (explicit === "rate_limit_exceeded") return "rate_limit_exceeded";
+  if (explicit === "too_many_requests") return "too_many_requests";
+
+  if (
+    status === 401 ||
+    status === 402 ||
+    status === 403 ||
+    /\b(authentication|permission_denied|payment_required|unauthenticated)\b/.test(
+      text,
+    ) ||
+    /api_key_invalid|api key not valid|invalid api key/.test(text)
+  ) {
+    return "auth";
+  }
+
+  if (
+    status === 404 ||
+    /\bmodel_not_found\b/.test(text) ||
+    /model[^.]{0,40}not found|not found[^.]{0,40}model|deprecated|no longer available/.test(
+      text,
+    )
+  ) {
+    return "unavailable";
+  }
+
+  if (status === 429) {
+    if (/perday|per_day|per-day|daily[_\s-]?quota|requestsperday/.test(text)) {
+      return "quota_exceeded";
+    }
+    if (
+      /perminute|per_minute|per-minute|requestsperminute|tokensperminute/.test(
+        text,
+      )
+    ) {
+      return "rate_limit_exceeded";
+    }
+    return "unknown_429";
+  }
+
+  if (status !== undefined && status >= 500) return "transient";
+
+  if (
+    /timed?\s*out|timeout|aborted|fetch failed|network|econnreset|socket|service_unavailable/.test(
+      text,
+    )
+  ) {
+    return "transient";
+  }
+
+  return "unknown";
+}
+
+export function extractGeminiRetryDelayMs(err: unknown): number | null {
+  if (err && typeof err === "object") {
+    const headers = (err as { headers?: unknown }).headers;
+    if (
+      headers &&
+      typeof (headers as Headers).get === "function"
+    ) {
+      const fromHeaders = parseRetryAfterMs(headers as Headers);
+      if (fromHeaders !== null) return fromHeaders;
+    }
+  }
+
+  const text = collectGeminiErrorText(err);
+  const match = text.match(/"retrydelay"\s*:\s*"([\d.]+)s"/);
+  if (match) {
+    const seconds = Number(match[1]);
+    if (Number.isFinite(seconds) && seconds > 0) {
+      return Math.round(seconds * 1000);
+    }
+  }
+  return null;
+}
+
+class GeminiModelRateLimiter {
+  private readonly nextAllowedAtByModel = new Map<string, number>();
+  private chain: Promise<void> = Promise.resolve();
+
+  constructor(
+    private readonly minIntervalMsForModel: (model: string) => number,
+  ) {}
+
+  waitTurn(model: string): Promise<void> {
+    const run = async () => {
+      const intervalMs = Math.max(0, this.minIntervalMsForModel(model));
+      const nextAllowedAt = this.nextAllowedAtByModel.get(model) ?? 0;
+      const waitMs = Math.max(0, nextAllowedAt - Date.now());
+      if (waitMs > 0) {
+        await sleep(waitMs);
+      }
+      this.nextAllowedAtByModel.set(model, Date.now() + intervalMs);
+    };
+    const next = this.chain.then(run, run);
+    this.chain = next.catch(() => {});
+    return next;
+  }
+}
+
+interface GeminiExecuteResult {
+  parsedJson: unknown;
+  requestedModel: string;
+  modelVersion: string | null;
+  usage: LlmUsageMetadata;
+  attemptedModels: string[];
+  failedModels: string[];
+  quotaExhaustedModels: string[];
+  attempt: number;
+}
+
+function buildGeminiUsageMetadata(
+  usage: LlmUsageMetadata | undefined,
+): LlmUsageMetadata {
+  return {
+    ...(usage?.promptTokenCount !== undefined
+      ? { promptTokenCount: usage.promptTokenCount }
+      : {}),
+    ...(usage?.candidatesTokenCount !== undefined
+      ? { candidatesTokenCount: usage.candidatesTokenCount }
+      : {}),
+    ...(usage?.thoughtsTokenCount !== undefined
+      ? { thoughtsTokenCount: usage.thoughtsTokenCount }
+      : {}),
+    ...(usage?.totalTokenCount !== undefined
+      ? { totalTokenCount: usage.totalTokenCount }
+      : {}),
+  };
+}
+
+async function executeGeminiJsonRequest(params: {
+  apiKey: string;
+  generateImpl?: GeminiGenerateImpl;
+  models: string[];
+  exhaustedModels: Set<string>;
+  systemPrompt: string;
+  userPrompt: string;
+  schemaName: string;
+  responseSchema: Schema;
+  temperature: number;
+  maxOutputTokens: number;
+  requestTimeoutMs: number;
+  retryDelayMs: number;
+  burstBaseDelayMs: number;
+  rateLimiter: GeminiModelRateLimiter;
+  transientAttemptsPerModel: number;
+  maxBurstRetries: number;
+  maxTotalAttempts: number;
+  deadlineAt: number | null;
+  logPrefix: string;
+}): Promise<GeminiExecuteResult> {
+  const attemptedModels: string[] = [];
+  const failedModels: string[] = [];
+  const quotaExhaustedModels: string[] = [];
+  let totalAttempts = 0;
+  let lastError: Error | null = null;
+  let stopAll = false;
+
+  let client: GoogleGenAI | null = null;
+  const callGenerate = async (
+    model: string,
+    signal: AbortSignal,
+  ): Promise<GeminiGenerateResponse> => {
+    const request: GeminiGenerateRequest = {
+      model,
+      systemInstruction: params.systemPrompt,
+      contents: params.userPrompt,
+      responseSchema: params.responseSchema,
+      schemaName: params.schemaName,
+      temperature: params.temperature,
+      maxOutputTokens: params.maxOutputTokens,
+      signal,
+    };
+    if (params.generateImpl) {
+      return params.generateImpl(request);
+    }
+    client ??= new GoogleGenAI({ apiKey: params.apiKey });
+    const response = await client.models.generateContent({
+      model,
+      contents: params.userPrompt,
+      config: {
+        systemInstruction: params.systemPrompt,
+        responseMimeType: "application/json",
+        responseSchema: params.responseSchema,
+        temperature: params.temperature,
+        maxOutputTokens: params.maxOutputTokens,
+        abortSignal: signal,
+      },
+    });
+    return {
+      text: response.text,
+      modelVersion:
+        (response as { modelVersion?: string }).modelVersion ?? null,
+      usageMetadata: response.usageMetadata as LlmUsageMetadata | undefined,
+    };
+  };
+
+  const callWithTimeout = async (
+    model: string,
+  ): Promise<GeminiGenerateResponse> => {
+    const controller = new AbortController();
+    let timeoutError: Error | null = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    if (params.requestTimeoutMs > 0) {
+      timer = setTimeout(() => {
+        timeoutError = new Error(
+          `Gemini 요청 타임아웃 (${Math.round(params.requestTimeoutMs / 1000)}s 초과, model=${model})`,
+        );
+        controller.abort(timeoutError);
+      }, params.requestTimeoutMs);
+    }
+    try {
+      return await callGenerate(model, controller.signal);
+    } catch (err) {
+      if (timeoutError) throw timeoutError;
+      throw err;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
+  const sleepWithinBudget = async (ms: number): Promise<boolean> => {
+    if (ms <= 0) return true;
+    if (params.deadlineAt !== null) {
+      const remainingMs = params.deadlineAt - Date.now();
+      if (ms > remainingMs) return false;
+    }
+    await sleep(ms);
+    return true;
+  };
+
+  const markFailed = (model: string) => {
+    if (!failedModels.includes(model)) failedModels.push(model);
+  };
+
+  for (
+    let modelIdx = 0;
+    modelIdx < params.models.length && !stopAll;
+    modelIdx++
+  ) {
+    const activeModel = params.models[modelIdx];
+    if (params.exhaustedModels.has(activeModel)) {
+      continue;
+    }
+    if (!attemptedModels.includes(activeModel)) {
+      attemptedModels.push(activeModel);
+    }
+
+    let transientAttempt = 0;
+    let burstRetries = 0;
+    let unknown429Retries = 0;
+
+    while (true) {
+      if (totalAttempts >= params.maxTotalAttempts) {
+        stopAll = true;
+        break;
+      }
+      if (params.deadlineAt !== null && Date.now() >= params.deadlineAt) {
+        lastError = new Error(
+          `[${params.logPrefix}] 전체 시간 예산 초과로 중단 (model=${activeModel})`,
+        );
+        stopAll = true;
+        break;
+      }
+
+      totalAttempts++;
+      await params.rateLimiter.waitTurn(activeModel);
+      console.log(
+        `[${params.logPrefix}] 모델 ${modelIdx + 1}/${params.models.length} (${activeModel}) 시도 ${totalAttempts} 요청`,
+      );
+
+      try {
+        const outcome = await callWithTimeout(activeModel);
+        const text = (outcome.text ?? "").trim();
+        if (!text) {
+          transientAttempt++;
+          lastError = new Error(
+            `Gemini 응답이 비어 있습니다 (model=${activeModel}).`,
+          );
+          console.warn(
+            `[${params.logPrefix}] ${activeModel} 빈 응답 (transient ${transientAttempt}/${params.transientAttemptsPerModel})`,
+          );
+          if (transientAttempt < params.transientAttemptsPerModel) {
+            if (
+              await sleepWithinBudget(
+                params.retryDelayMs * transientAttempt,
+              )
+            ) {
+              continue;
+            }
+          }
+          markFailed(activeModel);
+          break;
+        }
+
+        let parsedJson: unknown;
+        try {
+          parsedJson = parseJsonObjectFromLlmText(text);
+        } catch (parseErr) {
+          transientAttempt++;
+          const reason =
+            parseErr instanceof Error ? parseErr.message : String(parseErr);
+          lastError = new Error(
+            `Gemini JSON 응답 파싱 실패 (model=${activeModel}): ${reason}`,
+          );
+          console.warn(
+            `[${params.logPrefix}] ${activeModel} JSON 파싱 실패 (transient ${transientAttempt}/${params.transientAttemptsPerModel}): ${reason}`,
+          );
+          if (transientAttempt < params.transientAttemptsPerModel) {
+            if (
+              await sleepWithinBudget(
+                params.retryDelayMs * transientAttempt,
+              )
+            ) {
+              continue;
+            }
+          }
+          markFailed(activeModel);
+          break;
+        }
+
+        return {
+          parsedJson,
+          requestedModel: activeModel,
+          modelVersion: outcome.modelVersion ?? null,
+          usage: buildGeminiUsageMetadata(outcome.usageMetadata),
+          attemptedModels,
+          failedModels,
+          quotaExhaustedModels,
+          attempt: totalAttempts,
+        };
+      } catch (err) {
+        const kind = classifyGeminiError(err);
+        const errMessage =
+          err instanceof Error ? err.message : String(err);
+
+        if (kind === "auth") {
+          throw new Error(
+            `Gemini 인증/결제 실패 (HTTP ${readGeminiErrorStatus(err) ?? "unknown"}, model=${activeModel}): ${errMessage}`,
+          );
+        }
+
+        if (kind === "quota_exceeded") {
+          params.exhaustedModels.add(activeModel);
+          if (!quotaExhaustedModels.includes(activeModel)) {
+            quotaExhaustedModels.push(activeModel);
+          }
+          markFailed(activeModel);
+          lastError = new Error(
+            `Gemini 일일 할당량 소진 (quota_exceeded, model=${activeModel}): ${errMessage}`,
+          );
+          console.warn(
+            `[${params.logPrefix}] ${activeModel} 일일 할당량 소진 → 재시도 없이 다음 모델로 폴백`,
+          );
+          break;
+        }
+
+        if (kind === "rate_limit_exceeded" || kind === "too_many_requests") {
+          lastError = new Error(
+            `Gemini ${kind} (model=${activeModel}): ${errMessage}`,
+          );
+          if (burstRetries < params.maxBurstRetries) {
+            const exponentialMs =
+              params.burstBaseDelayMs * 2 ** burstRetries;
+            const serverMs = extractGeminiRetryDelayMs(err) ?? 0;
+            const waitMs = Math.min(90_000, Math.max(exponentialMs, serverMs));
+            burstRetries++;
+            console.warn(
+              `[${params.logPrefix}] ${activeModel} ${kind} → ${Math.round(waitMs / 1000)}s 백오프 후 재시도 (${burstRetries}/${params.maxBurstRetries})`,
+            );
+            if (await sleepWithinBudget(waitMs)) {
+              continue;
+            }
+          }
+          markFailed(activeModel);
+          break;
+        }
+
+        if (kind === "unknown_429") {
+          lastError = new Error(
+            `Gemini 429 (미분류, model=${activeModel}): ${errMessage}`,
+          );
+          if (unknown429Retries < 1) {
+            unknown429Retries++;
+            const exponentialMs =
+              params.burstBaseDelayMs * 2 ** (unknown429Retries - 1);
+            const serverMs = extractGeminiRetryDelayMs(err) ?? 0;
+            const waitMs = Math.min(90_000, Math.max(exponentialMs, serverMs));
+            console.warn(
+              `[${params.logPrefix}] ${activeModel} 미분류 429 → ${Math.round(waitMs / 1000)}s 백오프 후 1회 재시도`,
+            );
+            if (await sleepWithinBudget(waitMs)) {
+              continue;
+            }
+          }
+          params.exhaustedModels.add(activeModel);
+          if (!quotaExhaustedModels.includes(activeModel)) {
+            quotaExhaustedModels.push(activeModel);
+          }
+          markFailed(activeModel);
+          break;
+        }
+
+        if (kind === "unavailable") {
+          markFailed(activeModel);
+          lastError = new Error(
+            `Gemini 모델 사용 불가 (model=${activeModel}): ${errMessage}`,
+          );
+          console.warn(
+            `[${params.logPrefix}] ${activeModel} 사용 불가 → 다음 모델로 폴백`,
+          );
+          break;
+        }
+
+        transientAttempt++;
+        lastError =
+          err instanceof Error ? err : new Error(String(err));
+        console.warn(
+          `[${params.logPrefix}] ${activeModel} transient 오류 (kind=${kind}, ${transientAttempt}/${params.transientAttemptsPerModel}): ${errMessage}`,
+        );
+        if (transientAttempt < params.transientAttemptsPerModel) {
+          if (await sleepWithinBudget(params.retryDelayMs * transientAttempt)) {
+            continue;
+          }
+        }
+        markFailed(activeModel);
+        break;
+      }
+    }
+  }
+
+  throw (
+    lastError ??
+    new Error(`[${params.logPrefix}] Gemini 요청에 실패했습니다.`)
+  );
+}
+
+async function refinePatchClassificationWithGemini(params: {
+  basePatch: PatchSummary;
+  apiKey: string;
+  generateImpl?: GeminiGenerateImpl;
+  models: string[];
+  exhaustedModels: Set<string>;
+  requestTimeoutMs: number;
+  retryDelayMs: number;
+  burstBaseDelayMs: number;
+  rateLimiter: GeminiModelRateLimiter;
+  transientAttemptsPerModel: number;
+  maxTotalAttempts: number;
+  deadlineAt: number | null;
+}): Promise<RefinementPassResult> {
+  const baseUserPrompt = buildRefinementUserPrompt(params.basePatch);
+  const res = await executeGeminiJsonRequest({
+    apiKey: params.apiKey,
+    generateImpl: params.generateImpl,
+    models: params.models,
+    exhaustedModels: params.exhaustedModels,
+    systemPrompt: REFINEMENT_SYSTEM_PROMPT,
+    userPrompt: baseUserPrompt,
+    schemaName: "maple_patch_refinement",
+    responseSchema: PATCH_REFINEMENT_RESPONSE_SCHEMA,
+    temperature: 0.1,
+    maxOutputTokens: DEFAULT_GEMINI_REFINEMENT_MAX_OUTPUT_TOKENS,
+    requestTimeoutMs: params.requestTimeoutMs,
+    retryDelayMs: params.retryDelayMs,
+    burstBaseDelayMs: params.burstBaseDelayMs,
+    rateLimiter: params.rateLimiter,
+    transientAttemptsPerModel: params.transientAttemptsPerModel,
+    maxBurstRetries: DEFAULT_GEMINI_MAX_BURST_RETRIES,
+    maxTotalAttempts: params.maxTotalAttempts,
+    deadlineAt: params.deadlineAt,
+    logPrefix: "gemini:pass2",
+  });
+
+  const parsed = res.parsedJson as { refinements?: unknown };
+  if (!parsed || !Array.isArray(parsed.refinements)) {
+    throw new Error("2차 보정 응답에 refinements 배열이 없습니다.");
+  }
+
+  const { patch, refinedItemCount, notes } = applyRefinementEntries(
+    params.basePatch,
+    parsed.refinements,
+  );
+  console.log(
+    `[gemini:pass2] 성공 (시도 ${res.attempt}, model=${res.modelVersion ?? res.requestedModel}, refined=${refinedItemCount}/${params.basePatch.items.length})`,
+  );
+
+  return {
+    patch,
+    notes,
+    meta: {
+      enabled: true,
+      applied: true,
+      requestedModel: res.requestedModel,
+      ...(res.attemptedModels.length > 1
+        ? { attemptedModels: res.attemptedModels }
+        : {}),
+      ...(res.quotaExhaustedModels.length > 0
+        ? { quotaExhaustedModels: res.quotaExhaustedModels }
+        : {}),
+      modelVersion: res.modelVersion,
+      refinedItemCount,
+      usage: res.usage,
+    },
+  };
+}
+
 export async function analyzePatchWithGemini(
   options: AnalyzePatchOptions,
 ): Promise<AnalyzePatchResult> {
-  const geminiEnabled =
-    options.enableDisabledGemini === true ||
-    process.env.ENABLE_GEMINI_ANALYZER === "true";
-  if (!geminiEnabled) {
-    throw new Error(
-      "Gemini 호출은 현재 비활성화되어 있습니다(OpenRouter 무료 자동 라우팅 사용 중). 재활성화하려면 ENABLE_GEMINI_ANALYZER=true를 설정하세요.",
-    );
-  }
-
-  const apiKey = options.apiKey ?? process.env.GEMINI_API_KEY;
+  const apiKey = (options.apiKey ?? process.env.GEMINI_API_KEY ?? "").trim();
   if (!apiKey) {
     throw new Error(
-      "GEMINI_API_KEY 환경변수가 설정되지 않았습니다. .env 파일을 확인하세요.",
+      "GEMINI_API_KEY 환경변수가 설정되지 않았습니다. .env 파일 또는 GitHub Secrets를 확인하세요.",
     );
   }
 
+  const pipelineStartedAt = Date.now();
+  const modelConfig = resolveGeminiModelConfig(
+    { rawText: options.rawText, fallbackModels: options.geminiFallbackModels },
+    process.env,
+  );
   const selection = selectGeminiModel({
     rawText: options.rawText,
     prevRawText: options.prevRawText,
     modelOverride: options.model,
+    fallbackModels: options.geminiFallbackModels,
   });
+  const candidateModels =
+    selection.models && selection.models.length > 0
+      ? selection.models
+      : [selection.model];
 
-  const ai = new GoogleGenAI({ apiKey });
+  const retryDelayMs = Math.max(
+    0,
+    Math.floor(
+      options.retryDelayMs ??
+        readEnvNonNegativeInt(
+          process.env.GEMINI_RETRY_DELAY_MS,
+          DEFAULT_GEMINI_RETRY_DELAY_MS,
+        ),
+    ),
+  );
+  const instantDelays = retryDelayMs === 0;
+  const burstBaseDelayMs = instantDelays
+    ? 0
+    : Math.max(
+        0,
+        Math.floor(
+          options.rateLimitDelayMs ?? DEFAULT_GEMINI_BURST_BASE_DELAY_MS,
+        ),
+      );
+  const rateLimiter = new GeminiModelRateLimiter((model) => {
+    if (instantDelays) return 0;
+    return model === modelConfig.liteModel
+      ? DEFAULT_GEMINI_LITE_MIN_REQUEST_INTERVAL_MS
+      : DEFAULT_GEMINI_FLASH_MIN_REQUEST_INTERVAL_MS;
+  });
+  const requestTimeoutMs = Math.max(
+    0,
+    Math.floor(
+      options.requestTimeoutMs ??
+        readEnvNonNegativeInt(
+          process.env.GEMINI_TIMEOUT_MS,
+          DEFAULT_GEMINI_REQUEST_TIMEOUT_MS,
+        ),
+    ),
+  );
+  const totalBudgetMs = Math.max(
+    0,
+    Math.floor(options.totalBudgetMs ?? DEFAULT_GEMINI_TOTAL_BUDGET_MS),
+  );
+  const deadlineAt =
+    totalBudgetMs > 0 ? pipelineStartedAt + totalBudgetMs : null;
+  const transientAttemptsPerModel = Math.max(
+    1,
+    Math.floor(
+      options.attemptsPerModel ??
+        DEFAULT_GEMINI_TRANSIENT_ATTEMPTS_PER_MODEL,
+    ),
+  );
 
-  const userPrompt = buildUserPrompt({
+  const exhaustedModels = new Set<string>();
+
+  const baseUserPrompt = buildUserPrompt({
     rawText: options.rawText,
     version: options.version,
     server: options.server,
@@ -1777,31 +2511,38 @@ export async function analyzePatchWithGemini(
     revisionNotes: options.revisionNotes,
   });
 
-  const response = await ai.models.generateContent({
-    model: selection.model,
-    contents: userPrompt,
-    config: {
-      systemInstruction: SYSTEM_PROMPT,
-      responseMimeType: "application/json",
-      responseSchema: PATCH_SUMMARY_RESPONSE_SCHEMA,
-      temperature: 0.2,
-    },
+  const res = await executeGeminiJsonRequest({
+    apiKey,
+    generateImpl: options.geminiGenerateImpl,
+    models: candidateModels,
+    exhaustedModels,
+    systemPrompt: SYSTEM_PROMPT,
+    userPrompt: baseUserPrompt,
+    schemaName: "maple_patch_summary",
+    responseSchema: PATCH_SUMMARY_RESPONSE_SCHEMA,
+    temperature: 0.2,
+    maxOutputTokens: DEFAULT_GEMINI_PASS1_MAX_OUTPUT_TOKENS,
+    requestTimeoutMs,
+    retryDelayMs,
+    burstBaseDelayMs,
+    rateLimiter,
+    transientAttemptsPerModel,
+    maxBurstRetries: DEFAULT_GEMINI_MAX_BURST_RETRIES,
+    maxTotalAttempts: Math.max(
+      1,
+      Math.floor(options.maxAttempts ?? candidateModels.length * 3),
+    ),
+    deadlineAt,
+    logPrefix: "gemini",
   });
 
-  const text = response.text;
-  if (!text) {
-    throw new Error("Gemini 응답이 비어 있습니다.");
-  }
+  const normalizedJson = stripNullOptionalFields(res.parsedJson);
+  const validated = validateAndNormalizePatch(normalizedJson);
+  console.log(
+    `[gemini] 성공 (시도 ${res.attempt}, requested=${res.requestedModel}, model=${res.modelVersion ?? res.requestedModel}, items=${validated.patch.items.length})`,
+  );
 
-  let parsedJson: unknown;
-  try {
-    parsedJson = JSON.parse(text);
-  } catch (err) {
-    const reason = err instanceof Error ? err.message : String(err);
-    throw new Error(`Gemini JSON 응답 파싱 실패: ${reason}`);
-  }
-  const validated = validateAndNormalizePatch(parsedJson);
-  const authoritativePatch = {
+  const authoritativePatch: PatchSummary = {
     ...validated.patch,
     id: options.patchId,
     version: options.version,
@@ -1811,39 +2552,167 @@ export async function analyzePatchWithGemini(
     updatedAt: options.updatedAt ?? validated.patch.updatedAt,
     previousVersionId: options.previousVersionId ?? null,
   };
-
-  const usageMeta = response.usageMetadata as
-    | (LlmUsageMetadata & Record<string, unknown>)
-    | undefined;
-  const responseWithVersion = response as { modelVersion?: string };
-
+  const pass1Notes = validated.notes;
   const llm: LlmExecutionMeta = {
     provider: "gemini",
-    requestedModel: selection.model,
-    modelVersion: responseWithVersion.modelVersion ?? null,
+    requestedModel: res.requestedModel,
+    ...(res.attemptedModels.length > 1
+      ? { attemptedModels: res.attemptedModels }
+      : {}),
+    ...(res.quotaExhaustedModels.length > 0
+      ? { quotaExhaustedModels: res.quotaExhaustedModels }
+      : {}),
+    modelVersion: res.modelVersion,
     tier: selection.tier,
-    routingReason: selection.reason,
+    routingReason:
+      res.attemptedModels.length > 1
+        ? `${selection.reason} (폴백 체인 ${res.attemptedModels.join("->")})`
+        : selection.reason,
     charCount: selection.charCount,
     threshold: selection.threshold,
-    usage: {
-      ...(usageMeta?.promptTokenCount !== undefined
-        ? { promptTokenCount: usageMeta.promptTokenCount }
-        : {}),
-      ...(usageMeta?.candidatesTokenCount !== undefined
-        ? { candidatesTokenCount: usageMeta.candidatesTokenCount }
-        : {}),
-      ...(usageMeta?.thoughtsTokenCount !== undefined
-        ? { thoughtsTokenCount: usageMeta.thoughtsTokenCount }
-        : {}),
-      ...(usageMeta?.totalTokenCount !== undefined
-        ? { totalTokenCount: usageMeta.totalTokenCount }
-        : {}),
-    },
+    usage: res.usage,
   };
+
+  const enableRefinement =
+    options.enableSecondPassRefinement ??
+    (process.env.GEMINI_ENABLE_REFINEMENT?.trim().toLowerCase() !== "false");
+
+  if (enableRefinement && authoritativePatch.items.length > 0) {
+    const failedSet = new Set(res.failedModels);
+    let pass2Models = dedupePreserveOrder([
+      res.requestedModel,
+      ...modelConfig.fullChain.filter(
+        (m) =>
+          m !== res.requestedModel &&
+          !failedSet.has(m) &&
+          !exhaustedModels.has(m),
+      ),
+    ]);
+    if (res.requestedModel !== modelConfig.liteModel) {
+      pass2Models = moveModelLast(pass2Models, modelConfig.liteModel);
+    }
+
+    const refinementTimeoutMs = Math.max(
+      0,
+      Math.floor(
+        options.refinementTimeoutMs ??
+          readEnvNonNegativeInt(
+            process.env.GEMINI_REFINEMENT_TIMEOUT_MS,
+            DEFAULT_GEMINI_REFINEMENT_TIMEOUT_MS,
+          ),
+      ),
+    );
+    const refinementTransientAttempts = Math.max(
+      1,
+      Math.floor(
+        options.refinementAttemptsPerModel ??
+          DEFAULT_GEMINI_TRANSIENT_ATTEMPTS_PER_MODEL,
+      ),
+    );
+    const refinementMaxTotalAttempts = Math.max(
+      1,
+      Math.floor(
+        options.refinementMaxAttempts ?? pass2Models.length * 3,
+      ),
+    );
+
+    const elapsedMs = Date.now() - pipelineStartedAt;
+    const remainingBudgetMs =
+      totalBudgetMs > 0
+        ? totalBudgetMs - elapsedMs
+        : Number.POSITIVE_INFINITY;
+    const minPass2BudgetMs = Math.min(
+      60_000,
+      refinementTimeoutMs > 0 ? refinementTimeoutMs : 60_000,
+    );
+
+    if (totalBudgetMs > 0 && remainingBudgetMs < minPass2BudgetMs) {
+      const fallbackReason = `남은 전체 시간 예산 부족(${Math.max(0, Math.round(remainingBudgetMs / 1000))}s)으로 2차 보정 생략 (1차 결과 보존)`;
+      console.warn(`[gemini:pass2] ${fallbackReason}`);
+      return {
+        patch: authoritativePatch,
+        notes: pass1Notes,
+        llm: {
+          ...llm,
+          refinement: {
+            enabled: true,
+            applied: false,
+            requestedModel: pass2Models[0] ?? selection.model,
+            modelVersion: null,
+            refinedItemCount: 0,
+            fallbackReason,
+            usage: {},
+          },
+        },
+      };
+    }
+
+    const effectiveRefinementTimeoutMs =
+      totalBudgetMs > 0 && refinementTimeoutMs > 0
+        ? Math.min(
+            refinementTimeoutMs,
+            Math.max(1_000, Math.floor(remainingBudgetMs)),
+          )
+        : refinementTimeoutMs;
+
+    const exhaustedBeforePass2 = new Set(exhaustedModels);
+    try {
+      const refined = await refinePatchClassificationWithGemini({
+        basePatch: authoritativePatch,
+        apiKey,
+        generateImpl: options.geminiGenerateImpl,
+        models: pass2Models,
+        exhaustedModels,
+        requestTimeoutMs: effectiveRefinementTimeoutMs,
+        retryDelayMs,
+        burstBaseDelayMs,
+        rateLimiter,
+        transientAttemptsPerModel: refinementTransientAttempts,
+        maxTotalAttempts: refinementMaxTotalAttempts,
+        deadlineAt,
+      });
+      return {
+        patch: refined.patch,
+        notes: [...pass1Notes, ...refined.notes],
+        llm: {
+          ...llm,
+          refinement: refined.meta,
+        },
+      };
+    } catch (refineErr) {
+      const fallbackReason =
+        refineErr instanceof Error ? refineErr.message : String(refineErr);
+      const newlyExhausted = [...exhaustedModels].filter(
+        (m) => !exhaustedBeforePass2.has(m),
+      );
+      console.warn(
+        `[gemini:pass2] 2차 AI 규칙 보정 실패 — 1차 결과 유지: ${fallbackReason}`,
+      );
+      return {
+        patch: authoritativePatch,
+        notes: pass1Notes,
+        llm: {
+          ...llm,
+          refinement: {
+            enabled: true,
+            applied: false,
+            requestedModel: pass2Models[0] ?? selection.model,
+            modelVersion: null,
+            refinedItemCount: 0,
+            ...(newlyExhausted.length > 0
+              ? { quotaExhaustedModels: newlyExhausted }
+              : {}),
+            fallbackReason,
+            usage: {},
+          },
+        },
+      };
+    }
+  }
 
   return {
     patch: authoritativePatch,
-    notes: validated.notes,
+    notes: pass1Notes,
     llm,
   };
 }

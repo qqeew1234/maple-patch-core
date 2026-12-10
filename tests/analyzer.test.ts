@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
+import type {
+  GeminiGenerateRequest,
+  GeminiGenerateResponse,
+} from "@/pipeline/analyzer";
 import {
+  DEFAULT_GEMINI_FALLBACK_MODELS,
   DEFAULT_LITE_MODEL,
   DEFAULT_MAIN_MODEL,
   DEFAULT_OPENROUTER_FALLBACK_MODELS,
@@ -11,6 +16,8 @@ import {
   analyzePatch,
   analyzePatchWithGemini,
   analyzePatchWithOpenRouter,
+  classifyGeminiError,
+  extractGeminiRetryDelayMs,
   isOpenRouterFreeModel,
   parseJsonObjectFromLlmText,
   parseRetryAfterMs,
@@ -59,18 +66,27 @@ function makeValidOpenRouterPatchJson() {
 }
 
 describe("selectGeminiModel", () => {
-  it("routes short notices (<= 12,000 chars) without diff to gemini-3.5-flash-lite", () => {
+  const smallEntryModel =
+    DEFAULT_GEMINI_FALLBACK_MODELS[DEFAULT_GEMINI_FALLBACK_MODELS.length - 1];
+  const fullChain = [
+    DEFAULT_MAIN_MODEL,
+    ...DEFAULT_GEMINI_FALLBACK_MODELS,
+    DEFAULT_LITE_MODEL,
+  ];
+
+  it("routes short notices (<= 12,000 chars) without diff to the lower Flash entry with Lite last", () => {
     const res = selectGeminiModel({
       rawText: "가".repeat(3_500),
       env: {},
     });
 
-    expect(res.model).toBe(DEFAULT_LITE_MODEL);
+    expect(res.model).toBe(smallEntryModel);
+    expect(res.models).toEqual([smallEntryModel, DEFAULT_LITE_MODEL]);
     expect(res.tier).toBe("lite");
     expect(res.threshold).toBe(DEFAULT_SHORT_NOTICE_MAX_CHARS);
   });
 
-  it("handles exact boundary (12,000 -> lite, 12,001 -> main)", () => {
+  it("handles exact boundary (12,000 -> small entry, 12,001 -> main chain head)", () => {
     const atBoundary = selectGeminiModel({
       rawText: "a".repeat(12_000),
       env: {},
@@ -80,13 +96,14 @@ describe("selectGeminiModel", () => {
       env: {},
     });
 
-    expect(atBoundary.model).toBe(DEFAULT_LITE_MODEL);
+    expect(atBoundary.model).toBe(smallEntryModel);
     expect(atBoundary.tier).toBe("lite");
     expect(overBoundary.model).toBe(DEFAULT_MAIN_MODEL);
+    expect(overBoundary.models).toEqual(fullChain);
     expect(overBoundary.tier).toBe("main");
   });
 
-  it("uses main model (gemini-3.8-flash) when prevRawText diff is present", () => {
+  it("uses main chain head when prevRawText diff is present", () => {
     const res = selectGeminiModel({
       rawText: "짧은 수정 공지",
       prevRawText: "이전 버전 원문",
@@ -94,17 +111,35 @@ describe("selectGeminiModel", () => {
     });
 
     expect(res.model).toBe(DEFAULT_MAIN_MODEL);
+    expect(res.models).toEqual(fullChain);
     expect(res.tier).toBe("main");
   });
 
-  it("respects explicit modelOverride and custom env vars", () => {
+  it("respects explicit modelOverride, custom fallback env, and custom env vars", () => {
     const overridden = selectGeminiModel({
       rawText: "짧은 공지",
       modelOverride: "gemini-3.8-flash",
       env: {},
     });
     expect(overridden.model).toBe("gemini-3.8-flash");
+    expect(overridden.models).toEqual([
+      "gemini-3.8-flash",
+      DEFAULT_MAIN_MODEL,
+      "gemini-3.6-flash",
+      DEFAULT_LITE_MODEL,
+    ]);
     expect(overridden.tier).toBe("override");
+
+    const customFallbacks = selectGeminiModel({
+      rawText: "a".repeat(20_000),
+      env: { GEMINI_FALLBACK_MODELS: "fb-1, fb-2" },
+    });
+    expect(customFallbacks.models).toEqual([
+      DEFAULT_MAIN_MODEL,
+      "fb-1",
+      "fb-2",
+      DEFAULT_LITE_MODEL,
+    ]);
 
     const customEnv = selectGeminiModel({
       rawText: "a".repeat(5_001),
@@ -116,30 +151,147 @@ describe("selectGeminiModel", () => {
     });
     expect(customEnv.model).toBe("custom-main");
     expect(customEnv.threshold).toBe(5000);
+    expect(customEnv.models?.[customEnv.models.length - 1]).toBe(
+      "custom-lite",
+    );
   });
 });
 
-describe("analyzePatchWithGemini (disabled legacy path)", () => {
-  it("blocks Gemini calls by default while keeping logic intact", async () => {
-    const prevFlag = process.env.ENABLE_GEMINI_ANALYZER;
-    delete process.env.ENABLE_GEMINI_ANALYZER;
-    try {
-      await expect(
-        analyzePatchWithGemini({
-          rawText: "테스트 공지",
-          version: "1.2.999",
-          server: "live",
-          sourceUrl: "https://maplestory.nexon.com/news/update/999",
-          patchId: "1.2.999-live",
-          publishedAt: "2026-12-06",
-        }),
-      ).rejects.toThrow("비활성화");
-    } finally {
-      if (prevFlag !== undefined) process.env.ENABLE_GEMINI_ANALYZER = prevFlag;
-    }
+describe("classifyGeminiError", () => {
+  function geminiError(status: number, code: string, message = "test error") {
+    return Object.assign(new Error(message), { status, code });
+  }
+
+  it("classifies explicit 429 codes", () => {
+    expect(classifyGeminiError(geminiError(429, "quota_exceeded"))).toBe(
+      "quota_exceeded",
+    );
+    expect(
+      classifyGeminiError(geminiError(429, "rate_limit_exceeded")),
+    ).toBe("rate_limit_exceeded");
+    expect(classifyGeminiError(geminiError(429, "too_many_requests"))).toBe(
+      "too_many_requests",
+    );
   });
 
-  it("throws a clear error when GEMINI_API_KEY is missing and legacy Gemini is explicitly re-enabled", async () => {
+  it("classifies SDK-style RESOURCE_EXHAUSTED bodies by quotaId", () => {
+    const daily = Object.assign(new Error("429 RESOURCE_EXHAUSTED"), {
+      status: 429,
+      error: {
+        code: 429,
+        status: "RESOURCE_EXHAUSTED",
+        message: "Quota exceeded",
+        details: [
+          {
+            "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+            violations: [
+              {
+                quotaId:
+                  "GenerateRequestsPerDayPerProjectPerModel-FreeTier",
+              },
+            ],
+          },
+        ],
+      },
+    });
+    expect(classifyGeminiError(daily)).toBe("quota_exceeded");
+
+    const perMinute = Object.assign(new Error("429 RESOURCE_EXHAUSTED"), {
+      status: 429,
+      error: {
+        code: 429,
+        status: "RESOURCE_EXHAUSTED",
+        message: "Quota exceeded",
+        details: [
+          {
+            "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+            violations: [
+              {
+                quotaId:
+                  "GenerateRequestsPerMinutePerProjectPerModel-FreeTier",
+              },
+            ],
+          },
+        ],
+      },
+    });
+    expect(classifyGeminiError(perMinute)).toBe("rate_limit_exceeded");
+  });
+
+  it("classifies unknown 429, auth, unavailable, and transient errors", () => {
+    expect(classifyGeminiError(new Error("429 RESOURCE_EXHAUSTED"))).toBe(
+      "unknown_429",
+    );
+    expect(classifyGeminiError(geminiError(401, "authentication"))).toBe(
+      "auth",
+    );
+    expect(
+      classifyGeminiError(
+        geminiError(
+          400,
+          "INVALID_ARGUMENT",
+          "API key not valid. Please pass a valid API key.",
+        ),
+      ),
+    ).toBe("auth");
+    expect(classifyGeminiError(geminiError(404, "model_not_found"))).toBe(
+      "unavailable",
+    );
+    expect(classifyGeminiError(geminiError(503, "service_unavailable"))).toBe(
+      "transient",
+    );
+  });
+
+  it("extracts retryDelay from error details", () => {
+    const err = Object.assign(new Error("429"), {
+      status: 429,
+      error: {
+        code: 429,
+        status: "RESOURCE_EXHAUSTED",
+        details: [
+          {
+            "@type": "type.googleapis.com/google.rpc.RetryInfo",
+            retryDelay: "15s",
+          },
+        ],
+      },
+    });
+    expect(extractGeminiRetryDelayMs(err)).toBe(15_000);
+    expect(extractGeminiRetryDelayMs(new Error("boom"))).toBeNull();
+  });
+});
+
+describe("analyzePatchWithGemini", () => {
+  const geminiBaseOptions = {
+    rawText: "가".repeat(20_000),
+    version: "1.2.999",
+    server: "live" as const,
+    sourceUrl: "https://maplestory.nexon.com/news/update/999",
+    patchId: "1.2.999-live",
+    publishedAt: "2026-12-07",
+    apiKey: "test-gemini-key",
+    retryDelayMs: 0,
+  };
+
+  function geminiError(status: number, code: string, message = "test error") {
+    return Object.assign(new Error(message), { status, code });
+  }
+
+  function patchSuccess(
+    req: GeminiGenerateRequest,
+  ): GeminiGenerateResponse {
+    return {
+      text: JSON.stringify(makeValidOpenRouterPatchJson()),
+      modelVersion: req.model,
+      usageMetadata: {
+        promptTokenCount: 100,
+        candidatesTokenCount: 50,
+        totalTokenCount: 150,
+      },
+    };
+  }
+
+  it("throws a clear error when GEMINI_API_KEY is missing", async () => {
     const prevKey = process.env.GEMINI_API_KEY;
     delete process.env.GEMINI_API_KEY;
     try {
@@ -151,12 +303,178 @@ describe("analyzePatchWithGemini (disabled legacy path)", () => {
           sourceUrl: "https://maplestory.nexon.com/news/update/999",
           patchId: "1.2.999-live",
           publishedAt: "2026-12-06",
-          enableDisabledGemini: true,
         }),
       ).rejects.toThrow("GEMINI_API_KEY");
     } finally {
       if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
     }
+  });
+
+  it("runs Pass1 on the chain head and Pass2 winner-first on the same Flash chain", async () => {
+    const calls: Array<{ model: string; schemaName: string }> = [];
+    const impl = vi.fn(
+      async (req: GeminiGenerateRequest): Promise<GeminiGenerateResponse> => {
+        calls.push({ model: req.model, schemaName: req.schemaName });
+        if (req.schemaName === "maple_patch_refinement") {
+          return {
+            text: JSON.stringify({
+              refinements: [
+                {
+                  id: "item-1",
+                  categories: ["qol"],
+                  baseScore: 72,
+                  warnings: [],
+                  changeType: null,
+                  diff_from_prev: null,
+                },
+              ],
+            }),
+            modelVersion: req.model,
+            usageMetadata: { totalTokenCount: 30 },
+          };
+        }
+        return patchSuccess(req);
+      },
+    );
+
+    const result = await analyzePatchWithGemini({
+      ...geminiBaseOptions,
+      geminiGenerateImpl: impl,
+    });
+
+    expect(calls).toEqual([
+      { model: DEFAULT_MAIN_MODEL, schemaName: "maple_patch_summary" },
+      { model: DEFAULT_MAIN_MODEL, schemaName: "maple_patch_refinement" },
+    ]);
+    expect(result.llm.provider).toBe("gemini");
+    expect(result.llm.requestedModel).toBe(DEFAULT_MAIN_MODEL);
+    expect(result.llm.refinement?.applied).toBe(true);
+    expect(result.llm.refinement?.refinedItemCount).toBe(1);
+    expect(result.patch.items).toHaveLength(1);
+  });
+
+  it("falls through to the next model immediately on quota_exceeded without retrying the exhausted model", async () => {
+    const calls: string[] = [];
+    const impl = vi.fn(
+      async (req: GeminiGenerateRequest): Promise<GeminiGenerateResponse> => {
+        calls.push(req.model);
+        if (req.model === DEFAULT_MAIN_MODEL) {
+          throw geminiError(429, "quota_exceeded", "daily quota exceeded");
+        }
+        return patchSuccess(req);
+      },
+    );
+
+    const result = await analyzePatchWithGemini({
+      ...geminiBaseOptions,
+      geminiGenerateImpl: impl,
+      enableSecondPassRefinement: false,
+    });
+
+    expect(calls).toEqual([DEFAULT_MAIN_MODEL, "gemini-3.8-flash"]);
+    expect(result.llm.requestedModel).toBe("gemini-3.8-flash");
+    expect(result.llm.attemptedModels).toEqual([
+      DEFAULT_MAIN_MODEL,
+      "gemini-3.8-flash",
+    ]);
+    expect(result.llm.quotaExhaustedModels).toEqual([DEFAULT_MAIN_MODEL]);
+  });
+
+  it("retries the same model on rate_limit_exceeded instead of falling through", async () => {
+    const calls: string[] = [];
+    let headAttempts = 0;
+    const impl = vi.fn(
+      async (req: GeminiGenerateRequest): Promise<GeminiGenerateResponse> => {
+        calls.push(req.model);
+        if (req.model === DEFAULT_MAIN_MODEL) {
+          headAttempts++;
+          if (headAttempts < 3) {
+            throw geminiError(429, "rate_limit_exceeded", "per-minute limit");
+          }
+        }
+        return patchSuccess(req);
+      },
+    );
+
+    const result = await analyzePatchWithGemini({
+      ...geminiBaseOptions,
+      geminiGenerateImpl: impl,
+      enableSecondPassRefinement: false,
+    });
+
+    expect(calls).toEqual([
+      DEFAULT_MAIN_MODEL,
+      DEFAULT_MAIN_MODEL,
+      DEFAULT_MAIN_MODEL,
+    ]);
+    expect(result.llm.requestedModel).toBe(DEFAULT_MAIN_MODEL);
+    expect(result.llm.quotaExhaustedModels).toBeUndefined();
+  });
+
+  it("treats a repeated unknown 429 as quota exhaustion and falls through", async () => {
+    const calls: string[] = [];
+    const impl = vi.fn(
+      async (req: GeminiGenerateRequest): Promise<GeminiGenerateResponse> => {
+        calls.push(req.model);
+        if (req.model === DEFAULT_MAIN_MODEL) {
+          throw new Error("429 RESOURCE_EXHAUSTED");
+        }
+        return patchSuccess(req);
+      },
+    );
+
+    const result = await analyzePatchWithGemini({
+      ...geminiBaseOptions,
+      geminiGenerateImpl: impl,
+      enableSecondPassRefinement: false,
+    });
+
+    expect(calls).toEqual([
+      DEFAULT_MAIN_MODEL,
+      DEFAULT_MAIN_MODEL,
+      "gemini-3.8-flash",
+    ]);
+    expect(result.llm.quotaExhaustedModels).toEqual([DEFAULT_MAIN_MODEL]);
+  });
+
+  it("aborts immediately on auth errors without trying fallback models", async () => {
+    const calls: string[] = [];
+    const impl = vi.fn(
+      async (req: GeminiGenerateRequest): Promise<GeminiGenerateResponse> => {
+        calls.push(req.model);
+        throw geminiError(401, "authentication", "invalid API key");
+      },
+    );
+
+    await expect(
+      analyzePatchWithGemini({
+        ...geminiBaseOptions,
+        geminiGenerateImpl: impl,
+        enableSecondPassRefinement: false,
+      }),
+    ).rejects.toThrow("인증");
+
+    expect(calls).toEqual([DEFAULT_MAIN_MODEL]);
+  });
+
+  it("keeps the Pass1 result when Pass2 refinement fails", async () => {
+    const impl = vi.fn(
+      async (req: GeminiGenerateRequest): Promise<GeminiGenerateResponse> => {
+        if (req.schemaName === "maple_patch_refinement") {
+          throw geminiError(403, "permission_denied", "refinement denied");
+        }
+        return patchSuccess(req);
+      },
+    );
+
+    const result = await analyzePatchWithGemini({
+      ...geminiBaseOptions,
+      geminiGenerateImpl: impl,
+    });
+
+    expect(result.llm.requestedModel).toBe(DEFAULT_MAIN_MODEL);
+    expect(result.llm.refinement?.applied).toBe(false);
+    expect(result.patch.items).toHaveLength(1);
   });
 });
 
@@ -288,6 +606,7 @@ describe("analyzePatchWithOpenRouter & analyzePatch", () => {
       patchId: "1.2.999-live",
       publishedAt: "2026-12-07",
       updatedAt: "2026-12-03",
+      provider: "openrouter",
       apiKey: "test-or-key",
       fetchImpl: mockFetch as unknown as typeof fetch,
       retryDelayMs: 0,
