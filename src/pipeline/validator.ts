@@ -177,6 +177,44 @@ function coerceStringArray(raw: unknown): string[] {
   return [];
 }
 
+// 과도하게 긴 LLM 출력이 저장소/정적 HTML을 비대화하지 않도록 사전 정규화 단계에서
+// 절단하는 상한(스키마 max보다 타이트하게 잡아 최종본이 항상 스키마를 통과하게 합니다).
+const MAX_PATCH_TITLE_CHARS = 200;
+const MAX_TLDR_LINE_CHARS = 300;
+const MAX_DIFF_TEXT_CHARS = 300;
+const MAX_ITEM_TITLE_CHARS = 120;
+const MAX_ITEM_SUBTITLE_CHARS = 200;
+const MAX_SUMMARY_CHARS = 400;
+const MAX_DETAIL_CHARS = 500;
+const MAX_DETAILS_COUNT = 12;
+const MAX_WARNING_CHARS = 100;
+const MAX_WARNINGS_COUNT = 12;
+const MAX_REASON_CHARS = 300;
+const MAX_VERDICT_CHARS = 500;
+const MAX_SHORT_LABEL_CHARS = 200;
+
+function truncateText(value: string, maxChars: number): string {
+  const chars = Array.from(value);
+  return chars.length <= maxChars
+    ? value
+    : `${chars.slice(0, Math.max(0, maxChars - 1)).join("")}…`;
+}
+
+function truncateWithNote(
+  value: string,
+  maxChars: number,
+  label: string,
+  notes: string[],
+): string {
+  const truncated = truncateText(value, maxChars);
+  if (truncated !== value) {
+    notes.push(
+      `[텍스트 길이 절단] ${label}: ${Array.from(value).length}자 → ${maxChars}자`,
+    );
+  }
+  return truncated;
+}
+
 /**
  * Zod 파싱 전 사전 정규화: OpenRouter 무료 모델 폴백 등에서 발생할 수 있는
  * 한글/별칭 카테고리, 점수 범위 이탈, 빈 job_specific, tldr 길이 이탈, 객체형 diff_from_prev 등을 안전하게 보정합니다.
@@ -188,10 +226,32 @@ function preNormalizeRawPatch(raw: unknown, notes: string[]): unknown {
 
   const root = { ...(raw as Record<string, unknown>) };
 
+  if (typeof root.title === "string") {
+    root.title = truncateWithNote(
+      root.title,
+      MAX_PATCH_TITLE_CHARS,
+      "title",
+      notes,
+    );
+  }
+
+  // tldr 각 줄 길이 절단 (3줄 정상 케이스에도 적용)
+  if (Array.isArray(root.tldr)) {
+    root.tldr = root.tldr.map((line) =>
+      typeof line === "string"
+        ? truncateWithNote(line, MAX_TLDR_LINE_CHARS, "tldr", notes)
+        : line,
+    );
+  }
+
   // tldr 3-tuple 안전 보정 (0개는 그대로 두어 Zod 실패)
   if (Array.isArray(root.tldr) && root.tldr.length > 0 && root.tldr.length !== 3) {
     const clean = root.tldr
-      .map((line) => (typeof line === "string" ? line.trim() : ""))
+      .map((line) =>
+        typeof line === "string"
+          ? truncateWithNote(line.trim(), MAX_TLDR_LINE_CHARS, "tldr", notes)
+          : "",
+      )
       .filter(Boolean);
     if (clean.length >= 3) {
       notes.push(`[TL;DR 길이 보정] ${clean.length}줄 → 3줄로 절단`);
@@ -236,6 +296,22 @@ function preNormalizeRawPatch(raw: unknown, notes: string[]): unknown {
         !VALID_DIFF_SEVERITIES.has(nextDiff.severity)
       ) {
         nextDiff.severity = "minor";
+      }
+      if (typeof nextDiff.summary === "string") {
+        nextDiff.summary = truncateWithNote(
+          nextDiff.summary,
+          MAX_DIFF_TEXT_CHARS,
+          "diff_from_prev.summary",
+          notes,
+        );
+      }
+      if (typeof nextDiff.detail === "string") {
+        nextDiff.detail = truncateWithNote(
+          nextDiff.detail,
+          MAX_DIFF_TEXT_CHARS,
+          "diff_from_prev.detail",
+          notes,
+        );
       }
       if (nextDiff.changeType !== undefined) {
         const mappedKind = resolveRevisionKindAlias(nextDiff.changeType);
@@ -283,6 +359,32 @@ function preNormalizeRawPatch(raw: unknown, notes: string[]): unknown {
         }
       }
       const itemId = typeof item.id === "string" ? item.id : "unknown";
+
+      // 핵심 텍스트 길이 상한 절단 (프롬프트 계약 위반 출력의 병원성 팽창 차단)
+      if (typeof item.title === "string") {
+        item.title = truncateWithNote(
+          item.title,
+          MAX_ITEM_TITLE_CHARS,
+          `${itemId}.title`,
+          notes,
+        );
+      }
+      if (typeof item.summary === "string") {
+        item.summary = truncateWithNote(
+          item.summary,
+          MAX_SUMMARY_CHARS,
+          `${itemId}.summary`,
+          notes,
+        );
+      }
+      if (typeof item.subtitle === "string") {
+        item.subtitle = truncateWithNote(
+          item.subtitle,
+          MAX_ITEM_SUBTITLE_CHARS,
+          `${itemId}.subtitle`,
+          notes,
+        );
+      }
 
       // categories 한글/별칭 정규화
       if (Array.isArray(item.categories)) {
@@ -334,6 +436,36 @@ function preNormalizeRawPatch(raw: unknown, notes: string[]): unknown {
       }
       if (!Array.isArray(item.warnings)) {
         item.warnings = coerceStringArray(item.warnings);
+      }
+
+      // details / warnings 개수·길이 상한 절단
+      if (Array.isArray(item.details)) {
+        if (item.details.length > MAX_DETAILS_COUNT) {
+          notes.push(
+            `[details 개수 절단] ${itemId}: ${item.details.length}개 → ${MAX_DETAILS_COUNT}개`,
+          );
+        }
+        item.details = item.details
+          .slice(0, MAX_DETAILS_COUNT)
+          .map((d) =>
+            typeof d === "string"
+              ? truncateWithNote(d, MAX_DETAIL_CHARS, `${itemId}.details`, notes)
+              : d,
+          );
+      }
+      if (Array.isArray(item.warnings)) {
+        if (item.warnings.length > MAX_WARNINGS_COUNT) {
+          notes.push(
+            `[warnings 개수 절단] ${itemId}: ${item.warnings.length}개 → ${MAX_WARNINGS_COUNT}개`,
+          );
+        }
+        item.warnings = item.warnings
+          .slice(0, MAX_WARNINGS_COUNT)
+          .map((w) =>
+            typeof w === "string"
+              ? truncateWithNote(w, MAX_WARNING_CHARS, `${itemId}.warnings`, notes)
+              : w,
+          );
       }
 
       // item.changeType 한글/별칭 보정
@@ -395,6 +527,14 @@ function preNormalizeRawPatch(raw: unknown, notes: string[]): unknown {
               nextPi.job = jobText;
             }
           }
+          if (typeof nextPi.reason === "string") {
+            nextPi.reason = truncateWithNote(
+              nextPi.reason,
+              MAX_REASON_CHARS,
+              `${itemId}.persona_impacts.reason`,
+              notes,
+            );
+          }
           return nextPi;
         });
       }
@@ -409,6 +549,15 @@ function preNormalizeRawPatch(raw: unknown, notes: string[]): unknown {
         if (!Array.isArray(ba.structural_tags)) {
           ba.structural_tags = coerceStringArray(ba.structural_tags);
         }
+        if (typeof ba.job === "string") {
+          ba.job = truncateWithNote(ba.job, MAX_SHORT_LABEL_CHARS, `${itemId}.balance_analysis.job`, notes);
+        }
+        if (typeof ba.skill === "string") {
+          ba.skill = truncateWithNote(ba.skill, MAX_SHORT_LABEL_CHARS, `${itemId}.balance_analysis.skill`, notes);
+        }
+        if (typeof ba.verdict === "string") {
+          ba.verdict = truncateWithNote(ba.verdict, MAX_VERDICT_CHARS, `${itemId}.balance_analysis.verdict`, notes);
+        }
         item.balance_analysis = ba;
       }
 
@@ -421,6 +570,9 @@ function preNormalizeRawPatch(raw: unknown, notes: string[]): unknown {
         const cm = { ...(item.cosmetic_meta as Record<string, unknown>) };
         if (!Array.isArray(cm.image_urls)) {
           cm.image_urls = coerceStringArray(cm.image_urls);
+        }
+        if (typeof cm.shared_scope === "string") {
+          cm.shared_scope = truncateWithNote(cm.shared_scope, MAX_WARNING_CHARS, `${itemId}.cosmetic_meta.shared_scope`, notes);
         }
         item.cosmetic_meta = cm;
       }
@@ -444,6 +596,12 @@ function preNormalizeRawPatch(raw: unknown, notes: string[]): unknown {
         }
         if (typeof bm.max_milestone_count === "number" && Number.isFinite(bm.max_milestone_count)) {
           bm.max_milestone_count = Math.max(1, Math.round(bm.max_milestone_count));
+        }
+        if (typeof bm.item_name === "string") {
+          bm.item_name = truncateWithNote(bm.item_name, MAX_SHORT_LABEL_CHARS, `${itemId}.bm_cost_breakdown.item_name`, notes);
+        }
+        if (typeof bm.auction_note === "string") {
+          bm.auction_note = truncateWithNote(bm.auction_note, MAX_REASON_CHARS, `${itemId}.bm_cost_breakdown.auction_note`, notes);
         }
         item.bm_cost_breakdown = bm;
       }

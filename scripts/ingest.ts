@@ -84,9 +84,30 @@ export function parseArgs(argv: string[]): CliArgs {
     );
   }
 
+  const file =
+    typeof map.get("file") === "string" ? String(map.get("file")) : undefined;
+  const url =
+    typeof map.get("url") === "string" ? String(map.get("url")) : undefined;
+
+  // --file 단독 수집은 저장될 sourceUrl이 로컬 플레이스홀더가 되므로,
+  // 유효한 https:// 원문 URL을 fail-fast로 강제합니다.
+  if (file !== undefined && file.trim() !== "") {
+    let isHttpsUrl = false;
+    try {
+      isHttpsUrl = url !== undefined && new URL(url).protocol === "https:";
+    } catch {
+      isHttpsUrl = false;
+    }
+    if (!isHttpsUrl) {
+      throw new Error(
+        "--file로 수집할 때는 유효한 https:// --url(공지 원문 URL)이 필요합니다. (로컬 파일만으로는 패치의 sourceUrl을 확정할 수 없습니다)",
+      );
+    }
+  }
+
   return {
-    url: typeof map.get("url") === "string" ? String(map.get("url")) : undefined,
-    file: typeof map.get("file") === "string" ? String(map.get("file")) : undefined,
+    url,
+    file,
     version,
     server,
     prev,
@@ -210,8 +231,11 @@ async function main() {
     ? ((JSON.parse(existingMetaRaw) as { sha256?: string }).sha256 ?? null)
     : null;
 
+  const patchJsonPath = path.join(patchesDir, `${patchId}.json`);
+  const patchJsonExists = (await readIfExists(patchJsonPath)) !== null;
+
   if (existingMetaRaw && !args.force) {
-    if (existingSha256 === fetched.sha256) {
+    if (existingSha256 === fetched.sha256 && patchJsonExists) {
       console.log(
         `[ingest] 원문 해시 동일 (${fetched.sha256.slice(0, 10)}). 변경 없음 — 분석 생략 (--force로 강제 재실행 가능).`,
       );
@@ -229,7 +253,13 @@ async function main() {
       );
       return;
     }
-    console.log(`[ingest] 사후 수정 공지 감지! 기존 해시와 달라 재분석을 진행합니다.`);
+    if (existingSha256 === fetched.sha256) {
+      console.log(
+        "[ingest] 원문 해시는 동일하지만 패치 JSON이 없어 재분석을 진행합니다.",
+      );
+    } else {
+      console.log(`[ingest] 사후 수정 공지 감지! 기존 해시와 달라 재분석을 진행합니다.`);
+    }
   }
 
   let prevRawText: string | null = null;
@@ -254,12 +284,13 @@ async function main() {
   };
 
   if (args.dryRun) {
-    await writeFileAtomic(rawPath, fetched.bodyText);
-    await writeFileAtomic(
-      metaPath,
-      JSON.stringify(metaPayload, null, 2),
+    // 메타 해시를 기록하면 다음 실수집이 "변경 없음"으로 오판하므로 기록하지 않고,
+    // 원문 스냅샷과 기존 raw는 건드리지 않는 별도 dry-run 파일에만 남깁니다.
+    const dryRunRawPath = path.join(rawDir, `${patchId}.dry-run.txt`);
+    await writeFileAtomic(dryRunRawPath, fetched.bodyText);
+    console.log(
+      `[ingest] --dry-run 완료. 원문 스냅샷 저장됨: ${dryRunRawPath} (메타 해시 미기록 — 실수집 시 정상 분석)`,
     );
-    console.log(`[ingest] --dry-run 완료. 원문 스냅샷 저장됨: ${rawPath}`);
     await appendStepSummary(
       formatSummaryTable([
         ["상태", "드라이런 완료 (LLM 분석 생략)"],

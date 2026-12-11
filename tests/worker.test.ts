@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import worker, { CONTENT_SECURITY_POLICY } from "@/worker";
+import { CONTENT_SECURITY_POLICY } from "@/lib/csp";
+import worker from "@/worker";
 
 function createMockEnv(options?: {
   getRows?: Array<{

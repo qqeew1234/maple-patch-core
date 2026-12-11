@@ -1,4 +1,5 @@
 import { VIEWERSHIP_CONFIG } from "./algorithms/viewership";
+import { CONTENT_SECURITY_POLICY } from "./lib/csp";
 import { isSafeId } from "./lib/safeId";
 
 interface D1PreparedStatementLike {
@@ -47,23 +48,6 @@ function isAllowedPostOrigin(request: Request): boolean {
   return false;
 }
 
-// CSP: 인라인 테마 스크립트/Astro 아일랜드 런타임('unsafe-inline'), Pretendard CDN(jsdelivr),
-// 공용 앱 스위처(https://yunyun.page/nav.js), 동일 출처 API만 허용하고 나머지는 차단합니다.
-// public/_headers의 CSP와 반드시 동일하게 유지하세요 (tests/worker.test.ts에서 동기화 검증).
-export const CONTENT_SECURITY_POLICY =
-  "default-src 'self'; " +
-  "script-src 'self' 'unsafe-inline' https://yunyun.page; " +
-  "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://yunyun.page; " +
-  "font-src 'self' https://cdn.jsdelivr.net https://yunyun.page data:; " +
-  "img-src 'self' data: blob: https:; " +
-  "connect-src 'self' https://yunyun.page; " +
-  "media-src 'self' data:; " +
-  "object-src 'none'; " +
-  "base-uri 'self'; " +
-  "form-action 'self'; " +
-  "frame-ancestors 'self'; " +
-  "worker-src 'self'";
-
 function withSecurityHeaders(response: Response): Response {
   const headers = new Headers(response.headers);
   headers.set("X-Content-Type-Options", "nosniff");
@@ -92,7 +76,10 @@ function jsonError(
 ): Response {
   return Response.json(
     { error: message },
-    { status, headers: { ...extraHeaders } },
+    {
+      status,
+      headers: { "Cache-Control": "no-store", ...extraHeaders },
+    },
   );
 }
 
@@ -105,7 +92,7 @@ async function handleGetFocus(url: URL, env: Env): Promise<Response> {
   let results: FocusRow[] | undefined;
   try {
     const queryResult = await env.DB.prepare(
-      "SELECT item_id, total_focus_sec, focus_views FROM item_focus WHERE patch_id = ?",
+      "SELECT item_id, total_focus_sec, focus_views FROM item_focus WHERE patch_id = ? LIMIT 500",
     )
       .bind(patchId)
       .all<FocusRow>();
@@ -219,57 +206,74 @@ async function handlePostFocus(request: Request, env: Env): Promise<Response> {
   return new Response(null, { status: 204 });
 }
 
+async function handleWorkerFetch(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  const url = new URL(request.url);
+
+  if (url.pathname === "/api/focus") {
+    if (request.method === "GET" || request.method === "HEAD") {
+      const res = await handleGetFocus(url, env);
+      // HEAD는 본문 없이 GET과 동일한 상태·헤더를 반환합니다.
+      return withSecurityHeaders(
+        request.method === "HEAD"
+          ? new Response(null, { status: res.status, headers: res.headers })
+          : res,
+      );
+    }
+    if (request.method === "POST") {
+      return withSecurityHeaders(await handlePostFocus(request, env));
+    }
+    return withSecurityHeaders(
+      jsonError("method not allowed", 405, { Allow: "GET, HEAD, POST" }),
+    );
+  }
+
+  if (url.pathname === "/version.json" && request.method === "GET") {
+    const res = await env.ASSETS.fetch(request);
+    const headers = new Headers(res.headers);
+    headers.set("Cache-Control", "no-store, no-cache, must-revalidate");
+    return withSecurityHeaders(
+      new Response(res.body, {
+        status: res.status,
+        statusText: res.statusText,
+        headers,
+      }),
+    );
+  }
+
+  const assetRes = await env.ASSETS.fetch(request);
+  // 해시 파일명(_astro/*)은 배포 시 URL이 바뀌므로 장기 불변 캐시 적용
+  if (url.pathname.startsWith("/_astro/")) {
+    const headers = new Headers(assetRes.headers);
+    headers.set(
+      "Cache-Control",
+      "public, max-age=31536000, immutable",
+    );
+    return withSecurityHeaders(
+      new Response(assetRes.body, {
+        status: assetRes.status,
+        statusText: assetRes.statusText,
+        headers,
+      }),
+    );
+  }
+  return withSecurityHeaders(assetRes);
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url);
-
-    if (url.pathname === "/api/focus") {
-      if (request.method === "GET" || request.method === "HEAD") {
-        const res = await handleGetFocus(url, env);
-        // HEAD는 본문 없이 GET과 동일한 상태·헤더를 반환합니다.
-        return withSecurityHeaders(
-          request.method === "HEAD"
-            ? new Response(null, { status: res.status, headers: res.headers })
-            : res,
-        );
+    try {
+      return await handleWorkerFetch(request, env);
+    } catch (err) {
+      console.error("[worker] unhandled fetch error:", err);
+      const errorResponse = jsonError("service unavailable", 503);
+      try {
+        return withSecurityHeaders(errorResponse);
+      } catch {
+        return errorResponse;
       }
-      if (request.method === "POST") {
-        return withSecurityHeaders(await handlePostFocus(request, env));
-      }
-      return withSecurityHeaders(
-        jsonError("method not allowed", 405, { Allow: "GET, HEAD, POST" }),
-      );
     }
-
-    if (url.pathname === "/version.json" && request.method === "GET") {
-      const res = await env.ASSETS.fetch(request);
-      const headers = new Headers(res.headers);
-      headers.set("Cache-Control", "no-store, no-cache, must-revalidate");
-      return withSecurityHeaders(
-        new Response(res.body, {
-          status: res.status,
-          statusText: res.statusText,
-          headers,
-        }),
-      );
-    }
-
-    const assetRes = await env.ASSETS.fetch(request);
-    // 해시 파일명(_astro/*)은 배포 시 URL이 바뀌므로 장기 불변 캐시 적용
-    if (url.pathname.startsWith("/_astro/")) {
-      const headers = new Headers(assetRes.headers);
-      headers.set(
-        "Cache-Control",
-        "public, max-age=31536000, immutable",
-      );
-      return withSecurityHeaders(
-        new Response(assetRes.body, {
-          status: assetRes.status,
-          statusText: assetRes.statusText,
-          headers,
-        }),
-      );
-    }
-    return withSecurityHeaders(assetRes);
   },
 };

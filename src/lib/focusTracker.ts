@@ -6,6 +6,8 @@ const FOCUS_FADE_MS = VIEWERSHIP_CONFIG.focusFadeMs;
 const MIN_FOCUS_SECONDS = VIEWERSHIP_CONFIG.minFocusSeconds;
 const MAX_FOCUS_SECONDS_PER_SESSION =
   VIEWERSHIP_CONFIG.maxFocusSecondsPerSession;
+const MAX_ITEMS_PER_BEACON = VIEWERSHIP_CONFIG.maxItemsPerBeacon;
+const MAX_BEACON_BODY_BYTES = VIEWERSHIP_CONFIG.maxBeaconBodyBytes;
 
 export function useFocusTracker(params: {
   patchId: string;
@@ -224,32 +226,89 @@ export function useFocusTracker(params: {
     return () => window.clearInterval(timer);
   }, []);
 
-  // Single beacon flush on page leave / tab hide
+  // Chunked beacon flush on page leave / tab hide.
+  // 전송에 성공(큐잉)한 항목만 누적 맵에서 제거하고, 실패한 항목은 다음 flush에 재시도합니다.
   useEffect(() => {
     if (typeof window === "undefined") return;
 
     const flush = () => {
-      const items: Array<{ id: string; sec: number }> = [];
+      const pending: Array<{ id: string; sec: number }> = [];
       for (const [id, sec] of accumulatedRef.current.entries()) {
         if (sec >= MIN_FOCUS_SECONDS) {
-          items.push({ id, sec: Math.min(MAX_FOCUS_SECONDS_PER_SESSION, sec) });
+          pending.push({ id, sec });
+        } else {
+          // 기준 미달 항목은 이번 flush에서 만료 처리합니다.
+          accumulatedRef.current.delete(id);
         }
       }
-      accumulatedRef.current.clear();
-      if (items.length === 0) return;
+      if (pending.length === 0) return;
 
-      const body = JSON.stringify({ patchId, items });
-      if (navigator.sendBeacon) {
-        const blob = new Blob([body], { type: "application/json" });
-        navigator.sendBeacon("/api/focus", blob);
-      } else {
+      const toWireItems = (rawChunk: Array<{ id: string; sec: number }>) =>
+        rawChunk.map(({ id, sec }) => ({
+          id,
+          sec: Math.min(MAX_FOCUS_SECONDS_PER_SESSION, sec),
+        }));
+
+      const removeSent = (rawChunk: Array<{ id: string; sec: number }>) => {
+        for (const { id, sec } of rawChunk) {
+          if (accumulatedRef.current.get(id) === sec) {
+            accumulatedRef.current.delete(id);
+          }
+        }
+      };
+
+      const sendChunk = (rawChunk: Array<{ id: string; sec: number }>) => {
+        const body = JSON.stringify({ patchId, items: toWireItems(rawChunk) });
+        let queued = false;
+        if (navigator.sendBeacon) {
+          try {
+            queued = navigator.sendBeacon(
+              "/api/focus",
+              new Blob([body], { type: "application/json" }),
+            );
+          } catch {
+            queued = false;
+          }
+        }
+        if (queued) {
+          removeSent(rawChunk);
+          return;
+        }
+        // sendBeacon 미지원/큐잉 실패 시 keepalive fetch로 폴백하고,
+        // 응답 성공 시에만 누적분에서 제거합니다 (실패 시 다음 flush에서 재전송).
         fetch("/api/focus", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body,
           keepalive: true,
-        }).catch(() => {});
+        })
+          .then((r) => {
+            if (r.ok) removeSent(rawChunk);
+          })
+          .catch(() => {
+            // 전송 실패 — 항목을 누적 맵에 남겨 다음 flush에서 재시도합니다.
+          });
+      };
+
+      // 비콘당 최대 항목 수로 청크를 나누되, 직렬화 크기 상한도 함께 준수합니다.
+      // (SAFE_ID·patchId가 ASCII라 문자열 길이가 곧 바이트 길이입니다.)
+      let chunk: Array<{ id: string; sec: number }> = [];
+      for (const entry of pending) {
+        const candidateBytes = JSON.stringify({
+          patchId,
+          items: toWireItems([...chunk, entry]),
+        }).length;
+        if (
+          chunk.length > 0 &&
+          (chunk.length >= MAX_ITEMS_PER_BEACON ||
+            candidateBytes > MAX_BEACON_BODY_BYTES)
+        ) {
+          sendChunk(chunk);
+          chunk = [];
+        }
+        chunk.push(entry);
       }
+      if (chunk.length > 0) sendChunk(chunk);
     };
 
     const onVisibilityChange = () => {

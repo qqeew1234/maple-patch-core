@@ -16,8 +16,8 @@ export const VIEWERSHIP_CONFIG = {
   /** 스크롤 초점 탐색 대상이 되는 뷰포트 상단·하단 가시 비율 */
   viewportVisibleMinRatio: 0.1,
   viewportVisibleMaxRatio: 0.9,
-  /** /api/focus 비콘 1회당 허용되는 최대 항목 수 */
-  maxItemsPerBeacon: 30,
+  /** /api/focus 비콘 1회당 허용되는 최대 항목 수 (클라이언트도 동일 상한으로 청크 분할) */
+  maxItemsPerBeacon: 50,
   /** /api/focus 요청 본문 최대 크기(bytes) */
   maxBeaconBodyBytes: 4096,
   /** 누적 체류시간(초) log10 가중치 */

@@ -1087,6 +1087,7 @@ async function executeOpenRouterJsonRequest(params: {
   idleTimeoutMs: number;
   enableStreaming: boolean;
   logPrefix: string;
+  validateParsedJson?: (parsedJson: unknown) => void;
 }): Promise<ExecuteOpenRouterJsonResult> {
   const attemptedModels: string[] = [];
   const failedModels: string[] = [];
@@ -1294,17 +1295,27 @@ async function executeOpenRouterJsonRequest(params: {
         }
 
         let parsedJson: unknown;
+        let failureStage: "parse" | "validation" = "parse";
         try {
           parsedJson = parseJsonObjectFromLlmText(outcome.content);
+          if (params.validateParsedJson) {
+            failureStage = "validation";
+            params.validateParsedJson(parsedJson);
+          }
         } catch (err) {
           transientAttempt++;
-          const reason = err instanceof Error ? err.message : String(err);
+          const reason =
+            failureStage === "validation"
+              ? formatValidationError(err)
+              : err instanceof Error
+                ? err.message
+                : String(err);
           const truncNote =
             outcome.finishReason === "length"
               ? " (출력 토큰 한도 도달로 JSON 절단)"
               : "";
           lastError = new Error(
-            `OpenRouter JSON 응답 파싱 실패${truncNote} (model=${outcome.model ?? activeModel}): ${reason}`,
+            `OpenRouter ${failureStage === "validation" ? "응답 스키마 검증 실패" : "JSON 응답 파싱 실패"}${truncNote} (model=${outcome.model ?? activeModel}): ${reason}`,
           );
           if (formatMode === "json_schema") {
             formatMode = "json_object";
@@ -1459,6 +1470,52 @@ function applyRefinementEntries(
     refinedItemCount,
     notes: revalidated.notes,
   };
+}
+
+/**
+ * Pass1 최종본을 1회만 검증합니다: null 옵션 필드 정리 → 권위 필드(id/version/server/
+ * sourceUrl/날짜/previousVersionId) 병합 → Zod·정규화. 검증 실패는 throw되며,
+ * 실행 루프가 이를 transient 오류로 취급해 재시도/다음 후보 모델 폴백을 수행합니다.
+ */
+function validatePass1Patch(
+  parsedJson: unknown,
+  options: AnalyzePatchOptions,
+): ValidationResult {
+  const stripped = stripNullOptionalFields(parsedJson);
+  const merged =
+    stripped && typeof stripped === "object" && !Array.isArray(stripped)
+      ? {
+          ...(stripped as Record<string, unknown>),
+          id: options.patchId,
+          version: options.version,
+          server: options.server,
+          sourceUrl: options.sourceUrl,
+          publishedAt: options.publishedAt,
+          ...(options.updatedAt ? { updatedAt: options.updatedAt } : {}),
+          previousVersionId: options.previousVersionId ?? null,
+        }
+      : stripped;
+  return validateAndNormalizePatch(merged);
+}
+
+function formatValidationError(err: unknown): string {
+  if (
+    err &&
+    typeof err === "object" &&
+    Array.isArray((err as { issues?: unknown }).issues)
+  ) {
+    const issues = (err as {
+      issues: Array<{ path?: unknown; message?: unknown }>;
+    }).issues;
+    const parts = issues.slice(0, 5).map((issue) => {
+      const path = Array.isArray(issue.path) ? issue.path.join(".") : "";
+      const message =
+        typeof issue.message === "string" ? issue.message : "invalid value";
+      return path ? `${path}: ${message}` : message;
+    });
+    if (parts.length > 0) return parts.join("; ");
+  }
+  return err instanceof Error ? err.message : String(err);
 }
 
 async function refinePatchClassificationWithOpenRouter(params: {
@@ -1643,6 +1700,7 @@ export async function analyzePatchWithOpenRouter(
     revisionNotes: options.revisionNotes,
   });
 
+  let pass1Validation: ValidationResult | null = null;
   const res = await executeOpenRouterJsonRequest({
     apiKey,
     models: candidateModels,
@@ -1663,24 +1721,18 @@ export async function analyzePatchWithOpenRouter(
     idleTimeoutMs,
     enableStreaming,
     logPrefix: "openrouter",
+    validateParsedJson: (parsedJson) => {
+      pass1Validation = validatePass1Patch(parsedJson, options);
+    },
   });
 
-  const normalizedJson = stripNullOptionalFields(res.parsedJson);
-  const validated = validateAndNormalizePatch(normalizedJson);
+  const validated =
+    pass1Validation ?? validatePass1Patch(res.parsedJson, options);
   console.log(
     `[openrouter] 성공 (시도 ${res.attempt}, ${res.elapsedSec}s, requested=${res.requestedModel}, model=${res.model ?? res.requestedModel}, provider=${res.provider ?? "unknown"}, items=${validated.patch.items.length})`,
   );
 
-  const authoritativePatch: PatchSummary = {
-    ...validated.patch,
-    id: options.patchId,
-    version: options.version,
-    server: options.server,
-    sourceUrl: options.sourceUrl,
-    publishedAt: options.publishedAt,
-    updatedAt: options.updatedAt ?? validated.patch.updatedAt,
-    previousVersionId: options.previousVersionId ?? null,
-  };
+  const authoritativePatch: PatchSummary = validated.patch;
   const pass1Notes = validated.notes;
   const llm: LlmExecutionMeta = {
     provider: "openrouter",
@@ -2064,6 +2116,7 @@ async function executeGeminiJsonRequest(params: {
   maxTotalAttempts: number;
   deadlineAt: number | null;
   logPrefix: string;
+  validateParsedJson?: (parsedJson: unknown) => void;
 }): Promise<GeminiExecuteResult> {
   const attemptedModels: string[] = [];
   const failedModels: string[] = [];
@@ -2210,17 +2263,28 @@ async function executeGeminiJsonRequest(params: {
         }
 
         let parsedJson: unknown;
+        let failureStage: "parse" | "validation" = "parse";
         try {
           parsedJson = parseJsonObjectFromLlmText(text);
-        } catch (parseErr) {
+          if (params.validateParsedJson) {
+            failureStage = "validation";
+            params.validateParsedJson(parsedJson);
+          }
+        } catch (err) {
           transientAttempt++;
           const reason =
-            parseErr instanceof Error ? parseErr.message : String(parseErr);
+            failureStage === "validation"
+              ? formatValidationError(err)
+              : err instanceof Error
+                ? err.message
+                : String(err);
+          const failureLabel =
+            failureStage === "validation" ? "스키마 검증 실패" : "JSON 파싱 실패";
           lastError = new Error(
-            `Gemini JSON 응답 파싱 실패 (model=${activeModel}): ${reason}`,
+            `Gemini ${failureStage === "validation" ? "응답 스키마 검증 실패" : "JSON 응답 파싱 실패"} (model=${activeModel}): ${reason}`,
           );
           console.warn(
-            `[${params.logPrefix}] ${activeModel} JSON 파싱 실패 (transient ${transientAttempt}/${params.transientAttemptsPerModel}): ${reason}`,
+            `[${params.logPrefix}] ${activeModel} ${failureLabel} (transient ${transientAttempt}/${params.transientAttemptsPerModel}): ${reason}`,
           );
           if (transientAttempt < params.transientAttemptsPerModel) {
             if (
@@ -2511,6 +2575,7 @@ export async function analyzePatchWithGemini(
     revisionNotes: options.revisionNotes,
   });
 
+  let pass1Validation: ValidationResult | null = null;
   const res = await executeGeminiJsonRequest({
     apiKey,
     generateImpl: options.geminiGenerateImpl,
@@ -2534,24 +2599,18 @@ export async function analyzePatchWithGemini(
     ),
     deadlineAt,
     logPrefix: "gemini",
+    validateParsedJson: (parsedJson) => {
+      pass1Validation = validatePass1Patch(parsedJson, options);
+    },
   });
 
-  const normalizedJson = stripNullOptionalFields(res.parsedJson);
-  const validated = validateAndNormalizePatch(normalizedJson);
+  const validated =
+    pass1Validation ?? validatePass1Patch(res.parsedJson, options);
   console.log(
     `[gemini] 성공 (시도 ${res.attempt}, requested=${res.requestedModel}, model=${res.modelVersion ?? res.requestedModel}, items=${validated.patch.items.length})`,
   );
 
-  const authoritativePatch: PatchSummary = {
-    ...validated.patch,
-    id: options.patchId,
-    version: options.version,
-    server: options.server,
-    sourceUrl: options.sourceUrl,
-    publishedAt: options.publishedAt,
-    updatedAt: options.updatedAt ?? validated.patch.updatedAt,
-    previousVersionId: options.previousVersionId ?? null,
-  };
+  const authoritativePatch: PatchSummary = validated.patch;
   const pass1Notes = validated.notes;
   const llm: LlmExecutionMeta = {
     provider: "gemini",

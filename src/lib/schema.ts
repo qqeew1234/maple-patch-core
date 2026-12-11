@@ -37,42 +37,42 @@ export const FocusMetricsSchema = z.object({
 
 export const PersonaImpactSchema = z.object({
   group: PersonaGroupSchema,
-  job: z.string().optional(),
+  job: z.string().max(200).optional(),
   impact: z.enum(["buff", "nerf", "neutral", "mixed"]),
-  reason: z.string(),
+  reason: z.string().max(1000),
 });
 
 export const BalanceAnalysisSchema = z.object({
-  job: z.string(),
-  skill: z.string(),
+  job: z.string().max(200),
+  skill: z.string().max(200),
   theoretical_damage_delta_pct: z.number().nullable(),
-  structural_tags: z.array(z.string()),
-  verdict: z.string(),
+  structural_tags: z.array(z.string().max(100)).max(50),
+  verdict: z.string().max(2000),
 });
 
 export const BmCostBreakdownSchema = z.object({
-  item_name: z.string(),
+  item_name: z.string().max(200),
   unit_price: z.number().nonnegative(),
   max_milestone_count: z.number().int().positive(),
   max_milestone_total: z.number().nonnegative(),
   maple_point_allowed: z.boolean(),
   tradable: z.boolean(),
-  auction_note: z.string().optional(),
+  auction_note: z.string().max(1000).optional(),
 });
 
 export const CosmeticMetaSchema = z.object({
-  image_urls: z.array(z.string()),
+  image_urls: z.array(z.string().max(2000)).max(50),
   dyeable: z.boolean(),
   tradable: z.boolean(),
-  shared_scope: z.string().optional(),
+  shared_scope: z.string().max(200).optional(),
 });
 
 export const RevisionKindSchema = z.enum(["added", "modified"]);
 
 export const DiffEntrySchema = z.object({
-  categories: z.array(z.string()).min(1),
-  summary: z.string(),
-  detail: z.string(),
+  categories: z.array(z.string()).min(1).max(20),
+  summary: z.string().max(1000),
+  detail: z.string().max(1000),
   severity: z.enum(["critical", "major", "minor"]),
   changeType: RevisionKindSchema.optional(),
   updatedAt: SafeDateSchema.optional(),
@@ -83,16 +83,17 @@ export const PatchItemSchema = z.object({
   baseScore: z.number().min(0).max(100).default(50),
   metrics: FocusMetricsSchema.default({ focusSeconds: 0, focusViews: 0 }),
   categories: z.array(CategorySchema).min(1),
-  title: z.string(),
-  subtitle: z.string().optional(),
+  title: z.string().max(200),
+  subtitle: z.string().max(200).optional(),
   summary: z
     .string()
+    .max(2000)
     .describe(
       "1~2문장(120자 이내) 개괄 요약, 개별 항목 나열 금지 (쉼표·슬래시로 3개 이상 나열 금지, 사소한 내역은 '외 자잘한 오류 다수 수정' 등으로 압축)",
     ),
-  details: z.array(z.string()),
-  persona_impacts: z.array(PersonaImpactSchema),
-  warnings: z.array(z.string()),
+  details: z.array(z.string().max(1000)).max(50),
+  persona_impacts: z.array(PersonaImpactSchema).max(50),
+  warnings: z.array(z.string().max(200)).max(20),
   balance_analysis: BalanceAnalysisSchema.optional(),
   bm_cost_breakdown: BmCostBreakdownSchema.optional(),
   cosmetic_meta: CosmeticMetaSchema.optional(),
@@ -104,16 +105,20 @@ export const PatchSummarySchema = z.object({
   id: SafeIdSchema,
   version: z.string().regex(VERSION_RE, "invalid version"),
   server: z.enum(["live", "test"]),
-  title: z.string(),
+  title: z.string().max(500),
   publishedAt: SafeDateSchema,
   updatedAt: SafeDateSchema,
   sourceUrl: z
     .string()
     .refine((v) => /^https?:\/\//i.test(v), "http/https URL only"),
   previousVersionId: SafeIdSchema.nullable(),
-  tldr: z.tuple([z.string(), z.string(), z.string()]),
-  diff_from_prev: z.array(DiffEntrySchema),
-  items: z.array(PatchItemSchema),
+  tldr: z.tuple([
+    z.string().max(1000),
+    z.string().max(1000),
+    z.string().max(1000),
+  ]),
+  diff_from_prev: z.array(DiffEntrySchema).max(50),
+  items: z.array(PatchItemSchema).min(1),
 });
 
 export const PatchIndexEntrySchema = z.object({
