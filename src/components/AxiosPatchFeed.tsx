@@ -3,7 +3,11 @@ import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useFocusTracker } from "@/lib/focusTracker";
 import { LG_MEDIA_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { rankPatchItems } from "@/lib/ranking";
-import { buildSearchIndex, searchItems } from "@/lib/search";
+import {
+  buildSearchIndex,
+  searchItems,
+  tokenizeSearchQuery,
+} from "@/lib/search";
 import {
   resolveItemRevisionMap,
   resolvePatchUpdatedAt,
@@ -31,6 +35,7 @@ interface AxiosPatchFeedProps {
 export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
   const [category, setCategory] = useState<CategoryFilter>("all");
   const [query, setQuery] = useState("");
+  const hasQuery = tokenizeSearchQuery(query).length > 0;
   const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
   const [overviewOpen, setOverviewOpen] = useState(false);
@@ -135,7 +140,7 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
     hoveredItemId !== null ||
     expandedItemId !== null ||
     overviewOpen ||
-    query.trim() !== "" ||
+    hasQuery ||
     isFeedFocused ||
     isScrolling;
 
@@ -189,8 +194,6 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
     () => filterByCategory(category, sortedAll),
     [filterByCategory, sortedAll, category],
   );
-
-  const hasQuery = query.trim() !== "";
 
   const visibleItems = useMemo(
     () => searchItems(filtered, query, searchIndex),
@@ -313,13 +316,17 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
       // Idle (nothing selected) or mobile: category change only, as before.
       if (!isDesktopDetailOpen) return;
 
-      reconcileDesktopSelection(filterByCategory(next, sortedAll));
+      reconcileDesktopSelection(
+        searchItems(filterByCategory(next, sortedAll), query, searchIndex),
+      );
     },
     [
       isDesktopDetailOpen,
       reconcileDesktopSelection,
       filterByCategory,
       sortedAll,
+      query,
+      searchIndex,
     ],
   );
 
@@ -544,6 +551,9 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
         suppressScrollRestoreRef.current = false;
         return;
       }
+      // Crossing below lg hands the screen to the mobile deck modal (which
+      // locks body scroll itself); restoring here would be lost/contested.
+      if (!window.matchMedia(LG_MEDIA_QUERY).matches) return;
       window.requestAnimationFrame(() => {
         window.scrollTo({ top: prevScrollY, behavior: "instant" });
       });
@@ -849,7 +859,6 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
         prevSlide={prevSlide}
         nextSlide={nextSlide}
         nextNextSlide={nextNextSlide}
-        currentIndex={currentSlideIndex >= 0 ? currentSlideIndex + 1 : undefined}
         totalCount={slides.length}
         onClose={handleCloseModal}
         onCommitPrev={handlePrev}

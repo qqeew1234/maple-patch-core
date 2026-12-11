@@ -34,7 +34,6 @@ interface ModalDialogShellProps {
   prevSlide?: ModalSlideData | null;
   nextSlide?: ModalSlideData | null;
   nextNextSlide?: ModalSlideData | null;
-  currentIndex?: number;
   totalCount?: number;
   /**
    * When the viewport crosses into desktop while the mobile modal is open,
