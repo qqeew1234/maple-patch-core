@@ -148,10 +148,37 @@ const websiteJsonLdJson = websiteJsonLd
         class="ui-dock-top sticky top-0 z-30 w-full transition-transform duration-300 ease-out will-change-transform"
       >
         <div class="w-full max-w-[1400px] mx-auto px-4 sm:px-6 py-3 sm:py-3.5 flex flex-wrap md:flex-nowrap items-center justify-between gap-3 sm:gap-4">
-          <div class="flex items-center shrink-0">
+          <div class="flex items-center shrink-0 gap-2 sm:gap-2.5 min-w-0">
+            <a
+              href="https://yunyun.page"
+              aria-label="윤윤 서비스 허브로 이동"
+              class="hub-brand-link"
+            >
+              <img
+                src="https://yunyun.page/logo-mark.svg"
+                alt=""
+                width="22"
+                height="22"
+                decoding="async"
+                style="border-radius: 6px;"
+                class="hub-brand-logo hub-logo-dark"
+                aria-hidden="true"
+              />
+              <img
+                src="https://yunyun.page/favicon.svg"
+                alt=""
+                width="22"
+                height="22"
+                decoding="async"
+                style="border-radius: 6px;"
+                class="hub-brand-logo hub-logo-light"
+                aria-hidden="true"
+              />
+            </a>
+            <span class="hub-brand-separator" aria-hidden="true">/</span>
             <a
               href="/"
-              class="flex items-center gap-2.5 sm:gap-3 ui-ink font-bold text-2xl sm:text-[26px] tracking-tight whitespace-nowrap hover:opacity-85 transition-opacity"
+              class="flex items-center gap-2 sm:gap-3 ui-ink font-bold text-[20px] sm:text-[26px] tracking-tight whitespace-nowrap hover:opacity-85 transition-opacity"
             >
               <img
                 src="/favicon.svg"
@@ -159,7 +186,7 @@ const websiteJsonLdJson = websiteJsonLd
                 width="40"
                 height="40"
                 decoding="async"
-                class="w-9 h-9 sm:w-10 sm:h-10 object-contain shrink-0"
+                class="w-8 h-8 sm:w-10 sm:h-10 object-contain shrink-0"
                 aria-hidden="true"
               />
               <span>멮패치핵심</span>
@@ -362,7 +389,5 @@ const websiteJsonLdJson = websiteJsonLd
       initHeader();
     </script>
 
-    <!-- 윤윤 허브 공통 앱 스위처 위젯 -->
-    <script src="https://yunyun.page/nav.js" data-position="bottom-right" defer></script>
   </body>
 </html>

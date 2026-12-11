@@ -161,6 +161,65 @@
   border-bottom: 1px solid var(--dock-border);
 }
 
+/* 이중 로고: 윤윤 허브 로고 / 현재 서비스 */
+.hub-brand-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  border-radius: 6px;
+  opacity: 0.78;
+  transition: opacity var(--motion-duration-base) var(--motion-ease);
+}
+
+/* 22px 로고의 실제 탭 영역만 세로로 확장 (레이아웃 폭 불변) */
+.hub-brand-link::before {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+
+.hub-brand-link:hover,
+.hub-brand-link:focus-visible {
+  opacity: 1;
+}
+
+.hub-brand-logo {
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+/* 다크 헤더: logo-mark.svg / 라이트 헤더: favicon.svg */
+:root.dark .hub-logo-dark {
+  display: block;
+}
+
+:root:not(.dark) .hub-logo-dark {
+  display: none;
+}
+
+:root.dark .hub-logo-light {
+  display: none;
+}
+
+:root:not(.dark) .hub-logo-light {
+  display: block;
+}
+
+.hub-brand-separator {
+  color: var(--ink-primary);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1;
+  opacity: 0.28;
+  user-select: none;
+  flex-shrink: 0;
+}
+
 .ui-dock-bottom {
   -webkit-backdrop-filter: blur(20px);
   backdrop-filter: blur(20px);
@@ -551,11 +610,6 @@ body::-webkit-scrollbar,
 @media (max-width: 1023.98px) {
   html[data-modal-open="true"] #site-header {
     transform: translateY(-100%);
-    pointer-events: none;
-  }
-
-  html[data-modal-open="true"] yunyun-app-switcher {
-    opacity: 0;
     pointer-events: none;
   }
 }
