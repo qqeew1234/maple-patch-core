@@ -44,6 +44,15 @@
   --motion-duration-slow: 0.28s;
   --text-caption: 0.75rem;
   --focus-ring-offset: 2px;
+  /* Site header height: py-3 (24) + h-11 (44) + border (1) */
+  --site-header-h: 69px;
+}
+
+@media (min-width: 640px) {
+  :root {
+    /* sm+: py-3.5 (28) + h-11 (44) + border (1) */
+    --site-header-h: 73px;
+  }
 }
 
 /* =========================================================
@@ -537,15 +546,41 @@ body::-webkit-scrollbar,
   box-shadow: 0 0 10px rgba(181, 216, 255, 0.7);
 }
 
-/* Slide site header up when an article/overview modal is expanded */
-html[data-modal-open="true"] #site-header {
-  transform: translateY(-100%);
-  pointer-events: none;
+/* Slide site header up when an article/overview modal is expanded (mobile modal only;
+   on desktop the master-detail pane stays inline under the sticky header) */
+@media (max-width: 1023.98px) {
+  html[data-modal-open="true"] #site-header {
+    transform: translateY(-100%);
+    pointer-events: none;
+  }
+
+  html[data-modal-open="true"] yunyun-app-switcher {
+    opacity: 0;
+    pointer-events: none;
+  }
 }
 
-html[data-modal-open="true"] yunyun-app-switcher {
-  opacity: 0;
-  pointer-events: none;
+/* Desktop split pane: lock outer page scroll so the pane fills exactly one
+   viewport under the sticky header; footer and main vertical padding give way. */
+@media (min-width: 1024px) {
+  html[data-split-open="true"],
+  html[data-split-open="true"] body {
+    overflow: hidden;
+    height: 100%;
+  }
+
+  html[data-split-open="true"] {
+    scrollbar-gutter: auto;
+  }
+
+  html[data-split-open="true"] footer {
+    display: none;
+  }
+
+  html[data-split-open="true"] #main-content > div {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
 }
 
 /* Lightweight modal internal dock bars (avoid expensive backdrop-filter blur on moving cards) */

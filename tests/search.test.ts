@@ -1,0 +1,200 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildSearchIndex,
+  decomposeChoseong,
+  normalizeSearchText,
+  searchItems,
+  tokenizeSearchQuery,
+} from "@/lib/search";
+import type { PatchItem, PatchSummary } from "@/lib/schema";
+
+function makeItem(overrides: Partial<PatchItem> & { id: string }): PatchItem {
+  return {
+    baseScore: 50,
+    metrics: { focusSeconds: 0, focusViews: 0 },
+    categories: ["balance"],
+    title: "",
+    summary: "",
+    details: [],
+    persona_impacts: [],
+    warnings: [],
+    diff_from_prev: null,
+    ...overrides,
+  };
+}
+
+function makePatch(items: PatchItem[]): PatchSummary {
+  return {
+    id: "test-patch",
+    version: "1.2.421",
+    server: "live",
+    title: "테스트 패치",
+    publishedAt: "2026-01-01",
+    updatedAt: "2026-01-01",
+    sourceUrl: "https://example.com/patch",
+    previousVersionId: null,
+    tldr: ["하나", "둘", "셋"],
+    diff_from_prev: [],
+    items,
+  };
+}
+
+describe("normalizeSearchText / tokenizeSearchQuery", () => {
+  it("lowercases and strips whitespace and separators", () => {
+    expect(normalizeSearchText("보우 마스터, 프리징!")).toBe("보우마스터프리징");
+    expect(normalizeSearchText("12/17 · 확정")).toBe("1217확정");
+  });
+
+  it("splits the query into normalized tokens", () => {
+    expect(tokenizeSearchQuery("카링  프리징")).toEqual(["카링", "프리징"]);
+    expect(tokenizeSearchQuery("   ")).toEqual([]);
+  });
+});
+
+describe("decomposeChoseong", () => {
+  it("extracts initial jamo from Hangul syllables", () => {
+    expect(decomposeChoseong("보우마스터")).toBe("ㅂㅇㅁㅅㅌ");
+    expect(decomposeChoseong("ㅂㅁ")).toBe("ㅂㅁ");
+  });
+});
+
+describe("searchItems", () => {
+  const items = [
+    makeItem({
+      id: "a",
+      title: "카링 프리징 강화",
+      summary: "프리징 표식이 변경됩니다.",
+    }),
+    makeItem({
+      id: "b",
+      title: "카링 스킬 개편",
+      summary: "다른 스킬이 바뀝니다.",
+    }),
+    makeItem({
+      id: "c",
+      title: "일반 조정 안내",
+      summary: "프리징 관련 표기만 정리합니다.",
+    }),
+  ];
+  const index = buildSearchIndex(makePatch(items), new Map());
+
+  it("returns items in original order for an empty query", () => {
+    expect(searchItems(items, "", index).map((i) => i.id)).toEqual([
+      "a",
+      "b",
+      "c",
+    ]);
+    expect(searchItems(items, "   ", index).map((i) => i.id)).toEqual([
+      "a",
+      "b",
+      "c",
+    ]);
+  });
+
+  it("matches multi-token AND across the whole item", () => {
+    expect(searchItems(items, "카링 프리징", index).map((i) => i.id)).toEqual([
+      "a",
+    ]);
+    // Whitespace-insensitive: no-space query hits the spaced title too.
+    expect(searchItems(items, "카링프리징", index).map((i) => i.id)).toEqual([
+      "a",
+    ]);
+  });
+
+  it("ranks title matches above summary matches", () => {
+    const ranked = [
+      makeItem({ id: "summary-hit", title: "일반 노트", summary: "보우마스터 상향" }),
+      makeItem({ id: "title-hit", title: "보우마스터 상향", summary: "일반 요약" }),
+    ];
+    const rankedIndex = buildSearchIndex(makePatch(ranked), new Map());
+    expect(
+      searchItems(ranked, "보우마스터", rankedIndex).map((i) => i.id),
+    ).toEqual(["title-hit", "summary-hit"]);
+  });
+
+  it("matches Hangul choseong queries", () => {
+    const jobs = [
+      makeItem({ id: "bow", title: "보우마스터 패치" }),
+      makeItem({ id: "sniper", title: "신궁 패치" }),
+    ];
+    const jobIndex = buildSearchIndex(makePatch(jobs), new Map());
+    expect(searchItems(jobs, "ㅂㅁ", jobIndex).map((i) => i.id)).toEqual([
+      "bow",
+    ]);
+    expect(searchItems(jobs, "ㅂㅁㅅㅌ", jobIndex).map((i) => i.id)).toEqual([
+      "bow",
+    ]);
+    // A single choseong jamo is too broad to use as a search path.
+    expect(searchItems(jobs, "ㅂ", jobIndex).map((i) => i.id)).toEqual([]);
+  });
+
+  it("expands job abbreviation aliases", () => {
+    const jobs = [
+      makeItem({
+        id: "archer",
+        title: "스킬 조정",
+        balance_analysis: {
+          job: "보우마스터",
+          skill: "애로우 스트림",
+          theoretical_damage_delta_pct: 5,
+          structural_tags: [],
+          verdict: "소폭 상향",
+        },
+      }),
+      makeItem({
+        id: "wind",
+        title: "스킬 조정",
+        balance_analysis: {
+          job: "윈드브레이커",
+          skill: "사일런트",
+          theoretical_damage_delta_pct: null,
+          structural_tags: [],
+          verdict: "변동",
+        },
+      }),
+    ];
+    const jobIndex = buildSearchIndex(makePatch(jobs), new Map());
+    expect(searchItems(jobs, "보마", jobIndex).map((i) => i.id)).toEqual([
+      "archer",
+    ]);
+    expect(searchItems(jobs, "윈브", jobIndex).map((i) => i.id)).toEqual([
+      "wind",
+    ]);
+  });
+
+  it("matches tokens across different fields of the same item", () => {
+    const cross = [
+      makeItem({
+        id: "x",
+        title: "카링 개편",
+        summary: "프리징 표식이 변경됩니다.",
+      }),
+    ];
+    const crossIndex = buildSearchIndex(makePatch(cross), new Map());
+    expect(searchItems(cross, "카링 프리징", crossIndex).map((i) => i.id)).toEqual(
+      ["x"],
+    );
+  });
+
+  it("searches warnings and Korean category labels", () => {
+    const misc = [
+      makeItem({
+        id: "w",
+        title: "판매 조건 안내",
+        categories: ["qol"],
+        warnings: ["메포 불가"],
+      }),
+    ];
+    const miscIndex = buildSearchIndex(makePatch(misc), new Map());
+    expect(searchItems(misc, "메포 불가", miscIndex).map((i) => i.id)).toEqual([
+      "w",
+    ]);
+    expect(searchItems(misc, "편의성", miscIndex).map((i) => i.id)).toEqual([
+      "w",
+    ]);
+  });
+
+  it("returns no matches when nothing hits", () => {
+    expect(searchItems(items, "존재하지않는토큰", index)).toEqual([]);
+  });
+});

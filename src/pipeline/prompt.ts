@@ -183,12 +183,14 @@ export const PATCH_SUMMARY_RESPONSE_SCHEMA: Schema = {
           },
           summary: {
             type: Type.STRING,
-            description: "핵심 결론 1~2문장",
+            description:
+              "1~2문장(120자 이내) 개괄 요약, 개별 항목 나열 금지 (쉼표·슬래시로 3개 이상 나열 금지, 사소한 내역은 '외 자잘한 오류 다수 수정' 등으로 압축)",
           },
           details: {
             type: Type.ARRAY,
             items: { type: Type.STRING },
-            description: "가장 중요한 핵심 수치·사실 3개를 앞쪽에 배치한 개조식 목록",
+            description:
+              "유저 체감도가 높은 핵심 항목 최대 5~6개(가장 중요한 핵심 수치·사실 3개를 앞쪽에 배치) 개조식 목록",
           },
           persona_impacts: {
             type: Type.ARRAY,
@@ -389,12 +391,14 @@ export const PATCH_SUMMARY_JSON_SCHEMA: Record<string, unknown> = {
           },
           summary: {
             type: "string",
-            description: "핵심 결론 1~2문장",
+            description:
+              "1~2문장(120자 이내) 개괄 요약, 개별 항목 나열 금지 (쉼표·슬래시로 3개 이상 나열 금지, 사소한 내역은 '외 자잘한 오류 다수 수정' 등으로 압축)",
           },
           details: {
             type: "array",
             items: { type: "string" },
-            description: "가장 중요한 핵심 수치·사실 3개를 앞쪽에 배치한 개조식 목록",
+            description:
+              "유저 체감도가 높은 핵심 항목 최대 5~6개(가장 중요한 핵심 수치·사실 3개를 앞쪽에 배치) 개조식 목록",
           },
           persona_impacts: {
             type: "array",

@@ -147,6 +147,16 @@ export function useFocusTracker(params: {
       lastActivityRef.current = Date.now();
     };
 
+    // Typing in form inputs (e.g. patch search) is not reading activity:
+    // don't let it reset the idle timer that gates focus-time accrual.
+    const onKeyActivity = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.("input, textarea, select, [contenteditable]")) {
+        return;
+      }
+      lastActivityRef.current = Date.now();
+    };
+
     const onWindowBlur = () => {
       windowFocusedRef.current = false;
       scheduleFadeOut();
@@ -172,7 +182,7 @@ export function useFocusTracker(params: {
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll, { passive: true });
     window.addEventListener("mousemove", onMouseMove, { passive: true });
-    window.addEventListener("keydown", onActivity, { passive: true });
+    window.addEventListener("keydown", onKeyActivity, { passive: true });
     window.addEventListener("touchstart", onActivity, { passive: true });
     window.addEventListener("blur", onWindowBlur);
     window.addEventListener("focus", onWindowFocus);
@@ -185,7 +195,7 @@ export function useFocusTracker(params: {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
       window.removeEventListener("mousemove", onMouseMove);
-      window.removeEventListener("keydown", onActivity);
+      window.removeEventListener("keydown", onKeyActivity);
       window.removeEventListener("touchstart", onActivity);
       window.removeEventListener("blur", onWindowBlur);
       window.removeEventListener("focus", onWindowFocus);

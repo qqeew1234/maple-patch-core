@@ -85,7 +85,11 @@ export const PatchItemSchema = z.object({
   categories: z.array(CategorySchema).min(1),
   title: z.string(),
   subtitle: z.string().optional(),
-  summary: z.string(),
+  summary: z
+    .string()
+    .describe(
+      "1~2문장(120자 이내) 개괄 요약, 개별 항목 나열 금지 (쉼표·슬래시로 3개 이상 나열 금지, 사소한 내역은 '외 자잘한 오류 다수 수정' 등으로 압축)",
+    ),
   details: z.array(z.string()),
   persona_impacts: z.array(PersonaImpactSchema),
   warnings: z.array(z.string()),

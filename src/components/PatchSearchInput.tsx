@@ -1,0 +1,82 @@
+import { Search, X } from "lucide-react";
+import type { KeyboardEvent, RefObject } from "react";
+
+interface PatchSearchInputProps {
+  value: string;
+  onChange: (next: string) => void;
+  /** Result count shown while a query is active; null hides it. */
+  resultCount?: number | null;
+  inputRef?: RefObject<HTMLInputElement | null>;
+}
+
+export function PatchSearchInput({
+  value,
+  onChange,
+  resultCount,
+  inputRef,
+}: PatchSearchInputProps) {
+  const hasQuery = value.trim() !== "";
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "Escape") return;
+    // Layered Escape: clear the query first, then blur. Stop propagation so
+    // the detail pane's Escape-to-close shortcut does not also fire.
+    e.preventDefault();
+    e.stopPropagation();
+    if (value) {
+      onChange("");
+    } else {
+      inputRef?.current?.blur();
+    }
+  };
+
+  return (
+    <div className="flex items-center gap-2">
+      <div className="relative w-full sm:w-52 lg:w-60">
+        <Search
+          aria-hidden="true"
+          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]"
+        />
+        <input
+          ref={inputRef}
+          type="search"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder="제목·내용 검색"
+          aria-label="패치 항목 검색"
+          className="h-9 w-full rounded-lg border border-[var(--line)] bg-[var(--bg-inset)] pl-9 pr-8 text-sm ui-ink outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent)] focus:shadow-[0_0_0_2px_var(--accent-glow)] [&::-webkit-search-cancel-button]:hidden"
+        />
+        {hasQuery ? (
+          <button
+            type="button"
+            aria-label="검색어 지우기"
+            onClick={() => {
+              onChange("");
+              inputRef?.current?.focus();
+            }}
+            className="absolute right-1.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-[var(--ink-muted)] transition-colors hover:bg-[var(--pill-bg)] hover:text-[var(--ink-primary)]"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        ) : (
+          <kbd
+            aria-hidden="true"
+            className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-[var(--line)] px-1.5 py-0.5 text-[10px] leading-none ui-ink-muted sm:block"
+          >
+            /
+          </kbd>
+        )}
+      </div>
+      {hasQuery && resultCount !== null && resultCount !== undefined && (
+        <span
+          role="status"
+          aria-live="polite"
+          className="shrink-0 text-xs tabular-nums ui-ink-muted"
+        >
+          {resultCount}건
+        </span>
+      )}
+    </div>
+  );
+}

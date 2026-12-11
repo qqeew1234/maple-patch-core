@@ -36,6 +36,13 @@ interface ModalDialogShellProps {
   nextNextSlide?: ModalSlideData | null;
   currentIndex?: number;
   totalCount?: number;
+  /**
+   * When the viewport crosses into desktop while the mobile modal is open,
+   * the shell unmounts by gate (expanded state lives on in the inline pane).
+   * Suppress the cleanup `history.back()` in that case so the selection is
+   * not torn down unexpectedly.
+   */
+  suppressHistoryConsume?: boolean;
   onClose: () => void;
   onCommitPrev?: () => void;
   onCommitNext?: () => void;
@@ -49,6 +56,7 @@ export function ModalDialogShell({
   nextSlide = null,
   nextNextSlide = null,
   totalCount,
+  suppressHistoryConsume = false,
   onClose,
   onCommitPrev,
   onCommitNext,
@@ -72,6 +80,8 @@ export function ModalDialogShell({
   const lastFocusedRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const suppressHistoryConsumeRef = useRef(suppressHistoryConsume);
+  suppressHistoryConsumeRef.current = suppressHistoryConsume;
 
   const hasNav = Boolean(totalCount && totalCount > 1);
   const hasPrev = Boolean(onCommitPrev && prevSlide);
@@ -338,12 +348,16 @@ export function ModalDialogShell({
       window.removeEventListener("popstate", onPopState);
       openRef.current = false;
       // If the modal closed without consuming the pushed entry, remove it.
+      // Skipped when the open->desktop breakpoint crossing suppresses the
+      // consume (the inline pane keeps the selection alive instead).
       if (pushedStateRef.current) {
         pushedStateRef.current = false;
-        try {
-          history.back();
-        } catch {
-          /* ignore */
+        if (!suppressHistoryConsumeRef.current) {
+          try {
+            history.back();
+          } catch {
+            /* ignore */
+          }
         }
       }
     };
@@ -543,7 +557,7 @@ export function ModalDialogShell({
               <div
                 role="status"
                 aria-live="polite"
-                className={`absolute bottom-4 left-1/2 -translate-x-1/2 z-20 pointer-events-none transition-all duration-300 ${
+                className={`lg:hidden absolute bottom-4 left-1/2 -translate-x-1/2 z-20 pointer-events-none transition-all duration-300 ${
                   showSwipeHint
                     ? "opacity-100 translate-y-0"
                     : "opacity-0 translate-y-2"

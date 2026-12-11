@@ -28,6 +28,14 @@ export function buildPatchDetailSlide(
         }
       : null);
 
+  const hasLeftGroup =
+    item.details.length > 0 ||
+    Boolean(item.balance_analysis) ||
+    Boolean(item.bm_cost_breakdown) ||
+    Boolean(item.cosmetic_meta);
+  const hasRightGroup =
+    item.persona_impacts.length > 0 || item.warnings.length > 0;
+
   const header = (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-1.5">
@@ -85,6 +93,16 @@ export function buildPatchDetailSlide(
         )}
       </div>
 
+      {(hasLeftGroup || hasRightGroup) && (
+        <div
+          className={
+            hasLeftGroup && hasRightGroup
+              ? "grid gap-6 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]"
+              : undefined
+          }
+        >
+          {hasLeftGroup && (
+            <div className="min-w-0 space-y-6">
       {/* Structured Details */}
       {item.details.length > 0 && (
         <section className="border-t ui-divider pt-6 space-y-3">
@@ -199,6 +217,10 @@ export function buildPatchDetailSlide(
         </section>
       )}
 
+            </div>
+          )}
+          {hasRightGroup && (
+            <div className="min-w-0 space-y-6">
       {/* Persona Impacts */}
       {item.persona_impacts.length > 0 && (
         <section className="border-t ui-divider pt-6 space-y-3">
@@ -252,6 +274,10 @@ export function buildPatchDetailSlide(
             ))}
           </ul>
         </section>
+      )}
+            </div>
+          )}
+        </div>
       )}
     </div>
   );
