@@ -55,16 +55,24 @@ export function buildPatchOverviewSlide(
           <h3 className="text-[0.8125rem] font-bold tracking-[-0.01em] text-[var(--accent)]">
             패치 전체 요약
           </h3>
-          {patch.sourceUrl && (
-            <a
-              href={patch.sourceUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="footer-ghost-btn text-xs sm:text-sm font-medium"
-            >
-              공식 공지 전체 보기 ↗
-            </a>
-          )}
+          <div className="flex flex-wrap justify-end gap-x-3 gap-y-1">
+            {(patch.sourceNotices?.length
+              ? patch.sourceNotices
+              : patch.sourceUrl
+                ? [{ title: "공식 공지 전체 보기", url: patch.sourceUrl }]
+                : []
+            ).map((notice) => (
+              <a
+                key={notice.url}
+                href={notice.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="footer-ghost-btn text-xs sm:text-sm font-medium"
+              >
+                {notice.title} ↗
+              </a>
+            ))}
+          </div>
         </div>
         <ol className="divide-y divide-[var(--line-inner)] text-[0.9375rem] sm:text-base leading-[1.7] ui-ink">
           {patch.tldr.map((line, idx) => (

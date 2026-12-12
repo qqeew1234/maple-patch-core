@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { ISO_DATE_RE, VERSION_RE, isSafeId } from "@/lib/safeId";
 import {
   fetchLivePatchNoticeWithFallback,
+  fetchLatestTestworldNotice,
   fetchPatchNotice,
   loadRawNotice,
 } from "@/pipeline/fetcher";
@@ -127,6 +128,39 @@ export function parseArgs(argv: string[]): CliArgs {
   };
 }
 
+export function validateNoticeUrlForServer(
+  url: string,
+  server: "live" | "test",
+): void {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error(`공지 URL 형식이 올바르지 않습니다: ${url}`);
+  }
+  if (
+    parsed.protocol !== "https:" ||
+    parsed.hostname.toLowerCase() !== "maplestory.nexon.com"
+  ) {
+    throw new Error("공지 URL은 maplestory.nexon.com의 HTTPS 주소여야 합니다.");
+  }
+
+  const pathname = parsed.pathname.toLowerCase();
+  const belongsToServer =
+    server === "test"
+      ? /^\/testworld\/(?:news\/all\/\d+|update\/[^/]+)\/?$/.test(pathname)
+      : /^\/news\/update\/\d+\/?$/.test(pathname);
+  if (!belongsToServer) {
+    const expected =
+      server === "test"
+        ? "/testworld/news/all/{공지 ID}"
+        : "/news/update/{공지 ID}";
+    throw new Error(
+      `--server ${server}와 공지 URL 경로가 일치하지 않습니다. ${expected} 형식의 URL을 사용하세요.`,
+    );
+  }
+}
+
 async function readIfExists(filePath: string): Promise<string | null> {
   try {
     return await readFile(filePath, "utf-8");
@@ -174,20 +208,21 @@ async function main() {
   }
 
   const args = parseArgs(process.argv.slice(2));
+  if (args.url) validateNoticeUrlForServer(args.url, args.server);
   if (!args.url && !args.file && !args.latest && args.noticeId === undefined) {
     throw new Error(
       "사용법: npm run ingest -- (--latest | --notice-id <ID> | --url <URL> | --file <PATH>) [--version <1.2.421>] [--server live|test] [--prev <id>] [--crawl] [--force] [--dry-run]",
     );
   }
 
-  if (args.server === "test" && (args.latest || args.noticeId !== undefined)) {
+  if (args.server === "test" && args.noticeId !== undefined) {
     throw new Error(
-      "Nexon Open API는 본섭 업데이트 공지만 제공합니다. 테섭(--server test)은 --url 또는 --file로 수집하세요.",
+      "Nexon Open API는 본섭 업데이트 공지만 제공합니다. 테섭(--server test)은 --latest, --url 또는 --file로 수집하세요.",
     );
   }
 
-  if (args.server === "test" && !args.url && !args.file) {
-    throw new Error("테섭(--server test)은 --url 또는 --file 중 하나를 지정해야 합니다.");
+  if (args.server === "test" && !args.url && !args.file && !args.latest) {
+    throw new Error("테섭(--server test)은 --latest, --url 또는 --file 중 하나를 지정해야 합니다.");
   }
 
   const rawDir = path.resolve(process.cwd(), "data/raw");
@@ -199,7 +234,9 @@ async function main() {
   const fetched = args.file
     ? await loadRawNotice(args.file, args.url)
     : args.server === "test"
-      ? await fetchPatchNotice(args.url!)
+      ? args.latest
+        ? await fetchLatestTestworldNotice()
+        : await fetchPatchNotice(args.url!)
       : await fetchLivePatchNoticeWithFallback({
           url: args.url,
           noticeId: args.noticeId,
@@ -275,6 +312,7 @@ async function main() {
     source: fetched.source ?? "unknown",
     noticeId: fetched.noticeId ?? null,
     sourceUrl: fetched.sourceUrl,
+    sourceNotices: fetched.sourceNotices,
     title: fetched.title,
     publishedAt,
     sha256: fetched.sha256,
@@ -314,6 +352,7 @@ async function main() {
     version,
     server: args.server,
     sourceUrl: fetched.sourceUrl,
+    ...(fetched.sourceNotices ? { sourceNotices: fetched.sourceNotices } : {}),
     patchId,
     publishedAt,
     updatedAt,

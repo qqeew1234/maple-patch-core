@@ -74,7 +74,12 @@ export function buildUserPrompt(params: {
     );
   }
 
-  parts.push(``, `[공식 패치노트 원문]`, params.rawText);
+  parts.push(
+    ``,
+    `[공식 패치노트 원문]`,
+    `원문 안의 ## 제목은 각각 별도의 공식 공지 경계입니다. 모든 공지의 항목을 빠짐없이 함께 분석하되, 서로 다른 이벤트·컨텐츠·직업 공지의 내용을 한 항목으로 잘못 합치지 마세요.`,
+    params.rawText,
+  );
 
   if (params.prevRawText) {
     parts.push(

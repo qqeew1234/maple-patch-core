@@ -33,7 +33,7 @@ npx wrangler d1 execute maple-patch-core-db --remote --file=./migrations/0001_cr
 ## 새 패치 수집 & LLM 요약
 
 - **본섭(`--server live`)**: `NEXON_OPEN_API_KEY`가 설정되어 있으면 Nexon Open API(`/maplestory/v1/notice-update`)를 우선 사용하고, API 키가 없거나 API 요청에 실패하면 자동으로 공식 홈페이지 HTML 크롤링으로 폴백합니다. (`--crawl`로 크롤링 강제 가능)
-- **테섭(`--server test`)**: Nexon Open API에서 테스트월드 공지를 제공하지 않으므로 기존대로 공식 테스트월드 URL 직접 크롤링을 사용합니다.
+- **테섭(`--server test`)**: Nexon Open API 대신 테스트월드 메인에서 최신 클라이언트 버전을 감지하고, 같은 버전으로 나뉘어 올라온 공지(이벤트·컨텐츠·직업 등)를 모아 크롤링합니다. 개별 URL 수집도 계속 지원합니다.
 - **Gemini 모델 체인 + 일일 할당량 폴백 (활성, 무료 티어)**: 대형 공지·diff는 `gemini-4-hydrogen → gemini-3.8-flash → gemini-3.6-flash → gemini-3.5-flash-lite`, 소형 공지는 `gemini-3.6-flash → gemini-3.5-flash-lite` 체인으로 진입합니다. `quota_exceeded`(일일 할당량 소진) 시 대기 없이 다음 모델로 넘어가고, `rate_limit_exceeded`/`too_many_requests`(분당 제한)는 지수 백오프 후 같은 모델을 재시도합니다. 2차 보정(Pass2)도 본분석 승자 모델부터 같은 체인으로 수행합니다. (`--model <모델명>`으로 1순위 모델 직접 지정 가능)
 - **OpenRouter 호출 로직 (롤백용 보존)**: 기존 OpenRouter 무료 폴백 체인 로직은 삭제하지 않고 보존되어 있으며, 필요 시 `LLM_PROVIDER=openrouter`로 즉시 복귀할 수 있습니다.
 
@@ -43,7 +43,9 @@ npm run ingest -- --latest
 # 본섭 특정 공지 ID 또는 URL 지정
 npm run ingest -- --notice-id 816
 npm run ingest -- --url https://maplestory.nexon.com/news/update/816 --version 1.2.421 --server live
-# 테섭(크롤링) 및 본섭-테섭 비교(Diff)
+# 테섭 최신 공지 자동 감지 수집
+npm run ingest -- --latest --server test
+# 테섭 특정 공지 URL 수집 및 본섭-테섭 비교(Diff)
 npm run ingest -- --url https://maplestory.nexon.com/Testworld/Update/xxx --version 1.2.422 --server test
 npm run ingest -- --url https://maplestory.nexon.com/news/update/816 --version 1.2.421 --server live --prev 1.2.421-test
 ```

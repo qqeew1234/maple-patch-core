@@ -111,6 +111,18 @@ export const PatchSummarySchema = z.object({
   sourceUrl: z
     .string()
     .refine((v) => /^https?:\/\//i.test(v), "http/https URL only"),
+  sourceNotices: z
+    .array(
+      z.object({
+        title: z.string().max(500),
+        url: z
+          .string()
+          .max(2000)
+          .refine((value) => /^https?:\/\//i.test(value), "http/https URL only"),
+      }),
+    )
+    .max(20)
+    .optional(),
   previousVersionId: SafeIdSchema.nullable(),
   tldr: z.tuple([
     z.string().max(1000),

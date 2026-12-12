@@ -6,12 +6,12 @@ on:
   workflow_dispatch:
     inputs:
       url:
-        description: "공식 메이플스토리 패치노트 URL (본섭은 비워두면 최신 공지 자동 수집)"
+        description: "공식 패치노트 URL (비우면 선택한 서버의 최신 공지 자동 수집)"
         required: false
         default: ""
         type: string
       version:
-        description: "클라이언트 버전 (예: 1.2.422, 본섭 자동 수집 시 생략 가능)"
+        description: "클라이언트 버전 (예: 1.2.422, 자동 수집 시 생략 가능)"
         required: false
         default: ""
         type: string
@@ -89,7 +89,7 @@ jobs:
           ARGS=(--server "$SERVER")
           if [ -n "$INPUT_URL" ]; then
             ARGS+=(--url "$INPUT_URL")
-          elif [ "$SERVER" = "live" ]; then
+          else
             ARGS+=(--latest)
           fi
           if [ -n "$INPUT_VERSION" ]; then
@@ -105,6 +105,11 @@ jobs:
             ARGS+=(--model "$INPUT_MODEL")
           fi
           npm run ingest -- "${ARGS[@]}"
+          # 정기 실행은 양쪽 서버를 확인합니다. 수동 실행에서 server=test를
+          # 선택한 경우에는 위에서 이미 테섭을 처리했으므로 중복 실행하지 않습니다.
+          if [ -z "$INPUT_URL" ] && [ "$SERVER" = "live" ] && [ -z "$INPUT_VERSION" ]; then
+            npm run ingest -- --latest --server test
+          fi
 
       - name: Commit and push updated patch JSON
         id: commit

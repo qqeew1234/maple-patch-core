@@ -621,16 +621,25 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
               )}
             </div>
           </div>
-          {patch.sourceUrl && (
-            <a
-              href={patch.sourceUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hidden sm:inline-flex footer-ghost-btn text-xs font-medium shrink-0"
-            >
-              공식 원문 ↗
-            </a>
-          )}
+          <div className="hidden sm:flex flex-wrap justify-end gap-x-2 gap-y-1">
+            {(patch.sourceNotices?.length
+              ? patch.sourceNotices
+              : patch.sourceUrl
+                ? [{ title: "공식 원문", url: patch.sourceUrl }]
+                : []
+            ).map((notice) => (
+              <a
+                key={notice.url}
+                href={notice.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="footer-ghost-btn text-xs font-medium shrink-0"
+                title={notice.title}
+              >
+                {notice.title} ↗
+              </a>
+            ))}
+          </div>
         </div>
 
         <h1 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] ui-ink leading-[1.3] ko-heading">

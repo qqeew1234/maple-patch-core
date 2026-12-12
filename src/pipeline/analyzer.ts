@@ -388,6 +388,7 @@ export interface AnalyzePatchOptions {
   version: string;
   server: "live" | "test";
   sourceUrl: string;
+  sourceNotices?: Array<{ title: string; url: string }>;
   patchId: string;
   publishedAt: string;
   updatedAt?: string;
@@ -1490,6 +1491,9 @@ function validatePass1Patch(
           version: options.version,
           server: options.server,
           sourceUrl: options.sourceUrl,
+          ...(options.sourceNotices?.length
+            ? { sourceNotices: options.sourceNotices }
+            : {}),
           publishedAt: options.publishedAt,
           ...(options.updatedAt ? { updatedAt: options.updatedAt } : {}),
           previousVersionId: options.previousVersionId ?? null,

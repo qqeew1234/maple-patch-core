@@ -23,6 +23,7 @@ export interface FetchedPatchNotice {
   latestRevisionDate?: string;
   noticeId?: number;
   source?: NoticeSource;
+  sourceNotices?: Array<{ title: string; url: string }>;
 }
 
 export interface ParsePatchHtmlOptions {
@@ -273,6 +274,91 @@ export async function fetchLatestLiveNoticeUrlViaCrawl(
     throw new Error("업데이트 목록 페이지에서 최신 공지 링크를 찾지 못했습니다.");
   }
   return found;
+}
+
+export interface TestworldNoticeLink {
+  url: string;
+  title: string;
+  version: string;
+}
+
+/** 테스트월드 메인에 나열된 같은 클라이언트 버전의 공지 링크를 찾습니다. */
+export async function listLatestTestworldNotices(
+  fetchImpl: typeof fetch = fetch,
+): Promise<TestworldNoticeLink[]> {
+  const listUrl = "https://maplestory.nexon.com/testworld/main";
+  const res = await fetchImpl(listUrl, {
+    headers: CRAWL_HEADERS,
+    signal: AbortSignal.timeout(DEFAULT_FETCH_TIMEOUT_MS),
+  });
+  if (!res.ok) {
+    throw new Error(`테스트월드 목록 페이지 요청 실패 (${res.status}): ${listUrl}`);
+  }
+
+  const $ = cheerio.load(await res.text());
+  const notices: TestworldNoticeLink[] = [];
+  $(".test_world_list01 a[href]").each((_, el) => {
+    const href = $(el).attr("href");
+    const title = $(el).text().replace(/\s+/g, " ").trim();
+    if (!href || !title) return;
+    const url = resolveUrl(href, listUrl);
+    if (!/^https:\/\/maplestory\.nexon\.com\/testworld\/news\/all\/\d+\/?$/i.test(url)) {
+      return;
+    }
+    const version = title.match(/\d+\.\d+\.\d+(?:\(\d+\))?/)?.[0];
+    if (version) notices.push({ url, title, version });
+  });
+
+  const latest = notices[0];
+  if (!latest) {
+    throw new Error("테스트월드 메인에서 버전이 포함된 공지를 찾지 못했습니다.");
+  }
+  return notices.filter((notice) => notice.version === latest.version);
+}
+
+/** 최신 테스트월드 클라이언트 버전의 분리 공지(이벤트/컨텐츠/직업 등)를 합쳐 가져옵니다. */
+export async function fetchLatestTestworldNotice(
+  fetchImpl: typeof fetch = fetch,
+): Promise<FetchedPatchNotice> {
+  const notices = await listLatestTestworldNotices(fetchImpl);
+  const fetched = await Promise.all(
+    notices.map(async ({ url, title }) => {
+      const res = await fetchImpl(url, {
+        headers: CRAWL_HEADERS,
+        signal: AbortSignal.timeout(DEFAULT_FETCH_TIMEOUT_MS),
+      });
+      if (!res.ok) throw new Error(`테스트월드 공지 요청 실패 (${res.status}): ${url}`);
+      return parsePatchHtml(await res.text(), url, {
+        titleOverride: title,
+        source: "html-crawl",
+      });
+    }),
+  );
+  const primary = fetched[0];
+  const bodyText = fetched
+    .map((notice) => `## ${notice.title}\n\n${notice.bodyText}`)
+    .join("\n\n");
+  const imageUrls = [...new Set(fetched.flatMap((notice) => notice.imageUrls))];
+  const revisionNotes = [...new Set(fetched.flatMap((notice) => notice.revisionNotes))];
+  const latestRevisionDate = fetched
+    .map((notice) => notice.latestRevisionDate)
+    .filter((date): date is string => Boolean(date))
+    .sort()
+    .at(-1);
+
+  return {
+    ...primary,
+    title: `클라이언트 ${notices[0].version} 테스트월드 릴리즈`,
+    bodyText,
+    imageUrls,
+    revisionNotes,
+    sha256: computeSha256(bodyText),
+    sourceNotices: fetched.map(({ title, sourceUrl }) => ({
+      title,
+      url: sourceUrl,
+    })),
+    ...(latestRevisionDate ? { latestRevisionDate } : {}),
+  };
 }
 
 export interface FetchLiveNoticeOptions {

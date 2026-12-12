@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseArgs } from "../scripts/ingest";
+import { parseArgs, validateNoticeUrlForServer } from "../scripts/ingest";
 
 describe("ingest CLI argument validation", () => {
   it("accepts well-formed version/prev/date arguments", () => {
@@ -30,5 +30,35 @@ describe("ingest CLI argument validation", () => {
     expect(() => parseArgs(["--latest", "--date", "2026-13-40"])).toThrow(
       /--date/,
     );
+  });
+
+  it("keeps manual live and test notice URLs on their matching server", () => {
+    expect(() =>
+      validateNoticeUrlForServer(
+        "https://maplestory.nexon.com/news/update/816",
+        "live",
+      ),
+    ).not.toThrow();
+    expect(() =>
+      validateNoticeUrlForServer(
+        "https://maplestory.nexon.com/testworld/news/all/211",
+        "test",
+      ),
+    ).not.toThrow();
+    expect(() =>
+      validateNoticeUrlForServer(
+        "https://maplestory.nexon.com/news/update/816",
+        "test",
+      ),
+    ).toThrow(/일치하지 않습니다/);
+    expect(() =>
+      validateNoticeUrlForServer(
+        "https://maplestory.nexon.com/testworld/news/all/211",
+        "live",
+      ),
+    ).toThrow(/일치하지 않습니다/);
+    expect(() =>
+      validateNoticeUrlForServer("https://example.com/news/update/816", "live"),
+    ).toThrow(/maplestory\.nexon\.com/);
   });
 });
