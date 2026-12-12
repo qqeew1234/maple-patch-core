@@ -161,7 +161,33 @@
   border-bottom: 1px solid var(--dock-border);
 }
 
-/* 이중 로고: 윤윤 허브 로고 / 현재 서비스 */
+/* 좌측 브랜드 락업: 선택·드래그 방지 */
+.site-brand-lockup,
+.site-brand-lockup a,
+.site-brand-lockup img {
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.site-brand-lockup {
+  -webkit-user-select: none;
+}
+
+.site-brand-logo {
+  display: block;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+@media (min-width: 640px) {
+  .site-brand-logo {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+/* 윤윤 허브 로고 */
 .hub-brand-link {
   position: relative;
   display: inline-flex;
@@ -172,7 +198,7 @@
   transition: opacity var(--motion-duration-base) var(--motion-ease);
 }
 
-/* 22px 로고의 실제 탭 영역만 세로로 확장 (레이아웃 폭 불변) */
+/* 로고의 탭 영역만 세로로 확장 */
 .hub-brand-link::before {
   content: "";
   position: absolute;
@@ -185,12 +211,8 @@
 }
 
 .hub-brand-logo {
-  display: block;
-  width: 22px;
-  height: 22px;
   border-radius: 6px;
   object-fit: contain;
-  flex-shrink: 0;
 }
 
 /* 다크 헤더: logo-mark.svg / 라이트 헤더: favicon.svg */
@@ -211,13 +233,17 @@
 }
 
 .hub-brand-separator {
-  color: var(--ink-primary);
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 1;
-  opacity: 0.28;
-  user-select: none;
+  width: 1px;
+  height: 16px;
+  background: currentColor;
+  opacity: 0.2;
   flex-shrink: 0;
+}
+
+@media (min-width: 640px) {
+  .hub-brand-separator {
+    height: 18px;
+  }
 }
 
 .ui-dock-bottom {
