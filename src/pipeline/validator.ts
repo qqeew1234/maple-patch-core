@@ -9,7 +9,7 @@ import {
   findMatchingDiffForItem,
   inferRevisionKind,
   resolveDiffMeta,
-} from "@/lib/revisions";
+} from "@/algorithms/revisions";
 import { sanitizeSafeId } from "@/lib/safeId";
 import {
   PatchSummarySchema,

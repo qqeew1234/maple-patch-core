@@ -5,9 +5,8 @@ import {
   inferRevisionKind,
   resolveItemRevisionMap,
   resolvePatchUpdatedAt,
-  revisionKindLabel,
-  revisionToneClass,
-} from "@/lib/revisions";
+} from "@/algorithms/revisions";
+import { revisionKindLabel, revisionToneClass } from "@/lib/labels";
 import type { PatchSummary } from "@/lib/schema";
 
 const SAMPLE_PATCH: PatchSummary = {

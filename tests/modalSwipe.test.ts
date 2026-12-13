@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeDampedDragX, evaluateSwipeGesture } from "@/lib/useModalSwipe";
+import { computeDampedDragX, evaluateSwipeGesture } from "@/hooks/useModalSwipe";
 
 describe("evaluateSwipeGesture", () => {
   it("rejects vertical or unlocked gestures", () => {

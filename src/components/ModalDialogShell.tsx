@@ -11,7 +11,7 @@ import { X } from "lucide-react";
 import {
   useModalDeckSwipe,
   type SwipeCommitAction,
-} from "@/lib/useModalSwipe";
+} from "@/hooks/useModalSwipe";
 
 const CARD_GAP_PX = 16;
 const SLIDE_DURATION_MS = 280;

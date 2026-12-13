@@ -5,9 +5,10 @@ import {
   formatKrw,
   formatStructuralTag,
   personaWhoLabel,
-} from "./labels";
-import { revisionKindLabel, type ResolvedItemRevision } from "./revisions";
-import type { PatchSummary } from "./schema";
+  revisionKindLabel,
+} from "../lib/labels";
+import type { ResolvedItemRevision } from "./revisions";
+import type { PatchSummary } from "../lib/schema";
 
 /**
  * Client-side patch search: whitespace-insensitive multi-token AND matching

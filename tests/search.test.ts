@@ -5,7 +5,7 @@ import {
   normalizeSearchText,
   searchItems,
   tokenizeSearchQuery,
-} from "@/lib/search";
+} from "@/algorithms/search";
 import type { PatchItem, PatchSummary } from "@/lib/schema";
 
 function makeItem(overrides: Partial<PatchItem> & { id: string }): PatchItem {

@@ -1,6 +1,6 @@
 /**
  * 뷰어쉽(체류시간·조회수) 측정 및 노출 순위 알고리즘 단일 설정.
- * ranking.ts, focusTracker.ts, worker.ts가 모두 이 파일만 참조합니다.
+ * ranking.ts, useFocusTracker.ts, worker.ts가 모두 이 파일만 참조합니다.
  */
 export const VIEWERSHIP_CONFIG = {
   /** 조회 1회로 인정하기 위한 최소 체류 시간(초) */

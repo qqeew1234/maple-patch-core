@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import * as cheerio from "cheerio";
-import { extractLatestRevisionDate } from "../lib/revisions";
+import { extractLatestRevisionDate } from "../algorithms/revisions";
 import {
   DEFAULT_FETCH_TIMEOUT_MS,
   extractNoticeIdFromUrl,

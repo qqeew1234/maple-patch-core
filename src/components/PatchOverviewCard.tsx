@@ -1,9 +1,9 @@
-import { formatDiffCategoryLabel } from "@/lib/labels";
 import {
-  resolveDiffMeta,
+  formatDiffCategoryLabel,
   revisionKindLabel,
   revisionToneClass,
-} from "@/lib/revisions";
+} from "@/lib/labels";
+import { resolveDiffMeta } from "@/algorithms/revisions";
 import type { PatchSummary } from "@/lib/schema";
 
 interface PatchOverviewCardProps {

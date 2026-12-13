@@ -1,10 +1,13 @@
-import { CATEGORY_LABEL, formatDiffCategoryLabel } from "@/lib/labels";
+import {
+  CATEGORY_LABEL,
+  formatDiffCategoryLabel,
+  revisionKindLabel,
+} from "@/lib/labels";
 import {
   resolveDiffMeta,
   resolvePatchUpdatedAt,
-  revisionKindLabel,
   type ResolvedItemRevision,
-} from "@/lib/revisions";
+} from "@/algorithms/revisions";
 import type { PatchItem, PatchSummary } from "@/lib/schema";
 import type { ModalSlideData } from "./ModalDialogShell";
 

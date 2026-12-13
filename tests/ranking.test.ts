@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeExposureScore, rankPatchItems } from "@/lib/ranking";
+import { computeExposureScore, rankPatchItems } from "@/algorithms/ranking";
 import type { PatchItem } from "@/lib/schema";
 
 const makeItem = (id: string, baseScore: number): PatchItem => ({

@@ -1,4 +1,4 @@
-import type { Category, PersonaGroup, PersonaImpact } from "./schema";
+import type { Category, PersonaGroup, PersonaImpact, RevisionKind } from "./schema";
 
 export const CATEGORY_LABEL: Record<Category, string> = {
   economy: "경제",
@@ -83,4 +83,15 @@ export function formatDiffCategoryLabel(raw: string): string {
 /** 밸런스 구조 태그의 언더스코어(예: "패시브_공격력_감소")를 공백으로 읽기 좋게 정리합니다. */
 export function formatStructuralTag(tag: string): string {
   return tag.replaceAll("_", " ");
+}
+
+export function revisionKindLabel(kind: RevisionKind): string {
+  return kind === "added" ? "추가" : "수정";
+}
+
+/** 추가(emerald)/수정(amber) 배지 톤 클래스 단일 출처. */
+export function revisionToneClass(kind: RevisionKind): string {
+  return kind === "added"
+    ? "text-emerald-700 dark:text-emerald-300"
+    : "text-amber-700 dark:text-amber-300";
 }

@@ -4,12 +4,10 @@ import {
   formatKrw,
   formatStructuralTag,
   personaWhoLabel,
-} from "@/lib/labels";
-import {
   revisionKindLabel,
   revisionToneClass,
-  type ResolvedItemRevision,
-} from "@/lib/revisions";
+} from "@/lib/labels";
+import type { ResolvedItemRevision } from "@/algorithms/revisions";
 import type { PatchItem } from "@/lib/schema";
 
 interface AxiosStoryItemProps {

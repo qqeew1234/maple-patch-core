@@ -1,4 +1,4 @@
-import type { DiffEntry, PatchItem, PatchSummary, RevisionKind } from "./schema";
+import type { DiffEntry, PatchItem, PatchSummary, RevisionKind } from "../lib/schema";
 
 export type { RevisionKind };
 
@@ -261,15 +261,4 @@ export function resolvePatchUpdatedAt(patch: PatchSummary): string {
     return diffDates[diffDates.length - 1];
   }
   return patch.updatedAt;
-}
-
-export function revisionKindLabel(kind: RevisionKind): string {
-  return kind === "added" ? "추가" : "수정";
-}
-
-/** 추가(emerald)/수정(amber) 배지 톤 클래스 단일 출처. */
-export function revisionToneClass(kind: RevisionKind): string {
-  return kind === "added"
-    ? "text-emerald-700 dark:text-emerald-300"
-    : "text-amber-700 dark:text-amber-300";
 }

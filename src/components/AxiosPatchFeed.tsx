@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { useFocusTracker } from "@/lib/focusTracker";
-import { LG_MEDIA_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
-import { rankPatchItems } from "@/lib/ranking";
+import { useFocusTracker } from "@/hooks/useFocusTracker";
+import { LG_MEDIA_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
+import { rankPatchItems } from "@/algorithms/ranking";
 import {
   buildSearchIndex,
   searchItems,
   tokenizeSearchQuery,
-} from "@/lib/search";
+} from "@/algorithms/search";
 import {
   resolveItemRevisionMap,
   resolvePatchUpdatedAt,
-} from "@/lib/revisions";
+} from "@/algorithms/revisions";
 import type { FocusMetrics, PatchSummary } from "@/lib/schema";
 import { closeHeaderMenus } from "@/scripts/headerMenus";
 import { AxiosStoryItem } from "./AxiosStoryItem";

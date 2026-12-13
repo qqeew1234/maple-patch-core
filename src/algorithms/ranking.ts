@@ -1,5 +1,5 @@
-import { VIEWERSHIP_CONFIG } from "../algorithms/viewership";
-import type { FocusMetrics, PatchItem } from "./schema";
+import { VIEWERSHIP_CONFIG } from "./viewership";
+import type { FocusMetrics, PatchItem } from "../lib/schema";
 
 export const MIN_FOCUS_SECONDS = VIEWERSHIP_CONFIG.minFocusSeconds;
 export const MAX_FOCUS_SECONDS_PER_SESSION =
