@@ -6,6 +6,11 @@ on:
       - main
   workflow_dispatch:
   workflow_call:
+    inputs:
+      ref:
+        description: "배포할 커밋 SHA/refs (미지정 시 트리거 커밋). sync-patches가 방금 푸시한 데이터 커밋을 넘깁니다."
+        required: false
+        type: string
 
 concurrency:
   group: deploy-production
@@ -21,6 +26,10 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          # 재사용 호출 시 기본값(github.sha)은 워크플로 실행을 트리거한 커밋이라
+          # ingest job이 방금 푸시한 패치 데이터 커밋을 놓칩니다. 호출자가 넘긴 ref를 우선합니다.
+          ref: ${{ inputs.ref || github.sha }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4

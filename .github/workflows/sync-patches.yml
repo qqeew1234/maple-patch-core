@@ -51,6 +51,7 @@ jobs:
     timeout-minutes: 25
     outputs:
       changed: ${{ steps.commit.outputs.changed }}
+      sha: ${{ steps.commit.outputs.sha }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -128,11 +129,19 @@ jobs:
             npm test
             npm run check
             npm run build
-            SERVER="${INPUT_SERVER:-live}"
-            LABEL="${INPUT_VERSION:-latest}-$SERVER"
+            # 정기 실행은 본섭+테섭을 함께 확인할 수 있어 입력값이 아닌 실제 변경된
+            # 패치 파일명에서 라벨을 만듭니다 (이전에는 테섭만 커밋돼도 latest-live로 기록됨).
+            PATCH_IDS=$(git diff --cached --name-only -- data/patches/ | grep -E '^data/patches/[^/]+\.json$' | grep -v '^data/patches/index\.json$' | sed -E 's#^data/patches/##; s#\.json$##' | paste -sd ',' - || true)
+            if [ -n "$PATCH_IDS" ]; then
+              LABEL="$PATCH_IDS"
+            else
+              SERVER="${INPUT_SERVER:-live}"
+              LABEL="${INPUT_VERSION:-latest}-$SERVER"
+            fi
             git commit -m "chore(data): sync patch $LABEL"
             git push
             echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
             echo "- **Git / 배포**: \`chore(data): sync patch $LABEL\` 커밋·푸시 완료 → \`deploy.yml\` 자동 실행" >> "$GITHUB_STEP_SUMMARY"
           fi
 
@@ -140,4 +149,8 @@ jobs:
     needs: ingest
     if: needs.ingest.outputs.changed == 'true'
     uses: ./.github/workflows/deploy.yml
+    # ingest job이 방금 푸시한 커밋을 배포합니다. ref를 넘기지 않으면 재사용
+    # 워크플로가 트리거 커밋(수집 전 SHA)을 체크아웃해 새 패치가 배포에서 누락됩니다.
+    with:
+      ref: ${{ needs.ingest.outputs.sha }}
     secrets: inherit
