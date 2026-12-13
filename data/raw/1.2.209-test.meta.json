@@ -19,8 +19,8 @@
   ],
   "title": "클라이언트 1.2.209 테스트월드 릴리즈",
   "publishedAt": "2026-12-13",
-  "sha256": "bd63a2247b878e2fd275d22401651bf743effee5c3a53a85e09285ab1fdaa667",
-  "fetchedAt": "2026-12-13T02:07:27.230Z",
+  "sha256": "5fd4d16a1aad0a4b45941ee040fcc8e046261b9de4773230cc6fd4c26738b2e9",
+  "fetchedAt": "2026-12-13T02:13:53.886Z",
   "revisionNotes": [
     "수정클라이언트 1.2.209 릴리즈(이벤트)",
     "챌린저스 길드 아레나 - 주간 대항전 내용 중 순위별 거점 점수 표 셀 정렬이 잘못되어 수정되었습니다.(2026년 12월 12일(토) 오후 8시 27분 수정)",
@@ -34,13 +34,13 @@
     "modelVersion": "gemini-4-hydrogen",
     "tier": "main",
     "routingReason": "이전 버전 Diff 비교 포함",
-    "charCount": 202326,
+    "charCount": 202242,
     "threshold": 12000,
     "usage": {
-      "promptTokenCount": 253880,
-      "candidatesTokenCount": 13643,
-      "thoughtsTokenCount": 9478,
-      "totalTokenCount": 277001
+      "promptTokenCount": 253856,
+      "candidatesTokenCount": 17534,
+      "thoughtsTokenCount": 9541,
+      "totalTokenCount": 280931
     },
     "refinement": {
       "enabled": true,
@@ -49,10 +49,10 @@
       "modelVersion": "gemini-4-hydrogen",
       "refinedItemCount": 38,
       "usage": {
-        "promptTokenCount": 13580,
-        "candidatesTokenCount": 2187,
-        "thoughtsTokenCount": 8673,
-        "totalTokenCount": 24440
+        "promptTokenCount": 13554,
+        "candidatesTokenCount": 2503,
+        "thoughtsTokenCount": 8969,
+        "totalTokenCount": 25026
       }
     }
   }
