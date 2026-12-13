@@ -63,3 +63,9 @@ npm run ingest -- --url https://maplestory.nexon.com/news/update/816 --version 1
   - 배포용: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`
   - 수집/분석용: `GEMINI_API_KEY`, `NEXON_OPEN_API_KEY` *(미등록·실패 시 HTML 크롤링 자동 폴백; `OPENROUTER_API_KEY`는 롤백용으로 보존)*
 - 중복 배포를 방지하려면 Cloudflare 대시보드(`maple-patch-core` → `Settings` → `Builds`)의 기존 Git 연동(Workers Builds)은 연결 해제해 두세요.
+
+### 배포 검증 및 장애 확인 (런북)
+
+- sync가 새 패치를 푸시하면 배포 잡이 **방금 푸시한 커밋 SHA**를 체크아웃·단언한 뒤 빌드하고, 이어서 `verify` 잡이 라이브와 대조합니다 (`npm run verify:live -- --sha <SHA>`로 수동 재확인 가능). 워크플로 성공만으로는 라이브 반영을 보장하지 않습니다.
+- "워크플로는 성공인데 라이브가 옛 버전"이면 가장 먼저 `https://maplepatch.yunyun.page/version.json`의 `buildId`와 기대 커밋 SHA를 비교하세요. `BUILD_ID`는 배포 시 체크아웃된 HEAD에서 도출되며, 트리거 커밋 SHA가 찍혀 있었다면 배포 ref 전달(`sync-patches.yml` → `deploy.yml`)을 확인해야 합니다.
+- 테섭은 본섭·테섭을 같은 실행에서 확인합니다. 사후 수정 공지 없이 본문 해시만 달라 재분석되면 ingest 요약에 주의 경고가 남습니다 (조회수 등 휘발성 메타가 섞인 전례).

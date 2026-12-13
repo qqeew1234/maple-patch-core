@@ -23,6 +23,11 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      checked_out_sha: ${{ steps.resolve-ref.outputs.checked_out_sha }}
+    # sync-patches의 bot 푸시는 재사용 호출 경로로만 배포합니다. push 트리거와 이중 실행되면
+    # 순서가 뒤섞인 낡은 빌드가 라이브에 덮어쓸 수 있어 bot발 push만 제외합니다.
+    if: ${{ !(github.event_name == 'push' && github.actor == 'github-actions[bot]') }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -30,6 +35,20 @@ jobs:
           # 재사용 호출 시 기본값(github.sha)은 워크플로 실행을 트리거한 커밋이라
           # ingest job이 방금 푸시한 패치 데이터 커밋을 놓칩니다. 호출자가 넘긴 ref를 우선합니다.
           ref: ${{ inputs.ref || github.sha }}
+
+      - name: Resolve and assert checked-out commit
+        id: resolve-ref
+        run: |
+          EXPECTED_REF="${{ inputs.ref || github.sha }}"
+          EXPECTED_SHA="$(git rev-parse --verify "${EXPECTED_REF}^{commit}")"
+          ACTUAL_SHA="$(git rev-parse HEAD)"
+          echo "expected ref: $EXPECTED_REF ($EXPECTED_SHA)"
+          echo "checked out:  $ACTUAL_SHA"
+          if [ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]; then
+            echo "::error::체크아웃 커밋($ACTUAL_SHA)이 기대 커밋($EXPECTED_SHA)과 일치하지 않습니다."
+            exit 1
+          fi
+          echo "checked_out_sha=$ACTUAL_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -51,8 +70,8 @@ jobs:
 
       - name: Build static site
         env:
-          # GITHUB_SHA는 재사용 호출 시 트리거 커밋이라, 위에서 체크아웃한 실제 커밋을 넘깁니다.
-          BUILD_COMMIT_SHA: ${{ inputs.ref || github.sha }}
+          # 빌드 ID는 위에서 단언까지 마친 실제 체크아웃 HEAD를 단일 출처로 사용합니다.
+          BUILD_COMMIT_SHA: ${{ steps.resolve-ref.outputs.checked_out_sha }}
         run: npm run build
 
       - name: Deploy to Cloudflare Workers

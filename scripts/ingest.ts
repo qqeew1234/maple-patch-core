@@ -264,9 +264,17 @@ async function main() {
   const metaPath = path.join(rawDir, `${patchId}.meta.json`);
   const rawPath = path.join(rawDir, `${patchId}.txt`);
   const existingMetaRaw = await readIfExists(metaPath);
-  const existingSha256 = existingMetaRaw
-    ? ((JSON.parse(existingMetaRaw) as { sha256?: string }).sha256 ?? null)
+  const existingMeta = existingMetaRaw
+    ? (JSON.parse(existingMetaRaw) as {
+        sha256?: string;
+        revisionNotes?: string[];
+      })
     : null;
+  const existingSha256 = existingMeta?.sha256 ?? null;
+  const existingRevisionNotes = Array.isArray(existingMeta?.revisionNotes)
+    ? existingMeta.revisionNotes
+    : [];
+  let reanalysisWarning: string | null = null;
 
   const patchJsonPath = path.join(patchesDir, `${patchId}.json`);
   const patchJsonExists = (await readIfExists(patchJsonPath)) !== null;
@@ -296,6 +304,18 @@ async function main() {
       );
     } else {
       console.log(`[ingest] 사후 수정 공지 감지! 기존 해시와 달라 재분석을 진행합니다.`);
+      const notesUnchanged =
+        existingRevisionNotes.length === fetched.revisionNotes.length &&
+        existingRevisionNotes.every((note) =>
+          fetched.revisionNotes.includes(note),
+        );
+      if (notesUnchanged) {
+        // 조회수 같은 휘발성 메타가 해시를 흔든 전례가 있어, 수정 이력이 늘지 않은
+        // 재분석은 경고로 남겨 원인 확인을 강제합니다 (재분석 자체는 진행).
+        reanalysisWarning =
+          "revision note 변경 없음에도 본문 해시가 달라 재분석합니다. 휘발성 메타(조회수·상대시간)가 섞였는지 확인하세요.";
+        console.warn(`[ingest] 경고: ${reanalysisWarning}`);
+      }
     }
   }
 
@@ -449,6 +469,7 @@ async function main() {
       ["토큰 사용량", tokenSummary],
       ["2차 AI 보정", refinementSummary],
       ["추출 항목", `${patch.items.length}개`],
+      ...(reanalysisWarning ? [["주의", reanalysisWarning]] as Array<[string, string]> : []),
     ]),
   );
 }

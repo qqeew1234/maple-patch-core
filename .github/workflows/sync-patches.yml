@@ -154,3 +154,28 @@ jobs:
     with:
       ref: ${{ needs.ingest.outputs.sha }}
     secrets: inherit
+
+  verify:
+    # 배포 잡 성공만으로는 라이브 반영이 보장되지 않으므로(트리거 SHA 빌드 사례),
+    # 라이브 buildId·메인·최신 패치 페이지를 기대 커밋과 대조합니다.
+    needs: [ingest, deploy]
+    if: needs.ingest.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.ingest.outputs.sha }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify live deployment
+        run: npm run verify:live -- --sha "${{ needs.ingest.outputs.sha }}"

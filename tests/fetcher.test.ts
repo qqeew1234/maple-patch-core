@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
   extractRevisionNotes,
@@ -58,6 +60,27 @@ describe("parsePatchHtml", () => {
     expect(before.bodyText).toContain("2026.12.12");
     // 날짜 뒤의 숫자만 줄은 조회수가 아니므로 보존합니다.
     expect(before.bodyText).toContain("100");
+  });
+
+  it("excludes the board header (.qs_info_wrap) from the body using real testworld DOM structure", () => {
+    const fixture = readFileSync(
+      path.join(process.cwd(), "tests/fixtures/testworld-notice.html"),
+      "utf-8",
+    );
+    const url = "https://maplestory.nexon.com/testworld/news/all/211";
+    const before = parsePatchHtml(fixture.replace("__VIEW_COUNT__", "50,481"), url);
+    const after = parsePatchHtml(fixture.replace("__VIEW_COUNT__", "51,000"), url);
+
+    // 본문 컨테이너(.new_board_con)만 추출하므로 조회수·헤더 날짜·바로가기가 본문에 섞이지 않습니다.
+    expect(before.sha256).toBe(after.sha256);
+    expect(before.bodyText).not.toContain("50,481");
+    expect(before.bodyText).not.toContain("51,000");
+    expect(before.bodyText).not.toContain("2026.12.12");
+    expect(before.bodyText).not.toContain("link_copy_btn");
+    expect(before.bodyText).toContain("1.챌린저스 월드");
+    expect(before.bodyText).toContain("| 최고 레벨 | 300 | 350 |");
+    expect(before.title).toContain("1.2.209");
+    expect(before.latestRevisionDate).toBe("2026-12-13");
   });
 
   it("preserves titleOverride and publishedAt for Nexon API se-contents fragments", () => {

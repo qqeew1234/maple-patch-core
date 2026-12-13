@@ -155,21 +155,42 @@ export function parsePatchHtml(
 ): FetchedPatchNotice {
   const $ = cheerio.load(html);
   $("script, style, noscript, iframe").remove();
+  // 게시판 헤더(조회수·작성일·바로가기)는 열람할 때마다 바뀌므로 본문에서 구조적으로 제외합니다.
+  // 실측 DOM: .contents_wrap > .qs_title + .qs_info_wrap(조회수/날짜) + .qs_text > .new_board_con
+  $(".qs_info_wrap").remove();
 
-  const title =
-    options.titleOverride?.trim() ||
-    $(".qs_title, .notice_title, .board_title, h1, title")
+  // 제목도 문서 순서가 아니라 우선순위 순으로 찾습니다 (.qs_title이 h1보다 뒤에 있어도 제목이 우선).
+  let extractedTitle = "";
+  for (const selector of [".qs_title", ".notice_title", ".board_title", "h1", "title"]) {
+    extractedTitle = $(selector)
       .first()
       .text()
       .replace(/\s+/g, " ")
-      .trim() ||
+      .trim();
+    if (extractedTitle) break;
+  }
+  const title =
+    options.titleOverride?.trim() ||
+    extractedTitle ||
     "메이플스토리 업데이트 공지";
 
-  const root =
-    $(".new_board_con, .board_view_con, .contents_wrap, article, main").first()
-      .length > 0
-      ? $(".new_board_con, .board_view_con, .contents_wrap, article, main").first()
-      : $("body");
+  // 셀렉터 리스트의 .first()는 문서 순서 기준이라 조상(.contents_wrap)이 본문(.new_board_con)보다
+  // 먼저 잡혀 헤더 메타가 섞입니다. 우선순위대로 하나씩 찾습니다.
+  const rootSelectors = [
+    ".new_board_con",
+    ".se-contents",
+    ".board_view_con",
+    ".contents_wrap",
+    "article",
+    "main",
+  ];
+  const root = ((): ReturnType<typeof $> => {
+    for (const selector of rootSelectors) {
+      const found = $(selector).first();
+      if (found.length > 0) return found;
+    }
+    return $("body");
+  })();
 
   const imageUrls: string[] = [];
   const seenImages = new Set<string>();
