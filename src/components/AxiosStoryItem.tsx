@@ -105,21 +105,21 @@ export function AxiosStoryItem({
         className={
           isSlim
             ? "flex items-center justify-between gap-2"
-            : "pb-3 border-b ui-divider flex shrink-0 items-center justify-between gap-2"
+            : "pb-3 border-b ui-divider flex shrink-0 items-center justify-between gap-2 md:h-9"
         }
       >
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 md:flex-nowrap md:overflow-hidden">
           {item.categories.map((cat) => (
             <span
               key={cat}
-              className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs font-semibold tracking-[-0.01em] text-[var(--accent)]"
+              className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs font-semibold tracking-[-0.01em] text-[var(--accent)] md:shrink-0 md:whitespace-nowrap"
             >
               {CATEGORY_LABEL[cat]}
             </span>
           ))}
           {effectiveRevision && (
             <span
-              className={`text-xs font-semibold tabular-nums ${revisionToneClass(effectiveRevision.kind)}`}
+              className={`text-xs font-semibold tabular-nums md:shrink-0 md:whitespace-nowrap ${revisionToneClass(effectiveRevision.kind)}`}
             >
               · {effectiveRevision.dateShort ? `${effectiveRevision.dateShort} ` : ""}
               {revisionKindLabel(effectiveRevision.kind)}
@@ -149,31 +149,18 @@ export function AxiosStoryItem({
                     ? "text-white"
                     : "text-slate-300 group-hover:text-white"
                 }`
-              : "line-clamp-2 text-[1.125rem] sm:text-[1.25rem] font-bold leading-[1.38] tracking-[-0.02em] ui-ink ko-heading"
+              : "line-clamp-2 text-[1.125rem] sm:text-[1.25rem] font-bold leading-[1.38] tracking-[-0.02em] ui-ink ko-heading md:h-[3.45rem]"
           }
         >
           {item.title}
         </h2>
         {!isSlim && (
-          <p className="line-clamp-3 text-[0.9375rem] leading-[1.6] ui-ink-sub ko-wrap">
+          <p className="line-clamp-2 text-[0.9375rem] leading-[1.6] ui-ink-sub ko-wrap md:h-12">
             {item.summary}
           </p>
         )}
-
-        {!isSlim && effectiveRevision && (
-          <p className="line-clamp-2 rounded-lg bg-[var(--bg-inset)] px-3 py-2 text-[0.8125rem] leading-[1.55] ui-ink ko-wrap">
-            <strong
-              className={`font-semibold ${
-                effectiveRevision.kind === "added"
-                  ? "text-emerald-700 dark:text-emerald-300"
-                  : "text-[var(--accent)]"
-              }`}
-            >
-              {effectiveRevision.kind === "added" ? "추가 내역 · " : "수정 내역 · "}
-            </strong>
-            {effectiveRevision.text}
-          </p>
-        )}
+        {/* Revision detail text lives in the detail view; the header `· 수정` badge
+            alone marks revised cards so bullets start on the same line everywhere. */}
       </div>
 
       {/* Slim variant: core badges only (1–2 compact lines) */}
@@ -217,7 +204,7 @@ export function AxiosStoryItem({
                 aria-hidden="true"
                 className="mt-[0.58em] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--ink-muted)]/70"
               />
-              <span className="min-w-0 ko-wrap line-clamp-1">{d}</span>
+              <span className="min-w-0 truncate">{d}</span>
             </li>
           ))}
         </ul>
@@ -226,7 +213,7 @@ export function AxiosStoryItem({
 
       {/* 4. Scannable Metadata (badges, 1–2 lines) */}
       {!isSlim && hasMeta && (
-        <div className="mt-auto shrink-0 border-t ui-divider pt-3 flex flex-wrap gap-1.5 text-[0.8125rem] leading-[1.55]">
+        <div className="mt-auto shrink-0 border-t ui-divider pt-3 flex flex-wrap gap-1.5 text-[0.8125rem] leading-[1.55] md:h-[3.75rem] md:overflow-hidden">
           {item.balance_analysis && (
             <>
               {item.balance_analysis.theoretical_damage_delta_pct !== null && (
