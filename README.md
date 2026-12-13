@@ -28,11 +28,11 @@
 
 | 모듈 | 역할 | 핵심 규칙 / 수식 |
 | --- | --- | --- |
-| [patchScoring.ts](src/algorithms/patchScoring.ts) | 패치 분류·채점 정책 단일 설정 | 12개 카테고리 우선순위(`CATEGORY_PRIORITY_ORDER`), 4-Tier 중요도(`80~95` / `60~79` / `35~59` / `10~34`), 10개 추출 규칙(`EXTRACTION_RULES`), 오류수정 승격 하한(`>= 75`), 경제 너프 하한(`>= 78`), `archive` 상한(`<= 34`) |
-| [viewership.ts](src/algorithms/viewership.ts) | 뷰어쉽 측정·노출 파라미터 | 최소 체류 `3초`, 세션당 항목 상한 `120초`, 유휴 차단 `30초`, 비콘당 최대 `50`항목 / `4096B`, `secondsLogWeight = 10`, `viewsLogWeight = 8` |
-| [ranking.ts](src/algorithms/ranking.ts) | 노출 순위 계산 | `focusScore = 10·log10(focusSeconds + 1) + 8·log10(focusViews + 1)`<br>`exposureScore = baseScore + focusScore` (내림차순, 동점 시 `baseScore` 우선) |
-| [search.ts](src/algorithms/search.ts) | 클라이언트 검색·랭킹 | 다중 토큰 AND 매칭, 필드 가중치(제목 `100` > 직업·스킬 `60` > 부제 `50` > 요약 `35` > 상세 `25` > 영향 `20` > 주의 `15` > 기타 `10`), 초성 부분수열(`×0.5`), 직업 약어 사전(`JOB_ALIASES`), 구문 보너스(제목 `+50`, 요약 `+20`) |
-| [revisions.ts](src/algorithms/revisions.ts) | 사후 수정 날짜·매칭 | 한글/ISO/슬래시 날짜 추출, `added`/`modified` 추론, 불용어 제거 후 diff 요약↔항목 제목 매칭(4자 이상 복합 토큰 1개 또는 토큰 2개 이상 일치) |
+| [patchScoring.ts](src/algorithms/patchScoring.ts) | 패치 분류·채점 정책 단일 설정 | 12개 카테고리 우선순위(`CATEGORY_PRIORITY_ORDER`), 4-Tier 중요도(`80~95` / `60~79` / `35~59` / `10~34`), 10개 추출 규칙(`EXTRACTION_RULES`), 오류수정 승격(`>= 75`, 확정/문맥 결합 이원화), 경제 너프(`>= 78`, 전 유저 파급 `>= 86`, 이벤트 종료 오탐 제외), 단일 직업 국소 상한(`<= 83`), `archive` 상한(`<= 34`) |
+| [viewership.ts](src/algorithms/viewership.ts) | 뷰어쉽 측정·노출 파라미터 | 최소 체류 `3초`, 세션당 상한 `120초`, 유휴 차단 `30초`, 진입 유예 `2초`, 비콘당 최대 `50`항목 / `4096B`, 베이지안 콜드스타트(`K=30`, `M=15`), 상대 인기도(`×6.0`, cap `2.5`), 분량 보정 체류 비율(`×4.5`, cap `1.6`) |
+| [ranking.ts](src/algorithms/ranking.ts) | 노출 순위 계산 | `focusScore = conf · (6.0·relPop + 4.5·dwellRatio) ∈ [0, 22.2]` (콜드스타트 감쇠 + 패치 중앙값 대비 상대 인기도 + 글자수 기반 기대 체류 보정)<br>`exposureScore = baseScore + focusScore` (내림차순, 동점 시 `baseScore` 우선) |
+| [search.ts](src/algorithms/search.ts) | 클라이언트 검색·랭킹 | 다중 토큰 AND 매칭, 필드 가중치(제목 `100` > 직업·스킬 `60` > 부제 `50` > 요약 `35` > 주의 `30` > 상세 `25` > 영향 `20` > 기타 `10`), 도메인 동의어 사전(`SEARCH_SYNONYMS`), 고정밀 어절 제한 초성 매칭(`CHOSEONG_ALIASES` + 연속/제한 부분수열), 다중 토큰 구문 보너스(제목 `+40`, 요약 `+15`) |
+| [revisions.ts](src/algorithms/revisions.ts) | 사후 수정 날짜·매칭 | 수정 괄호 우선 날짜 추출(한글·ISO·점·연도생략·문맥 검증 슬래시 + `HH:mm` 당일 정렬 + 미래 60일 상한), `added`/`modified` 추론, 조사 제거·동의어 확장·카테고리 교차 페널티 기반 Best-match 스코어링 |
 
 ## 디렉토리 구조
 

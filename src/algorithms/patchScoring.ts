@@ -177,7 +177,7 @@ export const IMPORTANCE_TIERS: readonly ImportanceTierRule[] = [
     range: "80~95",
     label: "최상위 핵심",
     description:
-      "메소·재화 수급처 축소 및 삭제, 기존 할인/마일리지 폐지, 전투 수치·생존·프리징·환불에 직결되는 오류 수정, 주요 직업 밸런스 조정",
+      "메소·재화 수급처 축소 및 삭제, 대규모 메소 소모처·거래소 확장, 기존 할인/마일리지 폐지, 신규 상위 보스·신규 6차 코어·장비/강화 시스템 신설 및 사양 변경, 전투 수치·확률·드롭률·생존·프리징·환불에 직결되는 오류 수정, 주요 직업 밸런스 조정",
   },
   {
     range: "60~79",
@@ -200,9 +200,68 @@ export const IMPORTANCE_TIERS: readonly ImportanceTierRule[] = [
 export const BUGFIX_PROMOTION = {
   minBaseScore: 75,
   targetCategory: "bugfix_impact" as const,
-  keywords: [
+  /** 단독 등장만으로도 치명적 오류 승격을 확정하는 고신뢰 키워드 */
+  hardKeywords: [
+    "드롭률",
+    "드랍률",
+    "확률",
+    "잠재능력",
+    "잠재옵션",
+    "에픽빔",
+    "솔 에르다",
+    "조각",
+    "결정석",
+    "클라이언트 종료",
+    "강제 종료",
+    "비정상 종료",
+    "프리징",
+    "오차감",
+    "소실",
+    "데스카운트",
+    "튕김",
+  ] as const,
+  /** 이상 신호(contextualFaultSignals)와 결합될 때 승격하는 전투·재화 도메인 키워드 */
+  contextualDomainKeywords: [
     "타수",
-    "발동",
+    "최종 데미지",
+    "크리티컬 확률",
+    "스킬 해제",
+    "부활",
+    "보스 패턴",
+    "메소",
+    "옥션",
+    "환불",
+    "사망",
+    "무적",
+    "쿨타임",
+    "경험치",
+    "보상",
+  ] as const,
+  /** contextualDomainKeywords와 결합해 치명적 오류임을 판별하는 이상 신호 */
+  contextualFaultSignals: [
+    "미적용",
+    "오류",
+    "누락",
+    "비정상",
+    "초기화",
+    "발동되지 않",
+    "미발동",
+    "감소",
+    "차감",
+    "오작동",
+    "불가",
+  ] as const,
+  /** 프롬프트 안내용 대표 키워드 통합 목록 */
+  keywords: [
+    "드롭률",
+    "드랍률",
+    "확률",
+    "잠재옵션",
+    "에픽빔",
+    "솔 에르다",
+    "조각",
+    "결정석",
+    "타수",
     "크리티컬 확률",
     "최종 데미지",
     "스킬 해제",
@@ -232,6 +291,10 @@ export const SCORE_GUARDRAILS = {
   maxScore: 100,
   archiveMaxBaseScore: 34,
   economyNerfMinBaseScore: 78,
+  /** 전 유저 파급 경제·메소 너프 최소 보장 점수 */
+  economyAllUserNerfMinBaseScore: 86,
+  /** 단일 직업 국소 조정/오류 상한 (전 유저 경제·시스템 패치와의 변별력 확보) */
+  singleJobMaxBaseScore: 83,
   economyNerfKeywords: [
     "종료",
     "삭제",
@@ -241,6 +304,13 @@ export const SCORE_GUARDRAILS = {
     "제한",
     "하향",
     "차감",
+  ] as const,
+  /** 기간 한정 이벤트/판매 종료나 단순 구매 횟수 제한 문구의 경제 너프 오탐 차단 */
+  economyNerfExcludePatterns: [
+    /이벤트\s*기간\s*종료/g,
+    /판매\s*기간\s*종료/g,
+    /구매\s*횟수\s*제한/g,
+    /참여\s*횟수\s*제한/g,
   ] as const,
 } as const;
 
@@ -257,18 +327,24 @@ export const BALANCE_STRUCTURAL_TAG_GUIDE: readonly string[] = [
   "구조_개편",
   "쿨타임_감소",
   "생존기_개선",
+  "시너지_삭제",
+  "스킬_삭제",
+  "공격주기_단축",
+  "극딜_압축",
+  "기동성_개선",
+  "유틸_하향",
 ] as const;
 
 export const EXTRACTION_RULES: readonly string[] = [
   `[밸런스 이중 판정]: 단발 퍼뎀×타수 이론 총합 변화율(theoretical_damage_delta_pct)과 별개로 시전/생성 시간 단축, 선후딜, 즉발화, 사출기 발동 보전 여부를 structural_tags에 추출하세요(가급적 표준 태그 사용: ${BALANCE_STRUCTURAL_TAG_GUIDE.join(", ")}).`,
   `[오류 수정 필터]: 오류 수정 섹션에 '${BUGFIX_PROMOTION.keywords.join(", ")}'이 포함되면 categories에 "${BUGFIX_PROMOTION.targetCategory}"를 포함시키고 baseScore를 ${BUGFIX_PROMOTION.minBaseScore} 이상으로 부여하세요. 단, 일반 스킬 밸런스 조정은 "balance"로만 분류하고 "bugfix_impact"와 혼용하지 마세요.`,
-  `[제약 조건 분리]: 괄호·각주의 '메포 불가, 교환 불가, 카르마, 기간제, 염색 불가, 추경 미적용, 당일 완료 버튼 클릭 필수' 등을 warnings[]에 분리하세요. 카드 1줄 요약(line-clamp-1)에서 잘리지 않도록 각 항목을 15자 이내 명사형 제약 키워드로 작성하고, 가장 치명적인 제약을 맨 앞(0번 인덱스)에 배치하세요.`,
-  `[BM 총비용 산출 & subtitle 상호배타]: 고정가 유료 패스(max_milestone_count: 1 포함)와 확률형 상자(최대 누적 천장 횟수 기준) 모두 bm_cost_breakdown에 단가·최대 횟수·총액(unit_price × max_milestone_count = max_milestone_total)을 기재하세요. 단가가 서로 다른 상품(예: 코디 컬렉션 vs 굿즈 컬렉션)은 반드시 별도 카드로 분리하세요. bm_cost_breakdown을 기재한 항목은 subtitle을 반드시 null로 두고, bm_cost_breakdown을 채울 수 없는 단순 캐시 가격 안내만 subtitle에 1줄 개조식 태그(예: '1,500캐시 · 메포 불가 · 1회 교환', 서술형 종결어미 금지)로 작성하세요.`,
+  `[제약 조건 분리]: 괄호·각주의 '메포 불가, 마일리지 불가, 교환 불가, 카르마, 기간제, 염색 불가, 추경 미적용, 당일 완료 버튼 클릭 필수' 등을 warnings[]에 분리하세요. 공지의 '넥슨캐시로만 구매 가능'은 '메포 불가'로, '마일리지 사용 불가'는 '마일리지 불가'로, '창고/월드 내 이동 불가'는 '교환 불가'로 표준화해 카드 1줄 요약(line-clamp-1)에서 잘리지 않도록 각 항목을 15자 이내 명사형 제약 키워드로 작성하고, 가장 치명적인 제약을 맨 앞(0번 인덱스)에 배치하세요.`,
+  `[BM 총비용 산출 & subtitle 상호배타]: 고정가 유료 패스(max_milestone_count: 1 포함)와 확률형 상자(최대 누적 천장 횟수 기준) 모두 bm_cost_breakdown에 단가·최대 횟수·총액(unit_price × max_milestone_count = max_milestone_total)을 기재하세요. 단가가 서로 다른 상품(예: 코디 컬렉션 vs 굿즈 컬렉션)은 반드시 별도 카드로 분리하고, 본품+애드온 연계 BM(예: 직업 변경권 + 체인지 스크롤, 제네시스 패스 / PLUS)은 details 0번 불릿에 합산 최대 총비용을 병기하세요. bm_cost_breakdown을 기재한 항목은 subtitle을 반드시 null로 두고, bm_cost_breakdown을 채울 수 없는 단순 캐시 가격 안내만 subtitle에 1줄 개조식 태그(예: '1,500캐시 · 메포 불가 · 1회 교환', 서술형 종결어미 금지)로 작성하세요.`,
   `[코디 메타 추출]: categories에 "cosmetic"이 포함되는 항목(코디 컬렉션, 로얄 스타일, 헤어/성형, 콜라보 치장 등)은 cosmetic_meta(dyeable, tradable, shared_scope, image_urls: 원문 URL이 없으면 [])를 필수 작성하세요.`,
   `[카드·모달 분량 계약]: title은 15~32자 개조식 핵심 주제명만 간결히 적고 괄호 안에 스킬 수치·세부 목록을 나열하지 마세요(삭제·종료·축소·하향은 사실대로 병기). summary는 반드시 1~2문장(최대 120자 이내)의 개괄적인 핵심 요약으로만 작성하세요. 오류 수정·편의성 등 여러 잡다한 항목을 묶은 카드에서는 개별 수정 내역을 쉼표(,)나 슬래시(/)로 3개 이상 나열하는 것을 엄격히 금지합니다. 단순 이펙트·툴팁·오타·위치 조정 같은 사소한 내역은 누락해도 되며 "외 자잘한 오류 다수 수정"처럼 압축해 표현하세요. 유저 체감도가 높은 핵심 항목만 추려 최대 5~6개를 details 불릿에 정리하고, 그중 가장 중요한 핵심 수치·사실 3개를 앞쪽(0~2번 인덱스)에 1~2줄 개조식으로 배치하세요.`,
   `[원자적 분리 & 목차 커버리지]: 원문 주요 목차(경제·밸런스·오류수정·편의성·이벤트·코디·PC방·캐시)가 통째로 누락되지 않도록 영향 대상이나 도메인이 다른 변경점은 1주제·1대상군 개별 카드로 분리하세요. 단, 수치·메커니즘 변화 없는 단순 참고 항목(스토리·오디오·단순 툴팁/이펙트)은 카드를 남발하지 말고 1~2개 "archive" 묶음 카드로 압축하세요.`,
   `[다중 태그 독립 분류 & 배타 규칙]: 하나의 항목이 복수 카테고리에 해당하면 해당하는 태그를 모두 categories 배열에 중복 없이 넣으세요(예: 결정석 제한 → ["economy", "meso"], 콜라보 코디 가챠 → ["cash", "bm", "cosmetic"], 성장 재화 이벤트 → ["reward", "event_routine"]). "archive"는 다른 실질 카테고리와 절대 공존시키지 마세요.`,
-  `[대상별 영향(persona_impacts)]: 단일월드, 멀티월드 보돌, 저스펙·메린이, 중간스펙, 고스펙, 코디 유저, 특정 직업 중 핵심 대상 1~3개만 선별해 작성하세요. group이 "job_specific"이면 반드시 구체적 직업명(job)을 기입하세요.`,
+  `[대상별 영향(persona_impacts)]: 단일월드, 멀티월드 보돌, 저스펙·메린이, 중간스펙, 고스펙, 코디 유저, 특정 직업 중 핵심 대상 1~3개만 선별해 작성하세요. group이 "job_specific"이면 반드시 구체적 직업명(job)을 기입하고, 비숍 시너지 삭제처럼 특정 직업 변경이 파티 메타 전체에 파급되면 high_spec 등 공통 대상도 함께 태깅하세요.`,
   `[TL;DR 3줄 구성 & 사후 수정 Diff]: tldr은 정확히 3줄로 01=경제·재화·시스템 핵심, 02=밸런스·오류수정·편의 핵심, 03=이벤트·BM·코디 핵심 순으로 요약하세요. 이전 버전 원문(prevRawText)이 없더라도 공지 상단·본문에 포함된 사후 수정·추가 안내('(20xx년 ... 수정)', '기존/수정' 등)를 diff_from_prev[](changeType: "added"|"modified", updatedAt: "YYYY-MM-DD" 포함)와 해당 카드의 item.diff_from_prev·changeType에 빠짐없이 반영하세요.`,
 ] as const;
 

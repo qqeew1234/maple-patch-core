@@ -634,13 +634,47 @@ function isBugfixCandidate(item: PatchItem): boolean {
 
 function hasBugfixImpactKeyword(item: PatchItem): boolean {
   const haystack = itemHaystack(item);
-  return BUGFIX_PROMOTION_KEYWORDS.some((kw) => haystack.includes(kw));
+  if (BUGFIX_PROMOTION.hardKeywords.some((kw) => haystack.includes(kw))) {
+    return true;
+  }
+  const hasDomain = BUGFIX_PROMOTION.contextualDomainKeywords.some((kw) =>
+    haystack.includes(kw),
+  );
+  const hasFault = BUGFIX_PROMOTION.contextualFaultSignals.some((sig) =>
+    haystack.includes(sig),
+  );
+  return hasDomain && hasFault;
 }
 
 function hasEconomyNerfKeyword(item: PatchItem): boolean {
-  const haystack = itemHaystack(item);
+  let haystack = itemHaystack(item);
+  for (const excludeRe of SCORE_GUARDRAILS.economyNerfExcludePatterns) {
+    haystack = haystack.replace(excludeRe, " ");
+  }
   return SCORE_GUARDRAILS.economyNerfKeywords.some((kw) =>
     haystack.includes(kw),
+  );
+}
+
+const BROAD_USER_PERSONA_GROUPS = new Set([
+  "all",
+  "single_world",
+  "multi_world_boss",
+  "mid_spec",
+  "high_spec",
+]);
+
+function isBroadUserImpact(item: PatchItem): boolean {
+  return (
+    item.persona_impacts.length >= 2 ||
+    item.persona_impacts.some((p) => BROAD_USER_PERSONA_GROUPS.has(p.group))
+  );
+}
+
+function isSingleJobOnlyImpact(item: PatchItem): boolean {
+  return (
+    item.persona_impacts.length === 1 &&
+    item.persona_impacts[0].group === "job_specific"
   );
 }
 
@@ -838,24 +872,42 @@ export function validateAndNormalizePatch(raw: unknown): ValidationResult {
       next.baseScore = SCORE_GUARDRAILS.archiveMaxBaseScore;
     }
 
-    // 경제·메소 축소/종료 핵심 항목 하한 가드레일 (>= 78)
+    // 경제·메소 축소/종료 핵심 항목 하한 가드레일 (일반 >= 78, 전 유저 파급 >= 86)
     if (
       (next.categories.includes("economy") || next.categories.includes("meso")) &&
-      hasEconomyNerfKeyword(next) &&
-      next.baseScore < SCORE_GUARDRAILS.economyNerfMinBaseScore
+      hasEconomyNerfKeyword(next)
+    ) {
+      const floor = isBroadUserImpact(next)
+        ? SCORE_GUARDRAILS.economyAllUserNerfMinBaseScore
+        : SCORE_GUARDRAILS.economyNerfMinBaseScore;
+      if (next.baseScore < floor) {
+        notes.push(
+          `[경제 하향 기본점수 보정] ${next.id}: baseScore ${next.baseScore} → ${floor}`,
+        );
+        next.baseScore = floor;
+      }
+    }
+
+    // 단일 직업 국소 조정/오류는 전 유저 경제·시스템 패치보다 하단에 위치하도록 상한 83 적용
+    if (
+      isSingleJobOnlyImpact(next) &&
+      !next.categories.includes("economy") &&
+      !next.categories.includes("meso") &&
+      next.baseScore > SCORE_GUARDRAILS.singleJobMaxBaseScore
     ) {
       notes.push(
-        `[경제 하향 기본점수 보정] ${next.id}: baseScore ${next.baseScore} → ${SCORE_GUARDRAILS.economyNerfMinBaseScore}`,
+        `[단일 직업 상한 점수 보정] ${next.id}: baseScore ${next.baseScore} → ${SCORE_GUARDRAILS.singleJobMaxBaseScore}`,
       );
-      next.baseScore = SCORE_GUARDRAILS.economyNerfMinBaseScore;
+      next.baseScore = SCORE_GUARDRAILS.singleJobMaxBaseScore;
     }
 
     return next;
   });
 
   const fallbackYear = parsed.publishedAt.slice(0, 4);
+  const referenceDate = parsed.publishedAt;
   const normalizedDiffs = parsed.diff_from_prev.map((d) => {
-    const meta = resolveDiffMeta(d, fallbackYear);
+    const meta = resolveDiffMeta(d, fallbackYear, referenceDate);
     return {
       ...d,
       categories: normalizeDiffCategories(d.categories),
@@ -878,7 +930,7 @@ export function validateAndNormalizePatch(raw: unknown): ValidationResult {
     }
     const matched = findMatchingDiffForItem(item, normalizedDiffs);
     if (!matched) return item;
-    const meta = resolveDiffMeta(matched, fallbackYear);
+    const meta = resolveDiffMeta(matched, fallbackYear, referenceDate);
     notes.push(
       `[사후 수정 항목 연결] ${item.id}: "${matched.summary}" (${meta.kind})`,
     );

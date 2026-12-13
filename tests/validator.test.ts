@@ -451,4 +451,86 @@ describe("validateAndNormalizePatch", () => {
     ]);
     expect(patch.diff_from_prev[0].updatedAt).toBe("2026-12-03");
   });
+
+  it("promotes drop-rate/probability bugfixes, excludes event-end economyNerf false positives, and stratifies broad vs single-job baseScores", () => {
+    const { patch } = validateAndNormalizePatch({
+      ...basePatch,
+      items: [
+        {
+          id: "drop-bug",
+          baseScore: 55,
+          metrics: { focusSeconds: 0, focusViews: 0 },
+          categories: ["archive"] as const,
+          title: "아이템 드롭률 및 크리티컬 확률 적용 오류 수정",
+          summary: "특정 상황에서 드롭률이 낮게 적용되던 현상을 수정합니다.",
+          details: [],
+          persona_impacts: [],
+          warnings: [],
+          diff_from_prev: null,
+        },
+        {
+          id: "event-end",
+          baseScore: 50,
+          metrics: { focusSeconds: 0, focusViews: 0 },
+          categories: ["economy", "event_routine"] as const,
+          title: "블루 아카이브 이벤트 기간 종료 안내",
+          summary: "판매 기간 종료 및 구매 횟수 제한 안내",
+          details: [],
+          persona_impacts: [],
+          warnings: [],
+          diff_from_prev: null,
+        },
+        {
+          id: "broad-nerf",
+          baseScore: 76,
+          metrics: { focusSeconds: 0, focusViews: 0 },
+          categories: ["economy", "meso"] as const,
+          title: "아즈모스 협곡 및 메이플 주화 삭제",
+          summary: "메소 수급처 삭제 및 결정석 개편",
+          details: [],
+          persona_impacts: [
+            {
+              group: "multi_world_boss" as const,
+              impact: "nerf" as const,
+              reason: "주간 수익 감소",
+            },
+          ],
+          warnings: [],
+          diff_from_prev: null,
+        },
+        {
+          id: "single-job-fix",
+          baseScore: 90,
+          metrics: { focusSeconds: 0, focusViews: 0 },
+          categories: ["balance"] as const,
+          title: "특정 직업 단일 스킬 쿨타임 조정",
+          summary: "단일 직업 스킬 수치 조정",
+          details: [],
+          persona_impacts: [
+            {
+              group: "job_specific" as const,
+              job: "아델",
+              impact: "buff" as const,
+              reason: "소폭 상향",
+            },
+          ],
+          warnings: [],
+          diff_from_prev: null,
+        },
+      ],
+    });
+
+    const dropBug = patch.items.find((i) => i.id === "drop-bug")!;
+    expect(dropBug.baseScore).toBeGreaterThanOrEqual(75);
+    expect(dropBug.categories).toContain("bugfix_impact");
+
+    const eventEnd = patch.items.find((i) => i.id === "event-end")!;
+    expect(eventEnd.baseScore).toBe(50);
+
+    const broadNerf = patch.items.find((i) => i.id === "broad-nerf")!;
+    expect(broadNerf.baseScore).toBeGreaterThanOrEqual(86);
+
+    const singleJob = patch.items.find((i) => i.id === "single-job-fix")!;
+    expect(singleJob.baseScore).toBeLessThanOrEqual(83);
+  });
 });

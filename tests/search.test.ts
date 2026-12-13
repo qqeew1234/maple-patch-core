@@ -197,4 +197,59 @@ describe("searchItems", () => {
   it("returns no matches when nothing hits", () => {
     expect(searchItems(items, "존재하지않는토큰", index)).toEqual([]);
   });
+
+  it("expands MapleStory domain synonyms including SELECTION terms", () => {
+    const domainItems = [
+      makeItem({ id: "crystal", title: "강렬한 힘의 결정 개편" }),
+      makeItem({
+        id: "ba",
+        title: "블루 아카이브 코디 컬렉션 Vol.1",
+        warnings: ["메포 불가", "1회 교환"],
+      }),
+      makeItem({ id: "job-change", title: "전 직업 자유 전직 직업 변경권 출시" }),
+      makeItem({ id: "scroll", title: "데스티니 체인지 스크롤 안내" }),
+      makeItem({ id: "bishop", title: "비숍 파티 시너지 삭제 및 리워크" }),
+    ];
+    const domainIndex = buildSearchIndex(makePatch(domainItems), new Map());
+
+    expect(searchItems(domainItems, "결정석", domainIndex)[0]?.id).toBe("crystal");
+    expect(searchItems(domainItems, "블아 메포", domainIndex)[0]?.id).toBe("ba");
+    expect(searchItems(domainItems, "직변", domainIndex)[0]?.id).toBe("job-change");
+    expect(searchItems(domainItems, "체스", domainIndex)[0]?.id).toBe("scroll");
+    expect(searchItems(domainItems, "숍", domainIndex)[0]?.id).toBe("bishop");
+  });
+
+  it("blocks cross-word 2-jamo choseong noise while keeping curated abbreviations", () => {
+    const sample = [
+      makeItem({
+        id: "bowmaster",
+        title: "스킬 수정 사항 (보우마스터·섀도어)",
+        summary: "보우마스터 애로우 레인 오류 수정",
+      }),
+      makeItem({
+        id: "blue-archive",
+        title: "블루 아카이브 코디 컬렉션",
+        summary: "출석 미션 달성 시 전용 코디 아이템 지급",
+      }),
+      makeItem({
+        id: "meso",
+        title: "필드 메소 페널티 조정",
+        summary: "메소 드롭량 변경",
+      }),
+      makeItem({
+        id: "xaudio",
+        title: "XAudio2 오디오 엔진 교체",
+        summary: "사운드 출력 모드 변경 및 안정화",
+      }),
+    ];
+    const sampleIndex = buildSearchIndex(makePatch(sample), new Map());
+
+    expect(searchItems(sample, "ㅂㅁ", sampleIndex).map((i) => i.id)).toEqual([
+      "bowmaster",
+    ]);
+    // "ㅁㅅ" ranks meso first via curated choseong alias and excludes unrelated cards without contiguous "ㅁㅅ".
+    const msIds = searchItems(sample, "ㅁㅅ", sampleIndex).map((i) => i.id);
+    expect(msIds[0]).toBe("meso");
+    expect(msIds).not.toContain("xaudio");
+  });
 });

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   extractLatestRevisionDate,
   extractRevisionDateIso,
+  extractRevisionTimestampKey,
+  findMatchingDiffForItem,
   inferRevisionKind,
   resolveItemRevisionMap,
   resolvePatchUpdatedAt,
@@ -141,5 +143,71 @@ describe("revisions helper", () => {
     expect(revisionKindLabel("modified")).toBe("수정");
     expect(revisionToneClass("added")).toContain("emerald");
     expect(revisionToneClass("modified")).toContain("amber");
+  });
+
+  it("avoids fraction and future event-end date false positives and parses short/dot dates with HH:mm", () => {
+    expect(
+      extractRevisionDateIso(
+        "공격 횟수 6/12 타수 변경 및 쿨타임 1/2 축소",
+        "2026",
+      ),
+    ).toBeNull();
+
+    expect(
+      extractRevisionDateIso(
+        "2026년 11월 19일(목) ~ 2027년 1월 20일(수) 판매 기간 중 11/24(화) 오류 수정",
+        "2026",
+        "2026-11-19",
+      ),
+    ).toBe("2026-11-24");
+
+    expect(
+      extractRevisionDateIso("(11월 24일 오후 4시 수정)", "2026"),
+    ).toBe("2026-11-24");
+
+    expect(extractRevisionDateIso("(2026.11.24 수정)")).toBe("2026-11-24");
+
+    expect(
+      extractRevisionTimestampKey(
+        "(2026년 12월 12일(토) 오후 8시 27분 수정)",
+        "2026",
+      ),
+    ).toBe("2026-12-12T20:27");
+  });
+
+  it("matches auction/body diffs accurately and avoids event vs cosmetic cross-matching", () => {
+    const auctionDiff = {
+      categories: ["economy", "bugfix_impact"],
+      summary: "11/24(화) 메이플 옥션 환불 오류 수정",
+      detail: "옥션 환불 지연 수정",
+      severity: "major" as const,
+    };
+    const eventDiff = {
+      categories: ["event_routine"],
+      summary: "11/24(화) 블루 아카이브 이벤트 보상 추가",
+      detail: "합동 임무 드론 스킬 발동 오류 수정 포함",
+      severity: "minor" as const,
+    };
+
+    const auctionItem = {
+      title: "경매장(옥션) 수수료 및 환불 오류 수정",
+      categories: ["economy", "bugfix_impact"] as ("economy" | "bugfix_impact")[],
+    };
+    expect(findMatchingDiffForItem(auctionItem, [auctionDiff])).toEqual(
+      auctionDiff,
+    );
+
+    const cosmeticItem = {
+      title: "블루 아카이브 코디 컬렉션 Vol.1",
+      categories: ["cash", "cosmetic"] as ("cash" | "cosmetic")[],
+    };
+    const eventItem = {
+      title: "메이플스토리 X 블루 아카이브 이벤트",
+      summary: "출석 및 합동 임무 진행",
+      details: ["합동 임무 드론 스킬 지원"],
+      categories: ["event_routine"] as "event_routine"[],
+    };
+    expect(findMatchingDiffForItem(cosmeticItem, [eventDiff])).toBeNull();
+    expect(findMatchingDiffForItem(eventItem, [eventDiff])).toEqual(eventDiff);
   });
 });

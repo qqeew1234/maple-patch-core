@@ -32,8 +32,10 @@ describe("Algorithm single-source-of-truth configs", () => {
     expect(VIEWERSHIP_CONFIG.maxFocusSecondsPerSession).toBeGreaterThan(
       VIEWERSHIP_CONFIG.minFocusSeconds,
     );
-    expect(VIEWERSHIP_CONFIG.secondsLogWeight).toBeGreaterThan(0);
-    expect(VIEWERSHIP_CONFIG.viewsLogWeight).toBeGreaterThan(0);
+    expect(VIEWERSHIP_CONFIG.initialGraceMs).toBeGreaterThan(0);
+    expect(VIEWERSHIP_CONFIG.coldStartViewsK).toBeGreaterThan(0);
+    expect(VIEWERSHIP_CONFIG.relativePopWeight).toBeGreaterThan(0);
+    expect(VIEWERSHIP_CONFIG.dwellRatioWeight).toBeGreaterThan(0);
   });
 
   it("syncs patchScoring rules directly into SYSTEM_PROMPT", () => {

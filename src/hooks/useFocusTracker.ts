@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { VIEWERSHIP_CONFIG } from "../algorithms/viewership";
 
 const IDLE_TIMEOUT_MS = VIEWERSHIP_CONFIG.idleTimeoutMs;
+const INITIAL_GRACE_MS = VIEWERSHIP_CONFIG.initialGraceMs;
 const FOCUS_FADE_MS = VIEWERSHIP_CONFIG.focusFadeMs;
 const MIN_FOCUS_SECONDS = VIEWERSHIP_CONFIG.minFocusSeconds;
 const MAX_FOCUS_SECONDS_PER_SESSION =
@@ -19,14 +20,18 @@ export function useFocusTracker(params: {
   const elementsRef = useRef<Map<string, HTMLElement>>(new Map());
   const accumulatedRef = useRef<Map<string, number>>(new Map());
   const lastActivityRef = useRef<number>(Date.now());
+  const mountTimeRef = useRef<number>(Date.now());
+  const hasUserInteractedRef = useRef<boolean>(false);
   const windowFocusedRef = useRef<boolean>(true);
   const fadeTimerRef = useRef<number | null>(null);
   const activeItemRef = useRef<string | null>(null);
+  const expandedItemRef = useRef<string | null>(null);
   const prevExpandedRef = useRef<string | null>(null);
   const lastPointerRef = useRef<{ x: number; y: number } | null>(null);
 
   const activeItemId = expandedItemId ?? focusedItemId;
   activeItemRef.current = activeItemId;
+  expandedItemRef.current = expandedItemId;
 
   const cancelFadeTimer = useCallback(() => {
     if (fadeTimerRef.current !== null) {
@@ -54,6 +59,7 @@ export function useFocusTracker(params: {
 
   const onCardEnter = useCallback(
     (id: string) => {
+      hasUserInteractedRef.current = true;
       lastActivityRef.current = Date.now();
       windowFocusedRef.current = true;
       cancelFadeTimer();
@@ -130,6 +136,7 @@ export function useFocusTracker(params: {
 
     let rafId = 0;
     const onScroll = () => {
+      hasUserInteractedRef.current = true;
       lastActivityRef.current = Date.now();
       if (document.hasFocus()) windowFocusedRef.current = true;
       if (rafId) return;
@@ -140,12 +147,14 @@ export function useFocusTracker(params: {
     };
 
     const onMouseMove = (e: MouseEvent) => {
+      hasUserInteractedRef.current = true;
       lastActivityRef.current = Date.now();
       if (document.hasFocus()) windowFocusedRef.current = true;
       lastPointerRef.current = { x: e.clientX, y: e.clientY };
     };
 
     const onActivity = () => {
+      hasUserInteractedRef.current = true;
       lastActivityRef.current = Date.now();
     };
 
@@ -156,6 +165,7 @@ export function useFocusTracker(params: {
       if (target?.closest?.("input, textarea, select, [contenteditable]")) {
         return;
       }
+      hasUserInteractedRef.current = true;
       lastActivityRef.current = Date.now();
     };
 
@@ -213,7 +223,15 @@ export function useFocusTracker(params: {
     const timer = window.setInterval(() => {
       if (document.visibilityState !== "visible") return;
       if (!windowFocusedRef.current) return;
-      if (Date.now() - lastActivityRef.current > IDLE_TIMEOUT_MS) return;
+      const now = Date.now();
+      // 페이지 진입 직후 첫 인터랙션(스크롤/포인터/키 입력) 전에는 상단 카드 자동 적립을 차단합니다.
+      if (
+        !expandedItemRef.current &&
+        (!hasUserInteractedRef.current || now - mountTimeRef.current < INITIAL_GRACE_MS)
+      ) {
+        return;
+      }
+      if (now - lastActivityRef.current > IDLE_TIMEOUT_MS) return;
       const id = activeItemRef.current;
       if (!id) return;
 

@@ -9,6 +9,8 @@ export const VIEWERSHIP_CONFIG = {
   maxFocusSecondsPerSession: 120,
   /** 사용자 입력이 없을 때 체류 누적을 중단하는 유휴 기준(ms) */
   idleTimeoutMs: 30_000,
+  /** 페이지 진입 직후 첫 인터랙션 전 자동 포커스 적립을 유예하는 시간(ms) */
+  initialGraceMs: 2_000,
   /** 카드에서 포인터/포커스가 벗어난 뒤 하이라이트 해제 지연(ms) */
   focusFadeMs: 2_500,
   /** 스크롤 시 읽기 초점으로 간주하는 뷰포트 세로 비율 */
@@ -20,8 +22,25 @@ export const VIEWERSHIP_CONFIG = {
   maxItemsPerBeacon: 50,
   /** /api/focus 요청 본문 최대 크기(bytes) */
   maxBeaconBodyBytes: 4096,
-  /** 누적 체류시간(초) log10 가중치 */
-  secondsLogWeight: 10,
-  /** 누적 조회수 log10 가중치 */
-  viewsLogWeight: 8,
+
+  // --- 베이지안 상대 랭킹 파라미터 (ranking.ts) ---
+  /** 콜드스타트 신뢰도 감쇠 기준 조회수: conf = v / (v + coldStartViewsK) */
+  coldStartViewsK: 30,
+  /** 상대 인기도 계산 시 패치 중앙값 조회수의 하한 */
+  medianViewsFloor: 20,
+  /** 패치 내 상대 조회 인기도 상한 */
+  relativePopCap: 2.5,
+  /** 상대 조회 인기도 가중치 */
+  relativePopWeight: 6.0,
+  /** 평균 체류시간 베이지안 스무딩 강도 */
+  dwellSmoothingM: 15,
+  /** 텍스트 길이 기반 기대 체류시간 대비 비율 상한 */
+  dwellRatioCap: 1.6,
+  /** 체류 비율 가중치 */
+  dwellRatioWeight: 4.5,
+  /** 기대 체류시간 추정 상수: clamp(base + charCount / charsPerSecond, min, max) */
+  expectedDwellBaseSec: 5,
+  expectedDwellCharsPerSec: 25,
+  expectedDwellMinSec: 8,
+  expectedDwellMaxSec: 40,
 } as const;
