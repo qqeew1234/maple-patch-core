@@ -127,6 +127,27 @@ export function computeSha256(text: string): string {
   return createHash("sha256").update(text, "utf-8").digest("hex");
 }
 
+/**
+ * 게시판 헤더의 조회수는 열람할 때마다 늘어 본문 해시가 매 sync 달라집니다
+ * (실측: 테섭 공지 조회수 50,481 → 50,689만 바뀌어 재분석이 트리거됨).
+ * 본문 첫 날짜 줄 바로 앞의 숫자만 줄(조회수)을 제거해 해시를 안정화합니다.
+ */
+function stripTransientBoardMeta(text: string): string {
+  const lines = text.split("\n");
+  const dateIndex = lines.findIndex((line) =>
+    /^\s*\d{4}\.\d{2}\.\d{2}\s*$/.test(line),
+  );
+  if (dateIndex < 0) return text;
+  for (let i = dateIndex - 1; i >= 0; i--) {
+    if (/^\s*$/.test(lines[i])) continue;
+    if (/^\s*\d{1,3}(?:,\d{3})*\s*$/.test(lines[i])) {
+      lines.splice(i, 1);
+    }
+    break;
+  }
+  return lines.join("\n").replace(/\n{3,}/g, "\n\n");
+}
+
 export function parsePatchHtml(
   html: string,
   sourceUrl: string,
@@ -173,12 +194,14 @@ export function parsePatchHtml(
     $(el).append("\n");
   });
 
-  const rawText = root
-    .text()
-    .replace(/\r\n/g, "\n")
-    .replace(/[ \t]+\n/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+  const rawText = stripTransientBoardMeta(
+    root
+      .text()
+      .replace(/\r\n/g, "\n")
+      .replace(/[ \t]+\n/g, "\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim(),
+  );
 
   const revisionNotes = extractRevisionNotes(rawText);
   const latestRevisionDate = extractLatestRevisionDate(

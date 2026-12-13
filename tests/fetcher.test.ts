@@ -40,6 +40,26 @@ describe("parsePatchHtml", () => {
     expect(res1.sha256).toHaveLength(64);
   });
 
+  it("ignores the board view-count header so hashes stay stable across syncs", () => {
+    const htmlWithCount = (count: string) => `
+      <div class="new_board_con">
+        <h1>클라이언트 1.2.209 릴리즈(이벤트)</h1>
+        <p>${count}</p>
+        <p>2026.12.12</p>
+        <p>본문 내용</p>
+        <p>100</p>
+      </div>`;
+
+    const before = parsePatchHtml(htmlWithCount("50,481"), "https://maplestory.nexon.com/testworld/news/all/211");
+    const after = parsePatchHtml(htmlWithCount("50,689"), "https://maplestory.nexon.com/testworld/news/all/211");
+
+    expect(before.sha256).toBe(after.sha256);
+    expect(before.bodyText).not.toContain("50,481");
+    expect(before.bodyText).toContain("2026.12.12");
+    // 날짜 뒤의 숫자만 줄은 조회수가 아니므로 보존합니다.
+    expect(before.bodyText).toContain("100");
+  });
+
   it("preserves titleOverride and publishedAt for Nexon API se-contents fragments", () => {
     const fragment = `
       <div class="se-contents">
