@@ -97,7 +97,7 @@ export function AxiosStoryItem({
                 ? "bg-white/[0.1] ring-1 ring-inset ring-sky-400/50"
                 : "bg-white/[0.025] ring-1 ring-inset ring-white/[0.06] hover:bg-white/[0.05] hover:ring-white/15"
             }`
-          : "axios-article group flex flex-col h-auto rounded-2xl p-5 sm:p-6 cursor-pointer text-left"
+          : "axios-article group flex flex-col overflow-hidden h-auto md:h-[400px] rounded-2xl p-5 sm:p-6 cursor-pointer text-left"
       }
     >
       {/* 1. Top Header Bar */}
@@ -105,7 +105,7 @@ export function AxiosStoryItem({
         className={
           isSlim
             ? "flex items-center justify-between gap-2"
-            : "pb-3 border-b ui-divider flex items-center justify-between gap-2"
+            : "pb-3 border-b ui-divider flex shrink-0 items-center justify-between gap-2"
         }
       >
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -136,8 +136,10 @@ export function AxiosStoryItem({
         )}
       </div>
 
-      {/* 2. Headline & Summary */}
-      <div className={isSlim ? "pt-2.5" : "py-3.5 space-y-2"}>
+      {/* 2. Headline & Summary — full cards: shrinkable body region so fixed-height
+          cards clip here instead of pushing the footer tags out of alignment */}
+      <div className={isSlim ? "contents" : "flex flex-1 flex-col min-h-0 overflow-hidden"}>
+      <div className={isSlim ? "pt-2.5" : "min-h-0 overflow-hidden py-3.5 space-y-2"}>
         <h2
           id={isSlim ? `item-slim-title-${item.id}` : `item-title-${item.id}`}
           className={
@@ -159,7 +161,7 @@ export function AxiosStoryItem({
         )}
 
         {!isSlim && effectiveRevision && (
-          <p className="rounded-lg bg-[var(--bg-inset)] px-3 py-2 text-[0.8125rem] leading-[1.55] ui-ink ko-wrap">
+          <p className="line-clamp-2 rounded-lg bg-[var(--bg-inset)] px-3 py-2 text-[0.8125rem] leading-[1.55] ui-ink ko-wrap">
             <strong
               className={`font-semibold ${
                 effectiveRevision.kind === "added"
@@ -208,7 +210,7 @@ export function AxiosStoryItem({
 
       {/* 3. Core Details */}
       {!isSlim && item.details.length > 0 && (
-        <ul className="border-t ui-divider py-3.5 space-y-2 text-sm leading-[1.6] ui-ink-sub">
+        <ul className="shrink-0 border-t ui-divider py-3.5 space-y-2 text-sm leading-[1.6] ui-ink-sub">
           {item.details.slice(0, 2).map((d, idx) => (
             <li key={idx} className="flex items-start gap-2.5">
               <span
@@ -220,10 +222,11 @@ export function AxiosStoryItem({
           ))}
         </ul>
       )}
+      </div>
 
       {/* 4. Scannable Metadata (badges, 1–2 lines) */}
       {!isSlim && hasMeta && (
-        <div className="mt-auto border-t ui-divider pt-3 flex flex-wrap gap-1.5 text-[0.8125rem] leading-[1.55]">
+        <div className="mt-auto shrink-0 border-t ui-divider pt-3 flex flex-wrap gap-1.5 text-[0.8125rem] leading-[1.55]">
           {item.balance_analysis && (
             <>
               {item.balance_analysis.theoretical_damage_delta_pct !== null && (
