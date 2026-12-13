@@ -97,7 +97,7 @@ export function AxiosStoryItem({
                 ? "bg-white/[0.1] ring-1 ring-inset ring-sky-400/50"
                 : "bg-white/[0.025] ring-1 ring-inset ring-white/[0.06] hover:bg-white/[0.05] hover:ring-white/15"
             }`
-          : "axios-article group flex flex-col overflow-hidden h-auto md:h-[400px] rounded-2xl p-5 sm:p-6 cursor-pointer text-left"
+          : "axios-article group flex flex-col overflow-hidden h-auto md:h-[340px] rounded-2xl p-5 sm:p-6 cursor-pointer text-left"
       }
     >
       {/* 1. Top Header Bar */}
@@ -139,7 +139,7 @@ export function AxiosStoryItem({
       {/* 2. Headline & Summary — full cards: shrinkable body region so fixed-height
           cards clip here instead of pushing the footer tags out of alignment */}
       <div className={isSlim ? "contents" : "flex flex-1 flex-col min-h-0 overflow-hidden"}>
-      <div className={isSlim ? "pt-2.5" : "min-h-0 overflow-hidden py-3.5 space-y-2"}>
+      <div className={isSlim ? "pt-2.5" : "min-h-0 overflow-hidden pt-3.5 pb-2.5 space-y-1.5"}>
         <h2
           id={isSlim ? `item-slim-title-${item.id}` : `item-title-${item.id}`}
           className={
@@ -149,7 +149,7 @@ export function AxiosStoryItem({
                     ? "text-white"
                     : "text-slate-300 group-hover:text-white"
                 }`
-              : "line-clamp-2 text-[1.125rem] sm:text-[1.25rem] font-bold leading-[1.38] tracking-[-0.02em] ui-ink ko-heading md:h-[3.45rem]"
+              : "line-clamp-2 text-[1.125rem] sm:text-[1.25rem] font-bold leading-[1.38] tracking-[-0.02em] ui-ink ko-heading md:line-clamp-1 md:h-[1.725rem]"
           }
         >
           {item.title}
@@ -199,7 +199,7 @@ export function AxiosStoryItem({
       {!isSlim && item.details.length > 0 && (
         <ul className="shrink-0 border-t ui-divider py-3.5 space-y-2 text-sm leading-[1.6] ui-ink-sub">
           {item.details.slice(0, 2).map((d, idx) => (
-            <li key={idx} className="flex items-start gap-2.5">
+            <li key={idx} className="flex items-start gap-2">
               <span
                 aria-hidden="true"
                 className="mt-[0.58em] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--ink-muted)]/70"
@@ -213,12 +213,15 @@ export function AxiosStoryItem({
 
       {/* 4. Scannable Metadata (badges, 1–2 lines) */}
       {!isSlim && hasMeta && (
-        <div className="mt-auto shrink-0 border-t ui-divider pt-3 flex flex-wrap gap-1.5 text-[0.8125rem] leading-[1.55] md:h-[3.75rem] md:overflow-hidden">
+        <div className="mt-auto shrink-0 border-t ui-divider pt-3 flex flex-wrap gap-1.5 text-[0.8125rem] leading-[1.55] md:h-[3.75rem] md:flex-col md:flex-nowrap md:overflow-hidden">
+          {/* Row 1 (desktop): core meta only — damage/structural/price/persona badges.
+              Row wrappers are `contents` on mobile so badges wrap naturally there. */}
+          <div className="contents items-center gap-1.5 md:flex md:h-5 md:flex-nowrap md:overflow-hidden">
           {item.balance_analysis && (
             <>
               {item.balance_analysis.theoretical_damage_delta_pct !== null && (
                 <span
-                  className={`${BADGE_CLASS} font-semibold tabular-nums ui-ink`}
+                  className={`${BADGE_CLASS} font-semibold tabular-nums ui-ink md:shrink-0 md:whitespace-nowrap`}
                 >
                   이론 총딜{" "}
                   {item.balance_analysis.theoretical_damage_delta_pct > 0
@@ -228,7 +231,7 @@ export function AxiosStoryItem({
                 </span>
               )}
               {item.balance_analysis.structural_tags.map((tag, i) => (
-                <span key={i} className={`${BADGE_CLASS} font-medium ui-ink-sub`}>
+                <span key={i} className={`${BADGE_CLASS} font-medium ui-ink-sub md:shrink-0 md:whitespace-nowrap`}>
                   {formatStructuralTag(tag)}
                 </span>
               ))}
@@ -238,11 +241,11 @@ export function AxiosStoryItem({
           {item.bm_cost_breakdown ? (
             <>
               <span
-                className={`${BADGE_CLASS} font-semibold tabular-nums ui-ink`}
+                className={`${BADGE_CLASS} font-semibold tabular-nums ui-ink md:shrink-0 md:whitespace-nowrap`}
               >
                 총 {formatKrw(item.bm_cost_breakdown.max_milestone_total)}
               </span>
-              <span className={`${BADGE_CLASS} tabular-nums ui-ink-muted`}>
+              <span className={`${BADGE_CLASS} tabular-nums ui-ink-muted md:shrink-0 md:whitespace-nowrap`}>
                 {formatKrw(item.bm_cost_breakdown.unit_price)} ×{" "}
                 {item.bm_cost_breakdown.max_milestone_count}회 ·{" "}
                 {item.bm_cost_breakdown.maple_point_allowed
@@ -254,7 +257,7 @@ export function AxiosStoryItem({
           ) : (
             item.subtitle && (
               <span
-                className={`${BADGE_CLASS} max-w-full font-medium text-[var(--accent)]`}
+                className={`${BADGE_CLASS} min-w-0 max-w-full font-medium text-[var(--accent)]`}
               >
                 <span className="min-w-0 truncate">{item.subtitle}</span>
               </span>
@@ -267,7 +270,7 @@ export function AxiosStoryItem({
             return (
               <span
                 key={idx}
-                className={`${BADGE_CLASS} max-w-full font-semibold ${imp.toneClass}`}
+                className={`${BADGE_CLASS} min-w-[3.25rem] max-w-full font-semibold ${imp.toneClass}`}
               >
                 <span className="min-w-0 truncate">
                   [{imp.label}] <span className="ui-ink">{who}</span>
@@ -276,15 +279,21 @@ export function AxiosStoryItem({
             );
           })}
 
+          </div>
+
+          {/* Row 2 (desktop): warnings only. Always rendered so core-meta row 1
+              stays on the same line even when a card has no warnings. */}
+          <div className="contents items-center gap-1.5 md:flex md:h-5 md:flex-nowrap md:overflow-hidden">
           {item.warnings.length > 0 && (
             <span
-              className={`${BADGE_CLASS} max-w-full font-medium ui-ink-muted`}
+              className={`${BADGE_CLASS} min-w-0 max-w-full font-medium ui-ink-muted`}
             >
               <span className="min-w-0 truncate">
                 주의 · {item.warnings.join(" · ")}
               </span>
             </span>
           )}
+          </div>
         </div>
       )}
     </article>
