@@ -50,6 +50,9 @@ jobs:
         run: npm run check
 
       - name: Build static site
+        env:
+          # GITHUB_SHA는 재사용 호출 시 트리거 커밋이라, 위에서 체크아웃한 실제 커밋을 넘깁니다.
+          BUILD_COMMIT_SHA: ${{ inputs.ref || github.sha }}
         run: npm run build
 
       - name: Deploy to Cloudflare Workers
