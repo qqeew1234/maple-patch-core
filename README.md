@@ -1,14 +1,56 @@
 # 멮패치핵심 (`maple-patch-core`)
 
-메이플스토리 공식 패치노트(본섭·테섭·사후 수정 공지)를 **4-Tier 커뮤니티 가중치 루브릭**과 **6대 함정 탐지 규칙**으로 구조화 요약하는 웹사이트입니다.
+메이플스토리 공식 패치노트(본섭·테섭·사후 수정 공지)를 **4-Tier 커뮤니티 가중치 루브릭**과 **10대 추출·판정 규칙**으로 구조화해, 장문 공지(수만 자)에서 핵심 변화를 10초 안에 스캔할 수 있도록 정리하는 브리핑 웹사이트입니다.
+
+## 프로젝트 성격 & 설계 제약
+
+- **문제 정의**: 메이플스토리 패치노트는 분량이 방대하고 경제/메소 너프·과금 제약·치명적 오류 수정이 단순 이펙트/스토리 안내와 섞여 있어 유저가 영향도를 빠르게 파악하기 어렵습니다.
+- **아키텍처**: **정적 사이트(Astro SSG)** + **경량 Edge 텔레메트리(Cloudflare Workers + D1)** + **하이브리드 수집 파이프라인(LLM Pass1·Pass2 + 결정론적 검증·보정)**.
+- **알고리즘 설계 제약**:
+  - **익명·무로그인 뷰어쉽**: 로그인이나 개인 식별 없이 브라우저 체류/조회 비콘(`/api/focus`)만 D1에 `(patch_id, item_id)` 단위로 누적합니다. 세션당 상한·최소 체류·유휴 차단을 클라이언트와 Worker 양쪽에서 강제합니다.
+  - **브라우저 즉시 실행**: 검색과 동적 랭킹은 외부 검색 엔진 없이 정적 JSON 데이터 위에서 클라이언트 순수 함수로 동작합니다(패치당 항목 수 수십 개 규모).
+  - **UX 안정성**: 초기 로드 시 랭킹을 반영하되, 사용자가 카드를 탐색·조작하는 중에는 레이아웃 점프가 발생하지 않아야 합니다.
+  - **LLM 출력 안전망**: LLM이 초기 분류·요약·`baseScore`를 생성하되, [patchScoring.ts](src/algorithms/patchScoring.ts)와 [validator.ts](src/pipeline/validator.ts)가 결정론적 가드레일로 최종 점수·카테고리·제약 조건을 정규화합니다.
 
 ## 주요 특징
-- **기본 중요도 + 포커스 체류 랭킹**: 경제·밸런스·치명적 오류 수정을 우선 배치하고, Cloudflare D1(`/api/focus`) 기반 누적 체류 시간·조회수를 반영해 동적 정렬(조작 중 레이아웃 점프 방지)
+
+- **기본 중요도 + 포커스 체류 랭킹**: 경제·밸런스·치명적 오류 수정을 우선 배치하고, Cloudflare D1(`/api/focus`) 기반 누적 체류 시간·조회수를 반영해 동적 정렬
+- **클라이언트 즉시 검색**: 공백·구분자 무시 다중 토큰 AND 매칭, 필드 가중치 랭킹, 한글 초성 부분수열 검색(`ㅂㅁ` → 보우마스터), 메이플 직업·용어 약어 매핑(`보마`, `윈브`, `메포` 등)
 - **카테고리 필터 & 5-슬롯 스와이프 모달**: 경제·메소 / 밸런스 / 오류 수정 / 편의성 / 보상 / 캐시·BM / 이벤트 / 코디 / PC방 / 기타 필터링과 터치·드래그·키보드 화살표로 넘기는 상세/전체 요약 모달
 - **밸런스 이중 판정**: 단발 퍼뎀×타수 이론 총딜 변화율과 시전/생성 시간 단축·즉발화 등 실전 구조 태그를 분리 표시
 - **주의 조건 분리 & BM 총비용 산출**: `메포 불가`, `교환 불가`, `기간제`, `염색 불가` 등 제약 조건을 분리 표기하고, 유료 BM 상품은 누적 보상 풀수령 총비용을 자동 검산 표시
 - **사후 수정 공지 Diff & 대상별 영향**: 이전 버전·사후 수정 변경점을 요약 상단과 항목 카드에 표시하고, 단일월드·멀티월드 보돌·스펙 구간·직업별 영향을 정리
 - **시스템·다크·화이트 테마 & 업데이트 감지**: OS 테마 연동, 스크롤 진행 게이지, `/version.json` 기반 새 배포 자동 안내
+
+## 핵심 알고리즘 (`src/algorithms/`)
+
+알고리즘 정책과 순수 계산 로직은 모두 `src/algorithms/`에 모여 있으며, LLM 프롬프트·검증기·프론트엔드·Cloudflare Worker가 이 모듈을 단일 출처로 참조합니다.
+
+| 모듈 | 역할 | 핵심 규칙 / 수식 |
+| --- | --- | --- |
+| [patchScoring.ts](src/algorithms/patchScoring.ts) | 패치 분류·채점 정책 단일 설정 | 12개 카테고리 우선순위(`CATEGORY_PRIORITY_ORDER`), 4-Tier 중요도(`80~95` / `60~79` / `35~59` / `10~34`), 10개 추출 규칙(`EXTRACTION_RULES`), 오류수정 승격 하한(`>= 75`), 경제 너프 하한(`>= 78`), `archive` 상한(`<= 34`) |
+| [viewership.ts](src/algorithms/viewership.ts) | 뷰어쉽 측정·노출 파라미터 | 최소 체류 `3초`, 세션당 항목 상한 `120초`, 유휴 차단 `30초`, 비콘당 최대 `50`항목 / `4096B`, `secondsLogWeight = 10`, `viewsLogWeight = 8` |
+| [ranking.ts](src/algorithms/ranking.ts) | 노출 순위 계산 | `focusScore = 10·log10(focusSeconds + 1) + 8·log10(focusViews + 1)`<br>`exposureScore = baseScore + focusScore` (내림차순, 동점 시 `baseScore` 우선) |
+| [search.ts](src/algorithms/search.ts) | 클라이언트 검색·랭킹 | 다중 토큰 AND 매칭, 필드 가중치(제목 `100` > 직업·스킬 `60` > 부제 `50` > 요약 `35` > 상세 `25` > 영향 `20` > 주의 `15` > 기타 `10`), 초성 부분수열(`×0.5`), 직업 약어 사전(`JOB_ALIASES`), 구문 보너스(제목 `+50`, 요약 `+20`) |
+| [revisions.ts](src/algorithms/revisions.ts) | 사후 수정 날짜·매칭 | 한글/ISO/슬래시 날짜 추출, `added`/`modified` 추론, 불용어 제거 후 diff 요약↔항목 제목 매칭(4자 이상 복합 토큰 1개 또는 토큰 2개 이상 일치) |
+
+## 디렉토리 구조
+
+```text
+src/
+├─ algorithms/   # 순수 알고리즘·정책 (채점, 뷰어쉽 설정, 랭킹, 검색, 사후 수정 매칭)
+├─ pipeline/     # 패치 수집(nexonApi, fetcher) → LLM 분석(prompt, analyzer) → 검증(validator)
+├─ hooks/        # React 훅 (useFocusTracker, useMediaQuery, useModalSwipe)
+├─ lib/          # 스키마(Zod), 저장소(repository), UI 라벨(labels), 보안/검증 유틸(csp, safeId, verifyLive)
+├─ components/   # React UI 컴포넌트 (피드, 카드, 필터, 검색, 스와이프 모달)
+├─ pages/        # Astro 정적 페이지 및 /version.json 엔드포인트
+├─ scripts/      # Astro 정적 레이아웃용 바닐라 스크립트 (테마, 헤더 메뉴, 스크롤, 토스트, 업데이트 폴러)
+└─ worker.ts     # Cloudflare Workers 엔트리 (/api/focus GET·POST, 보안 헤더, 정적 에셋 서빙)
+scripts/         # CLI 실행 스크립트 (ingest.ts, verify-live.ts)
+data/            # 수집 원문(data/raw/) 및 구조화 패치 JSON(data/patches/)
+migrations/      # Cloudflare D1 SQL 마이그레이션
+tests/           # Vitest 유닛 테스트
+```
 
 ## 로컬 개발
 
@@ -21,14 +63,16 @@ npm run check    # TypeScript / Astro 타입 체크
 npm run build    # 정적 빌드 (dist/)
 ```
 
-### Cloudflare D1 스키마 초기화 (최초 1회)
+### Cloudflare D1 스키마 초기화 / 마이그레이션
 
 ```bash
 # 로컬 D1 (wrangler dev용)
-npx wrangler d1 execute maple-patch-core-db --local --file=./migrations/0001_create_item_focus.sql
+npx wrangler d1 migrations apply maple-patch-core-db --local
 # 프로덕션 D1
-npx wrangler d1 execute maple-patch-core-db --remote --file=./migrations/0001_create_item_focus.sql
+npx wrangler d1 migrations apply maple-patch-core-db --remote
 ```
+
+*(개별 SQL 파일: [0001_create_item_focus.sql](migrations/0001_create_item_focus.sql), [0002_drop_redundant_focus_index.sql](migrations/0002_drop_redundant_focus_index.sql))*
 
 ## 새 패치 수집 & LLM 요약
 
