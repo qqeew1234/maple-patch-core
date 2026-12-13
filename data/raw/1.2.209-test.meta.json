@@ -19,40 +19,45 @@
   ],
   "title": "클라이언트 1.2.209 테스트월드 릴리즈",
   "publishedAt": "2026-12-13",
-  "sha256": "5fd4d16a1aad0a4b45941ee040fcc8e046261b9de4773230cc6fd4c26738b2e9",
-  "fetchedAt": "2026-12-13T02:13:53.886Z",
+  "sha256": "cf031d13a501dc03a6ba27e8285d6a2ce86dd96fec11fbbcb4b0ed66c1fba441",
+  "fetchedAt": "2026-12-13T02:29:17.316Z",
   "revisionNotes": [
-    "수정클라이언트 1.2.209 릴리즈(이벤트)",
     "챌린저스 길드 아레나 - 주간 대항전 내용 중 순위별 거점 점수 표 셀 정렬이 잘못되어 수정되었습니다.(2026년 12월 12일(토) 오후 8시 27분 수정)",
-    "- 순위별 거점 점수 (2026년 12월 12일(토) 오후 8시 27분 수정)",
-    "수정 클라이언트 1.2.209 릴리즈(컨텐츠, 개선사항 및 오류 수정)"
+    "- 순위별 거점 점수 (2026년 12월 12일(토) 오후 8시 27분 수정)"
   ],
-  "imageCount": 6,
+  "imageCount": 0,
   "llm": {
     "provider": "gemini",
     "requestedModel": "gemini-4-hydrogen",
     "modelVersion": "gemini-4-hydrogen",
     "tier": "main",
     "routingReason": "이전 버전 Diff 비교 포함",
-    "charCount": 202242,
+    "charCount": 201084,
     "threshold": 12000,
     "usage": {
-      "promptTokenCount": 253856,
-      "candidatesTokenCount": 17534,
-      "thoughtsTokenCount": 9541,
-      "totalTokenCount": 280931
+      "promptTokenCount": 253434,
+      "candidatesTokenCount": 16356,
+      "thoughtsTokenCount": 14224,
+      "totalTokenCount": 284014
     },
     "refinement": {
       "enabled": true,
       "applied": true,
-      "requestedModel": "gemini-4-hydrogen",
-      "modelVersion": "gemini-4-hydrogen",
-      "refinedItemCount": 38,
+      "requestedModel": "gemini-3.8-flash",
+      "attemptedModels": [
+        "gemini-4-hydrogen",
+        "gemini-3.8-flash"
+      ],
+      "quotaExhaustedModels": [
+        "gemini-4-hydrogen"
+      ],
+      "modelVersion": "gemini-3.8-flash",
+      "refinedItemCount": 34,
       "usage": {
-        "promptTokenCount": 13554,
-        "candidatesTokenCount": 2503,
-        "thoughtsTokenCount": 8969,
-        "totalTokenCount": 25026
+        "promptTokenCount": 13709,
+        "candidatesTokenCount": 3888,
+        "thoughtsTokenCount": 6615,
+        "totalTokenCount": 24212
       }
     }
   }
