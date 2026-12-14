@@ -17,6 +17,7 @@ import {
   analyzePatchWithGemini,
   analyzePatchWithOpenRouter,
   classifyGeminiError,
+  computeGeminiOverloadRetryDelayMs,
   extractGeminiRetryDelayMs,
   isOpenRouterFreeModel,
   parseJsonObjectFromLlmText,
@@ -238,8 +239,9 @@ describe("classifyGeminiError", () => {
       "unavailable",
     );
     expect(classifyGeminiError(geminiError(503, "service_unavailable"))).toBe(
-      "transient",
+      "overloaded",
     );
+    expect(classifyGeminiError(geminiError(500, "internal"))).toBe("transient");
   });
 
   it("extracts retryDelay from error details", () => {
@@ -258,6 +260,73 @@ describe("classifyGeminiError", () => {
     });
     expect(extractGeminiRetryDelayMs(err)).toBe(15_000);
     expect(extractGeminiRetryDelayMs(new Error("boom"))).toBeNull();
+  });
+
+  it("computes 503 overload backoff from retryIndex 0 (15s → 30s → 60s) with jitter", () => {
+    const noJitter = () => 0.5;
+    expect(
+      computeGeminiOverloadRetryDelayMs({
+        baseDelayMs: 15_000,
+        retryIndex: 0,
+        random: noJitter,
+      }),
+    ).toBe(15_000);
+    expect(
+      computeGeminiOverloadRetryDelayMs({
+        baseDelayMs: 15_000,
+        retryIndex: 1,
+        random: noJitter,
+      }),
+    ).toBe(30_000);
+    expect(
+      computeGeminiOverloadRetryDelayMs({
+        baseDelayMs: 15_000,
+        retryIndex: 2,
+        random: noJitter,
+      }),
+    ).toBe(60_000);
+
+    // ±20% 지터 경계: random 0 → 0.8배, random 1 → 1.2배
+    expect(
+      computeGeminiOverloadRetryDelayMs({
+        baseDelayMs: 15_000,
+        retryIndex: 0,
+        random: () => 0,
+      }),
+    ).toBe(12_000);
+    expect(
+      computeGeminiOverloadRetryDelayMs({
+        baseDelayMs: 15_000,
+        retryIndex: 0,
+        random: () => 1,
+      }),
+    ).toBe(18_000);
+  });
+
+  it("prefers the server retryDelay over exponential backoff and caps at 90s before jitter", () => {
+    expect(
+      computeGeminiOverloadRetryDelayMs({
+        baseDelayMs: 15_000,
+        retryIndex: 0,
+        serverDelayMs: 45_000,
+        random: () => 0.5,
+      }),
+    ).toBe(45_000);
+    expect(
+      computeGeminiOverloadRetryDelayMs({
+        baseDelayMs: 15_000,
+        retryIndex: 4,
+        serverDelayMs: 200_000,
+        random: () => 0.5,
+      }),
+    ).toBe(90_000);
+    expect(
+      computeGeminiOverloadRetryDelayMs({
+        baseDelayMs: 0,
+        retryIndex: 0,
+        random: () => 0.5,
+      }),
+    ).toBe(0);
   });
 });
 
@@ -409,6 +478,98 @@ describe("analyzePatchWithGemini", () => {
     ]);
     expect(result.llm.requestedModel).toBe(DEFAULT_MAIN_MODEL);
     expect(result.llm.quotaExhaustedModels).toBeUndefined();
+  });
+
+  it("retries the same model on 503 overloaded instead of the short transient path", async () => {
+    const calls: string[] = [];
+    let headAttempts = 0;
+    const impl = vi.fn(
+      async (req: GeminiGenerateRequest): Promise<GeminiGenerateResponse> => {
+        calls.push(req.model);
+        if (req.model === DEFAULT_MAIN_MODEL) {
+          headAttempts++;
+          if (headAttempts < 3) {
+            throw geminiError(
+              503,
+              "UNAVAILABLE",
+              "This model is currently experiencing high demand",
+            );
+          }
+        }
+        return patchSuccess(req);
+      },
+    );
+
+    const result = await analyzePatchWithGemini({
+      ...geminiBaseOptions,
+      geminiGenerateImpl: impl,
+      enableSecondPassRefinement: false,
+    });
+
+    expect(calls).toEqual([
+      DEFAULT_MAIN_MODEL,
+      DEFAULT_MAIN_MODEL,
+      DEFAULT_MAIN_MODEL,
+    ]);
+    expect(result.llm.requestedModel).toBe(DEFAULT_MAIN_MODEL);
+  });
+
+  it("falls through to the next model after overload retries are exhausted", async () => {
+    const calls: string[] = [];
+    const impl = vi.fn(
+      async (req: GeminiGenerateRequest): Promise<GeminiGenerateResponse> => {
+        calls.push(req.model);
+        if (req.model === DEFAULT_MAIN_MODEL) {
+          throw geminiError(503, "UNAVAILABLE", "high demand");
+        }
+        return patchSuccess(req);
+      },
+    );
+
+    const result = await analyzePatchWithGemini({
+      ...geminiBaseOptions,
+      geminiGenerateImpl: impl,
+      overloadMaxRetries: 1,
+      enableSecondPassRefinement: false,
+    });
+
+    // 초기 1회 + 재시도 1회 후 다음 모델로 폴백
+    expect(calls).toEqual([
+      DEFAULT_MAIN_MODEL,
+      DEFAULT_MAIN_MODEL,
+      "gemini-3.8-flash",
+    ]);
+    expect(result.llm.requestedModel).toBe("gemini-3.8-flash");
+  });
+
+  it("keeps GEMINI_OVERLOAD_MAX_RETRIES=0 as 0 instead of overriding it with the default", async () => {
+    const prev = process.env.GEMINI_OVERLOAD_MAX_RETRIES;
+    process.env.GEMINI_OVERLOAD_MAX_RETRIES = "0";
+    const calls: string[] = [];
+    const impl = vi.fn(
+      async (req: GeminiGenerateRequest): Promise<GeminiGenerateResponse> => {
+        calls.push(req.model);
+        if (req.model === DEFAULT_MAIN_MODEL) {
+          throw geminiError(503, "UNAVAILABLE", "high demand");
+        }
+        return patchSuccess(req);
+      },
+    );
+
+    try {
+      const result = await analyzePatchWithGemini({
+        ...geminiBaseOptions,
+        geminiGenerateImpl: impl,
+        enableSecondPassRefinement: false,
+      });
+
+      // 0이면 재시도 없이 즉시 다음 모델로 넘어가야 합니다.
+      expect(calls).toEqual([DEFAULT_MAIN_MODEL, "gemini-3.8-flash"]);
+      expect(result.llm.requestedModel).toBe("gemini-3.8-flash");
+    } finally {
+      if (prev === undefined) delete process.env.GEMINI_OVERLOAD_MAX_RETRIES;
+      else process.env.GEMINI_OVERLOAD_MAX_RETRIES = prev;
+    }
   });
 
   it("treats a repeated unknown 429 as quota exhaustion and falls through", async () => {

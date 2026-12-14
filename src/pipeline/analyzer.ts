@@ -58,6 +58,9 @@ export const DEFAULT_GEMINI_TOTAL_BUDGET_MS = 1_200_000;
 export const DEFAULT_GEMINI_RETRY_DELAY_MS = 3_000;
 export const DEFAULT_GEMINI_BURST_BASE_DELAY_MS = 15_000;
 export const DEFAULT_GEMINI_MAX_BURST_RETRIES = 2;
+export const DEFAULT_GEMINI_OVERLOAD_BASE_DELAY_MS = 15_000;
+export const DEFAULT_GEMINI_OVERLOAD_MAX_RETRIES = 3;
+export const DEFAULT_GEMINI_OVERLOAD_MAX_DELAY_MS = 90_000;
 export const DEFAULT_GEMINI_TRANSIENT_ATTEMPTS_PER_MODEL = 2;
 export const DEFAULT_GEMINI_FLASH_MIN_REQUEST_INTERVAL_MS = 13_000;
 export const DEFAULT_GEMINI_LITE_MIN_REQUEST_INTERVAL_MS = 4_000;
@@ -407,6 +410,9 @@ export interface AnalyzePatchOptions {
   attemptsPerModel?: number;
   retryDelayMs?: number;
   rateLimitDelayMs?: number;
+  overloadBaseDelayMs?: number;
+  overloadMaxRetries?: number;
+  randomImpl?: () => number;
   minRequestIntervalMs?: number;
   requestTimeoutMs?: number;
   firstTokenTimeoutMs?: number;
@@ -1916,6 +1922,7 @@ export type GeminiErrorKind =
   | "rate_limit_exceeded"
   | "too_many_requests"
   | "unknown_429"
+  | "overloaded"
   | "auth"
   | "unavailable"
   | "transient"
@@ -2010,6 +2017,15 @@ export function classifyGeminiError(err: unknown): GeminiErrorKind {
     return "unknown_429";
   }
 
+  // 503(모델 과부하)은 일반 transient(3초 대기)와 분리해 전용 백오프로 보냅니다.
+  if (
+    status === 503 ||
+    /\b503\b/.test(text) ||
+    text.includes("service_unavailable")
+  ) {
+    return "overloaded";
+  }
+
   if (status !== undefined && status >= 500) return "transient";
 
   if (
@@ -2044,6 +2060,31 @@ export function extractGeminiRetryDelayMs(err: unknown): number | null {
     }
   }
   return null;
+}
+
+/**
+ * 503 과부하 전용 백오프: retryIndex는 0부터 시작합니다 (0→15초, 1→30초, 2→60초).
+ * 서버 지시값(Retry-After/retryDelay)이 더 크면 그 값을 우선하되 90초로 상한을 걸고,
+ * 마지막에 ±20% 랜덤 지터를 곱합니다 (동시 재시도 몰림 방지).
+ */
+export function computeGeminiOverloadRetryDelayMs(params: {
+  baseDelayMs: number;
+  retryIndex: number;
+  serverDelayMs?: number | null;
+  random?: () => number;
+}): number {
+  const baseDelayMs = Math.max(0, Math.floor(params.baseDelayMs));
+  const retryIndex = Math.max(0, Math.floor(params.retryIndex));
+  const exponentialMs = baseDelayMs * 2 ** retryIndex;
+  const serverDelayMs = Math.max(0, params.serverDelayMs ?? 0);
+  const cappedMs = Math.min(
+    DEFAULT_GEMINI_OVERLOAD_MAX_DELAY_MS,
+    Math.max(exponentialMs, serverDelayMs),
+  );
+  const rawRandom = params.random ? params.random() : Math.random();
+  const clampedRandom = Math.min(1, Math.max(0, rawRandom));
+  const jitterFactor = 0.8 + clampedRandom * 0.4;
+  return Math.round(cappedMs * jitterFactor);
 }
 
 class GeminiModelRateLimiter {
@@ -2114,6 +2155,9 @@ async function executeGeminiJsonRequest(params: {
   requestTimeoutMs: number;
   retryDelayMs: number;
   burstBaseDelayMs: number;
+  overloadBaseDelayMs: number;
+  maxOverloadRetries: number;
+  randomImpl?: () => number;
   rateLimiter: GeminiModelRateLimiter;
   transientAttemptsPerModel: number;
   maxBurstRetries: number;
@@ -2222,6 +2266,7 @@ async function executeGeminiJsonRequest(params: {
     let transientAttempt = 0;
     let burstRetries = 0;
     let unknown429Retries = 0;
+    let overloadRetries = 0;
 
     while (true) {
       if (totalAttempts >= params.maxTotalAttempts) {
@@ -2385,6 +2430,30 @@ async function executeGeminiJsonRequest(params: {
           break;
         }
 
+        if (kind === "overloaded") {
+          lastError = new Error(
+            `Gemini overloaded (503, model=${activeModel}): ${errMessage}`,
+          );
+          if (overloadRetries < params.maxOverloadRetries) {
+            const serverMs = extractGeminiRetryDelayMs(err) ?? 0;
+            const waitMs = computeGeminiOverloadRetryDelayMs({
+              baseDelayMs: params.overloadBaseDelayMs,
+              retryIndex: overloadRetries,
+              serverDelayMs: serverMs,
+              random: params.randomImpl,
+            });
+            overloadRetries++;
+            console.warn(
+              `[${params.logPrefix}] ${activeModel} overloaded (503) → ${Math.round(waitMs / 1000)}s 백오프 후 재시도 (${overloadRetries}/${params.maxOverloadRetries})`,
+            );
+            if (await sleepWithinBudget(waitMs)) {
+              continue;
+            }
+          }
+          markFailed(activeModel);
+          break;
+        }
+
         if (kind === "unavailable") {
           markFailed(activeModel);
           lastError = new Error(
@@ -2428,6 +2497,9 @@ async function refinePatchClassificationWithGemini(params: {
   requestTimeoutMs: number;
   retryDelayMs: number;
   burstBaseDelayMs: number;
+  overloadBaseDelayMs: number;
+  maxOverloadRetries: number;
+  randomImpl?: () => number;
   rateLimiter: GeminiModelRateLimiter;
   transientAttemptsPerModel: number;
   maxTotalAttempts: number;
@@ -2448,6 +2520,9 @@ async function refinePatchClassificationWithGemini(params: {
     requestTimeoutMs: params.requestTimeoutMs,
     retryDelayMs: params.retryDelayMs,
     burstBaseDelayMs: params.burstBaseDelayMs,
+    overloadBaseDelayMs: params.overloadBaseDelayMs,
+    maxOverloadRetries: params.maxOverloadRetries,
+    randomImpl: params.randomImpl,
     rateLimiter: params.rateLimiter,
     transientAttemptsPerModel: params.transientAttemptsPerModel,
     maxBurstRetries: DEFAULT_GEMINI_MAX_BURST_RETRIES,
@@ -2534,6 +2609,30 @@ export async function analyzePatchWithGemini(
           options.rateLimitDelayMs ?? DEFAULT_GEMINI_BURST_BASE_DELAY_MS,
         ),
       );
+  // 0도 유효한 설정(비활성화)이므로 `||` 기본값 병합 대신 `??`와
+  // Number.isFinite(v) && v >= 0 검사를 갖춘 readEnvNonNegativeInt를 사용합니다.
+  const overloadBaseDelayMs = instantDelays
+    ? 0
+    : Math.max(
+        0,
+        Math.floor(
+          options.overloadBaseDelayMs ??
+            readEnvNonNegativeInt(
+              process.env.GEMINI_OVERLOAD_BASE_DELAY_MS,
+              DEFAULT_GEMINI_OVERLOAD_BASE_DELAY_MS,
+            ),
+        ),
+      );
+  const maxOverloadRetries = Math.max(
+    0,
+    Math.floor(
+      options.overloadMaxRetries ??
+        readEnvNonNegativeInt(
+          process.env.GEMINI_OVERLOAD_MAX_RETRIES,
+          DEFAULT_GEMINI_OVERLOAD_MAX_RETRIES,
+        ),
+    ),
+  );
   const rateLimiter = new GeminiModelRateLimiter((model) => {
     if (instantDelays) return 0;
     return model === modelConfig.liteModel
@@ -2594,12 +2693,15 @@ export async function analyzePatchWithGemini(
     requestTimeoutMs,
     retryDelayMs,
     burstBaseDelayMs,
+    overloadBaseDelayMs,
+    maxOverloadRetries,
+    randomImpl: options.randomImpl,
     rateLimiter,
     transientAttemptsPerModel,
     maxBurstRetries: DEFAULT_GEMINI_MAX_BURST_RETRIES,
     maxTotalAttempts: Math.max(
       1,
-      Math.floor(options.maxAttempts ?? candidateModels.length * 3),
+      Math.floor(options.maxAttempts ?? candidateModels.length * 5),
     ),
     deadlineAt,
     logPrefix: "gemini",
@@ -2675,7 +2777,7 @@ export async function analyzePatchWithGemini(
     const refinementMaxTotalAttempts = Math.max(
       1,
       Math.floor(
-        options.refinementMaxAttempts ?? pass2Models.length * 3,
+        options.refinementMaxAttempts ?? pass2Models.length * 5,
       ),
     );
 
@@ -2729,6 +2831,9 @@ export async function analyzePatchWithGemini(
         requestTimeoutMs: effectiveRefinementTimeoutMs,
         retryDelayMs,
         burstBaseDelayMs,
+        overloadBaseDelayMs,
+        maxOverloadRetries,
+        randomImpl: options.randomImpl,
         rateLimiter,
         transientAttemptsPerModel: refinementTransientAttempts,
         maxTotalAttempts: refinementMaxTotalAttempts,
