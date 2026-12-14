@@ -1,0 +1,51 @@
+name: Sync Live Patch Notes
+
+on:
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "공식 본섭 패치노트 URL (비우면 최신 공지 자동 수집)"
+        required: false
+        default: ""
+        type: string
+      version:
+        description: "클라이언트 버전 (예: 1.2.422, 자동 수집 시 생략 가능)"
+        required: false
+        default: ""
+        type: string
+      prev:
+        description: "비교할 이전 패치 ID (선택, 예: 1.2.421-live)"
+        required: false
+        type: string
+      force:
+        description: "원문 해시가 동일해도 강제로 재분석 실행 (--force)"
+        required: false
+        default: false
+        type: boolean
+      model:
+        description: "1순위 Gemini 모델 직접 지정 (선택, 미지정 시 크기별 폴백 체인 진입점 사용)"
+        required: false
+        default: ""
+        type: string
+
+# 테섭 워크플로(sync-test)와 대기열을 공유하지 않는 독립 그룹입니다.
+concurrency:
+  group: sync-live
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    uses: ./.github/workflows/_sync-patch.yml
+    with:
+      server: live
+      url: ${{ inputs.url }}
+      version: ${{ inputs.version }}
+      prev: ${{ inputs.prev }}
+      force: ${{ inputs.force }}
+      model: ${{ inputs.model }}
+    secrets: inherit

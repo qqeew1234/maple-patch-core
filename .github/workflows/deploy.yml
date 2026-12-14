@@ -8,7 +8,7 @@ on:
   workflow_call:
     inputs:
       ref:
-        description: "배포할 커밋 SHA/refs (미지정 시 트리거 커밋). sync-patches가 방금 푸시한 데이터 커밋을 넘깁니다."
+        description: "배포할 커밋 SHA/refs (미지정 시 트리거 커밋). sync 워크플로가 방금 푸시한 데이터 커밋을 넘깁니다."
         required: false
         type: string
 
@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       checked_out_sha: ${{ steps.resolve-ref.outputs.checked_out_sha }}
-    # sync-patches의 bot 푸시는 재사용 호출 경로로만 배포합니다. push 트리거와 이중 실행되면
+    # sync 워크플로의 bot 푸시는 재사용 호출 경로로만 배포합니다. push 트리거와 이중 실행되면
     # 순서가 뒤섞인 낡은 빌드가 라이브에 덮어쓸 수 있어 bot발 push만 제외합니다.
     if: ${{ !(github.event_name == 'push' && github.actor == 'github-actions[bot]') }}
     steps:
@@ -35,6 +35,8 @@ jobs:
           # 재사용 호출 시 기본값(github.sha)은 워크플로 실행을 트리거한 커밋이라
           # ingest job이 방금 푸시한 패치 데이터 커밋을 놓칩니다. 호출자가 넘긴 ref를 우선합니다.
           ref: ${{ inputs.ref || github.sha }}
+          # 낡은 ref 가드에서 조상 관계를 판정할 수 있게 전체 이력을 가져옵니다.
+          fetch-depth: 0
 
       - name: Resolve and assert checked-out commit
         id: resolve-ref
@@ -50,7 +52,28 @@ jobs:
           fi
           echo "checked_out_sha=$ACTUAL_SHA" >> "$GITHUB_OUTPUT"
 
+      # 본섭/테섭 워크플로가 병렬로 배포를 호출할 때, 늦게 도착한 낡은 ref가
+      # 이미 올라간 최신 main을 덮어쓰지 않도록 뒤처진 ref는 배포를 건너뜁니다.
+      # (최신 커밋 쪽 배포가 이 변경을 포함하므로 최종 상태는 최신으로 수렴합니다)
+      - name: Skip if this ref is behind origin/main
+        id: check-stale-ref
+        if: ${{ inputs.ref != '' }}
+        env:
+          EXPECTED_SHA: ${{ steps.resolve-ref.outputs.checked_out_sha }}
+        run: |
+          git fetch --no-tags origin main
+          LATEST_MAIN="$(git rev-parse FETCH_HEAD)"
+          echo "expected: $EXPECTED_SHA"
+          echo "latest main: $LATEST_MAIN"
+          if [ "$EXPECTED_SHA" != "$LATEST_MAIN" ] && git merge-base --is-ancestor "$EXPECTED_SHA" FETCH_HEAD; then
+            echo "outdated=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::ref($EXPECTED_SHA)가 최신 main($LATEST_MAIN)보다 뒤처져 배포를 건너뜁니다."
+          else
+            echo "outdated=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Setup Node.js
+        if: ${{ steps.check-stale-ref.outputs.outdated != 'true' }}
         uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -60,21 +83,26 @@ jobs:
         run: npm ci
 
       - name: Audit dependencies (high severity gate)
+        if: ${{ steps.check-stale-ref.outputs.outdated != 'true' }}
         run: npm audit --audit-level=high
 
       - name: Run tests
+        if: ${{ steps.check-stale-ref.outputs.outdated != 'true' }}
         run: npm test
 
       - name: Run type check
+        if: ${{ steps.check-stale-ref.outputs.outdated != 'true' }}
         run: npm run check
 
       - name: Build static site
+        if: ${{ steps.check-stale-ref.outputs.outdated != 'true' }}
         env:
           # 빌드 ID는 위에서 단언까지 마친 실제 체크아웃 HEAD를 단일 출처로 사용합니다.
           BUILD_COMMIT_SHA: ${{ steps.resolve-ref.outputs.checked_out_sha }}
         run: npm run build
 
       - name: Deploy to Cloudflare Workers
+        if: ${{ steps.check-stale-ref.outputs.outdated != 'true' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

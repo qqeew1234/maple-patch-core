@@ -11,7 +11,9 @@ function readWorkflow(name: string): string {
 
 describe("workflow SHA guards", () => {
   const deploy = readWorkflow("deploy.yml");
-  const sync = readWorkflow("sync-patches.yml");
+  const syncLive = readWorkflow("sync-live.yml");
+  const syncTest = readWorkflow("sync-test.yml");
+  const syncReusable = readWorkflow("_sync-patch.yml");
 
   it("deploy checks out the caller-provided ref and asserts HEAD matches it", () => {
     expect(deploy).toContain("ref: ${{ inputs.ref || github.sha }}");
@@ -33,10 +35,40 @@ describe("workflow SHA guards", () => {
     expect(deploy).toContain("github-actions[bot]");
   });
 
-  it("sync passes the freshly pushed data commit to deploy and then verifies live", () => {
-    expect(sync).toContain("sha: ${{ steps.commit.outputs.sha }}");
-    expect(sync).toContain("ref: ${{ needs.ingest.outputs.sha }}");
-    expect(sync).toContain("needs: [ingest, deploy]");
-    expect(sync).toContain("verify:live");
+  it("deploy skips a stale ref that is behind origin/main instead of overwriting newer builds", () => {
+    expect(deploy).toContain("id: check-stale-ref");
+    expect(deploy).toContain("git merge-base --is-ancestor");
+    expect(deploy).toContain("steps.check-stale-ref.outputs.outdated != 'true'");
+    // 순서 역전을 막는 장치 자체는 cancel-in-progress: false를 유지합니다.
+    expect(deploy).toContain("group: deploy-production");
+    expect(deploy).toContain("cancel-in-progress: false");
+  });
+
+  it("live and test workflows are independent callers of the shared reusable sync workflow", () => {
+    expect(syncLive).toContain("group: sync-live");
+    expect(syncTest).toContain("group: sync-test");
+    expect(syncLive).toContain("uses: ./.github/workflows/_sync-patch.yml");
+    expect(syncTest).toContain("uses: ./.github/workflows/_sync-patch.yml");
+    expect(syncLive).toContain("server: live");
+    expect(syncTest).toContain("server: test");
+    expect(syncLive).not.toContain("server: test");
+    expect(syncTest).not.toContain("server: live");
+  });
+
+  it("reusable sync passes the freshly pushed data commit to deploy and then verifies live per server", () => {
+    expect(syncReusable).toContain("sha: ${{ steps.commit.outputs.sha }}");
+    expect(syncReusable).toContain("ref: ${{ needs.ingest.outputs.sha }}");
+    expect(syncReusable).toContain("needs: [ingest, deploy]");
+    expect(syncReusable).toContain("verify:live");
+    expect(syncReusable).toContain("--server");
+    expect(syncReusable).toContain("--patch-id");
+  });
+
+  it("reusable sync rebuilds the index and retries push with rebase up to 3 times", () => {
+    expect(syncReusable).toContain("npm run rebuild-index");
+    expect(syncReusable).toContain("git rebase origin/main");
+    expect(syncReusable).toContain("git commit --amend --no-edit");
+    expect(syncReusable).toContain("for attempt in 1 2 3");
+    expect(syncReusable).toContain("git push origin HEAD:main");
   });
 });

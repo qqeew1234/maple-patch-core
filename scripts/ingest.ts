@@ -16,7 +16,7 @@ import {
 } from "@/pipeline/fetcher";
 import { extractVersionFromTitle } from "@/pipeline/nexonApi";
 import { analyzePatch } from "@/pipeline/analyzer";
-import { PatchIndexSchema, type PatchIndexEntry } from "@/lib/schema";
+import { rebuildPatchIndexFile } from "@/lib/patchIndex";
 
 interface CliArgs {
   url?: string;
@@ -410,28 +410,9 @@ async function main() {
   const outPath = path.join(patchesDir, `${patch.id}.json`);
   await writeFileAtomic(outPath, JSON.stringify(patch, null, 2));
 
-  const indexPath = path.join(patchesDir, "index.json");
-  const indexRaw = await readIfExists(indexPath);
-  const existingIndex: PatchIndexEntry[] = indexRaw
-    ? PatchIndexSchema.parse(JSON.parse(indexRaw))
-    : [];
-
-  const nextEntry: PatchIndexEntry = {
-    id: patch.id,
-    version: patch.version,
-    server: patch.server,
-    title: patch.title,
-    publishedAt: patch.publishedAt,
-    updatedAt: patch.updatedAt,
-    totalItems: patch.items.length,
-  };
-
-  const merged = [
-    nextEntry,
-    ...existingIndex.filter((entry) => entry.id !== patch.id),
-  ].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
-
-  await writeFileAtomic(indexPath, JSON.stringify(merged, null, 2));
+  // 인덱스는 기존 파일을 읽어 병합하지 않고 개별 패치 JSON 전체에서 재생성합니다.
+  // (병렬 워크플로가 같은 인덱스를 덮어쓰는 lost-update 방지)
+  await rebuildPatchIndexFile(patchesDir);
 
   await writeFileAtomic(rawPath, fetched.bodyText);
   await writeFileAtomic(

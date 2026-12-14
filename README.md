@@ -102,7 +102,7 @@ npm run ingest -- --url https://maplestory.nexon.com/news/update/816 --version 1
 ## GitHub Actions 자동 배포 및 시크릿 설정
 
 - `main`에 `git push`하면 [.github/workflows/deploy.yml](.github/workflows/deploy.yml)이 `npm test` → `npm run check` → `npm run build` → `npx wrangler deploy`를 실행해 `https://maplepatch.yunyun.page`에 자동 배포합니다.
-- `Sync MapleStory Patch Notes`([.github/workflows/sync-patches.yml](.github/workflows/sync-patches.yml)) 워크플로우가 매시간 정각(`0 * * * *`) 또는 수동 실행 시 본섭 최신 공지를 자동 체크하며, 새 패치가 커밋·푸시되면 자동으로 `deploy.yml`까지 이어서 실행됩니다.
+- 본섭/테섭 수집은 `Sync Live Patch Notes`([.github/workflows/sync-live.yml](.github/workflows/sync-live.yml)), `Sync Test Patch Notes`([.github/workflows/sync-test.yml](.github/workflows/sync-test.yml)) 두 워크플로가 각자 매시간 정각(`0 * * * *`) 실행되며, 공용 로직은 재사용 워크플로([.github/workflows/_sync-patch.yml](.github/workflows/_sync-patch.yml))에 있습니다. 새 패치가 커밋·푸시되면 자동으로 `deploy.yml`까지 이어서 실행됩니다. 두 워크플로는 병렬로 돌되, 인덱스는 패치 파일 스캔으로 재생성하고 푸시는 rebase 재시도로 경합을 해소합니다.
 - **GitHub 저장소 Secrets 설정**:
   - 배포용: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`
   - 수집/분석용: `GEMINI_API_KEY`, `NEXON_OPEN_API_KEY` *(미등록·실패 시 HTML 크롤링 자동 폴백; `OPENROUTER_API_KEY`는 롤백용으로 보존)*
@@ -110,6 +110,6 @@ npm run ingest -- --url https://maplestory.nexon.com/news/update/816 --version 1
 
 ### 배포 검증 및 장애 확인 (런북)
 
-- sync가 새 패치를 푸시하면 배포 잡이 **방금 푸시한 커밋 SHA**를 체크아웃·단언한 뒤 빌드하고, 이어서 `verify` 잡이 라이브와 대조합니다 (`npm run verify:live -- --sha <SHA>`로 수동 재확인 가능). 워크플로 성공만으로는 라이브 반영을 보장하지 않습니다.
-- "워크플로는 성공인데 라이브가 옛 버전"이면 가장 먼저 `https://maplepatch.yunyun.page/version.json`의 `buildId`와 기대 커밋 SHA를 비교하세요. `BUILD_ID`는 배포 시 체크아웃된 HEAD에서 도출되며, 트리거 커밋 SHA가 찍혀 있었다면 배포 ref 전달(`sync-patches.yml` → `deploy.yml`)을 확인해야 합니다.
-- 테섭은 본섭·테섭을 같은 실행에서 확인합니다. 사후 수정 공지 없이 본문 해시만 달라 재분석되면 ingest 요약에 주의 경고가 남습니다 (조회수 등 휘발성 메타가 섞인 전례).
+- sync가 새 패치를 푸시하면 배포 잡이 **방금 푸시한 커밋 SHA**를 체크아웃·단언한 뒤 빌드하고, 이어서 `verify` 잡이 라이브와 대조합니다 (`npm run verify:live -- --sha <SHA> --server <live|test> --patch-id <ID>`로 수동 재확인 가능). 워크플로 성공만으로는 라이브 반영을 보장하지 않습니다. 다른 서버 워크플로가 먼저 배포해 라이브가 더 최신 커밋이더라도, 대상 패치 페이지가 반영돼 있으면 통과로 봅니다.
+- "워크플로는 성공인데 라이브가 옛 버전"이면 가장 먼저 `https://maplepatch.yunyun.page/version.json`의 `buildId`와 기대 커밋 SHA를 비교하세요. `BUILD_ID`는 배포 시 체크아웃된 HEAD에서 도출되며, 트리거 커밋 SHA가 찍혀 있었다면 배포 ref 전달(`_sync-patch.yml` → `deploy.yml`)을 확인해야 합니다.
+- 본섭과 테섭은 각자 워크플로에서 확인합니다. 사후 수정 공지 없이 본문 해시만 달라 재분석되면 ingest 요약에 주의 경고가 남습니다 (조회수 등 휘발성 메타가 섞인 전례).
