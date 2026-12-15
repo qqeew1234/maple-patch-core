@@ -2,62 +2,55 @@
   "patchId": "1.2.209-test",
   "source": "html-crawl",
   "noticeId": null,
-  "sourceUrl": "https://maplestory.nexon.com/testworld/news/all/211",
+  "sourceUrl": "https://maplestory.nexon.com/testworld/news/all/213",
   "sourceNotices": [
+    {
+      "title": "[패치완료] 12/15(화) ver1.2.209 마이너(2) 패치 (15:40 적용)",
+      "url": "https://maplestory.nexon.com/testworld/news/all/213"
+    },
     {
       "title": "수정클라이언트 1.2.209 릴리즈(이벤트)",
       "url": "https://maplestory.nexon.com/testworld/news/all/211"
-    },
-    {
-      "title": "클라이언트 1.2.209 릴리즈(컨텐츠, 개선사항 및 오류 수정)",
-      "url": "https://maplestory.nexon.com/testworld/news/all/210"
-    },
-    {
-      "title": "클라이언트 1.2.209 릴리즈(메카닉 리마스터)",
-      "url": "https://maplestory.nexon.com/testworld/news/all/209"
     }
   ],
   "title": "클라이언트 1.2.209 테스트월드 릴리즈",
-  "publishedAt": "2026-12-13",
-  "sha256": "cf031d13a501dc03a6ba27e8285d6a2ce86dd96fec11fbbcb4b0ed66c1fba441",
-  "fetchedAt": "2026-12-13T02:29:17.316Z",
+  "publishedAt": "2026-12-15",
+  "sha256": "be97859b5396d5044d2986945f84fd862d3e4e4601324c64f985a6580236dd41",
+  "fetchedAt": "2026-12-15T11:17:11.124Z",
   "revisionNotes": [
     "챌린저스 길드 아레나 - 주간 대항전 내용 중 순위별 거점 점수 표 셀 정렬이 잘못되어 수정되었습니다.(2026년 12월 12일(토) 오후 8시 27분 수정)",
     "- 순위별 거점 점수 (2026년 12월 12일(토) 오후 8시 27분 수정)"
   ],
-  "imageCount": 0,
+  "imageCount": 1,
   "llm": {
     "provider": "gemini",
-    "requestedModel": "gemini-4-hydrogen",
-    "modelVersion": "gemini-4-hydrogen",
+    "requestedModel": "gemini-3.5-flash-lite",
+    "attemptedModels": [
+      "gemini-4-hydrogen",
+      "gemini-3.8-flash",
+      "gemini-3.6-flash",
+      "gemini-3.5-flash-lite"
+    ],
+    "modelVersion": "gemini-3.5-flash-lite",
     "tier": "main",
-    "routingReason": "이전 버전 Diff 비교 포함",
-    "charCount": 201084,
+    "routingReason": "이전 버전 Diff 비교 포함 (폴백 체인 gemini-4-hydrogen->gemini-3.8-flash->gemini-3.6-flash->gemini-3.5-flash-lite)",
+    "charCount": 129492,
     "threshold": 12000,
     "usage": {
-      "promptTokenCount": 253434,
-      "candidatesTokenCount": 16356,
-      "thoughtsTokenCount": 14224,
-      "totalTokenCount": 284014
+      "promptTokenCount": 222043,
+      "candidatesTokenCount": 2166,
+      "totalTokenCount": 224209
     },
     "refinement": {
       "enabled": true,
       "applied": true,
-      "requestedModel": "gemini-3.8-flash",
-      "attemptedModels": [
-        "gemini-4-hydrogen",
-        "gemini-3.8-flash"
-      ],
-      "quotaExhaustedModels": [
-        "gemini-4-hydrogen"
-      ],
-      "modelVersion": "gemini-3.8-flash",
-      "refinedItemCount": 34,
+      "requestedModel": "gemini-3.5-flash-lite",
+      "modelVersion": "gemini-3.5-flash-lite",
+      "refinedItemCount": 5,
       "usage": {
-        "promptTokenCount": 13709,
-        "candidatesTokenCount": 3888,
-        "thoughtsTokenCount": 6615,
-        "totalTokenCount": 24212
+        "promptTokenCount": 3057,
+        "candidatesTokenCount": 452,
+        "totalTokenCount": 3509
       }
     }
   }
