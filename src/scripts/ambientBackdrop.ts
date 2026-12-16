@@ -18,9 +18,9 @@ export function createAmbientDrift(
     (random() < 0.5 ? -1 : 1) * between(min, max);
 
   return {
-    x: signed(60, 110),
-    y: signed(45, 95),
-    scale: between(1.02, 1.06),
+    x: signed(32, 58),
+    y: signed(22, 42),
+    scale: between(1.01, 1.035),
     duration: between(36, 54),
     delay: -between(0, 54),
   };

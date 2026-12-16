@@ -23,12 +23,12 @@ describe("Moon Ash ambient drift", () => {
     const sameDrift = createAmbientDrift(createSeededRandom(42));
 
     expect(drift).toEqual(sameDrift);
-    expect(Math.abs(drift.x)).toBeGreaterThanOrEqual(60);
-    expect(Math.abs(drift.x)).toBeLessThanOrEqual(110);
-    expect(Math.abs(drift.y)).toBeGreaterThanOrEqual(45);
-    expect(Math.abs(drift.y)).toBeLessThanOrEqual(95);
-    expect(drift.scale).toBeGreaterThanOrEqual(1.02);
-    expect(drift.scale).toBeLessThanOrEqual(1.06);
+    expect(Math.abs(drift.x)).toBeGreaterThanOrEqual(32);
+    expect(Math.abs(drift.x)).toBeLessThanOrEqual(58);
+    expect(Math.abs(drift.y)).toBeGreaterThanOrEqual(22);
+    expect(Math.abs(drift.y)).toBeLessThanOrEqual(42);
+    expect(drift.scale).toBeGreaterThanOrEqual(1.01);
+    expect(drift.scale).toBeLessThanOrEqual(1.035);
     expect(drift.duration).toBeGreaterThanOrEqual(36);
     expect(drift.duration).toBeLessThanOrEqual(54);
     expect(drift.delay).toBeLessThanOrEqual(0);

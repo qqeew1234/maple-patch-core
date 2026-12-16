@@ -122,52 +122,64 @@
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
-  background-repeat: no-repeat;
   translate: 0 var(--ash-scroll-y, 0px);
   transition: translate 220ms ease-out;
-  background-image:
-    radial-gradient(
-      ellipse 120vw 90vh at 102% -10%,
-      rgba(57, 63, 86, 0.72) 0%,
-      rgba(115, 120, 146, 0.48) 34%,
-      rgba(173, 169, 181, 0.22) 52%,
-      transparent 68%
-    ),
-    radial-gradient(
-      ellipse 105vw 80vh at -10% 108%,
-      rgba(248, 234, 219, 0.95) 0%,
-      rgba(220, 205, 195, 0.6) 42%,
-      transparent 68%
-    ),
-    radial-gradient(
-      ellipse 90vw 70vh at 68% 108%,
-      rgba(173, 169, 181, 0.28) 0%,
-      transparent 62%
-    );
+  background: transparent;
   will-change: transform;
   animation: ambient-ash-drift var(--ash-duration, 44s) ease-in-out infinite;
 }
 
+.sky-backdrop::before,
+.sky-backdrop::after {
+  content: "";
+  position: absolute;
+  display: block;
+  pointer-events: none;
+}
+
+/* A broken lunar rim: one broad slate crescent, not a stack of soft blobs. */
+.sky-backdrop::before {
+  width: 118vw;
+  height: 104vh;
+  top: -64vh;
+  right: -43vw;
+  border-radius: 50%;
+  rotate: -13deg;
+  background: linear-gradient(
+    142deg,
+    #393f56 7%,
+    #737892 38%,
+    #ada9b5 57%,
+    #dccdc3 69%,
+    transparent 78%
+  );
+  opacity: 0.46;
+  clip-path: ellipse(65% 58% at 68% 38%);
+}
+
+/* Warm ash light catches only the opposite edge of the arc. */
+.sky-backdrop::after {
+  width: 92vw;
+  height: 48vh;
+  left: -22vw;
+  bottom: -32vh;
+  border-radius: 50%;
+  rotate: -18deg;
+  background: linear-gradient(105deg, #f8eadb 8%, #dccdc3 48%, transparent 82%);
+  opacity: 0.52;
+  filter: blur(34px);
+}
+
 :root.dark .sky-backdrop {
-  background-image:
-    radial-gradient(
-      ellipse 120vw 90vh at 102% -10%,
-      rgba(57, 63, 86, 0.95) 0%,
-      rgba(115, 120, 146, 0.58) 34%,
-      rgba(173, 169, 181, 0.26) 52%,
-      transparent 68%
-    ),
-    radial-gradient(
-      ellipse 105vw 80vh at -10% 108%,
-      rgba(220, 205, 195, 0.2) 0%,
-      rgba(220, 205, 195, 0.08) 42%,
-      transparent 68%
-    ),
-    radial-gradient(
-      ellipse 90vw 70vh at 68% 108%,
-      rgba(115, 120, 146, 0.18) 0%,
-      transparent 62%
-    );
+  background: transparent;
+}
+
+:root.dark .sky-backdrop::before {
+  opacity: 0.64;
+}
+
+:root.dark .sky-backdrop::after {
+  opacity: 0.13;
 }
 
 @keyframes ambient-ash-drift {
