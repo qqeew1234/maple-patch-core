@@ -2,40 +2,48 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* =========================================================
-   Parisian Dawn — Light ("화이트") Palette
+   Moon Ash — Light Palette
    ========================================================= */
 :root {
   color-scheme: light;
   --font-sans: "Pretendard Variable", Pretendard, Inter, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
   --font-mono: "JetBrains Mono", "Pretendard Variable", Pretendard, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  --bg-canvas: #f8f2ec;
-  --bg-surface: rgba(252, 248, 244, 0.74);
-  --bg-card: rgba(252, 248, 244, 0.68);
-  --bg-inset: rgba(94, 117, 142, 0.08);
-  --dock-bg: rgba(248, 242, 236, 0.72);
-  --dock-border: rgba(23, 28, 36, 0.12);
+  --bg-canvas: #f7f5f2;
+  --bg-surface: #ffffff;
+  --bg-card: #ffffff;
+  --bg-inset: #f8eadb;
+  --bg-accent-soft: #f8eadb;
+  --bg-elevated: #393f56;
+  --dock-bg: rgba(255, 255, 255, 0.94);
+  --dock-border: rgba(220, 205, 195, 0.65);
 
-  --ink-primary: #171c24;
-  --ink-secondary: #3c4654;
-  --ink-muted: #687385;
-  --line: rgba(23, 28, 36, 0.14);
-  --line-strong: rgba(94, 117, 142, 0.44);
-  --line-inner: rgba(23, 28, 36, 0.1);
+  --text-primary: #393f56;
+  --text-secondary: #5c6178;
+  --text-muted: #737892;
+  --border-subtle: rgba(220, 205, 195, 0.65);
+  --border-strong: #ada9b5;
+  --ink-primary: var(--text-primary);
+  --ink-secondary: var(--text-secondary);
+  --ink-muted: var(--text-muted);
+  --line: var(--border-subtle);
+  --line-strong: var(--border-strong);
+  --line-inner: var(--border-subtle);
 
-  --surface-bg: rgba(252, 248, 244, 0.8);
-  --surface-strong: rgba(252, 248, 244, 0.94);
-  --pill-bg: rgba(94, 117, 142, 0.1);
-  --pill-hover: rgba(94, 117, 142, 0.18);
-  --pill-active-bg: #4b6178;
-  --pill-active-ink: #f8f2ec;
-  --accent: #5e758e;
-  --accent-glow: rgba(214, 164, 168, 0.5);
+  --surface-bg: #ffffff;
+  --surface-strong: #ffffff;
+  --pill-bg: #f8eadb;
+  --pill-hover: #dccdc3;
+  --pill-ink: #393f56;
+  --pill-active-bg: #393f56;
+  --pill-active-ink: #f8eadb;
+  --accent: #393f56;
+  --accent-glow: rgba(57, 63, 86, 0.18);
 
-  /* Semantic tone tokens (Parisian Dawn harmonized) */
+  /* Semantic status text colors remain distinct and readable on soft badges. */
   --tone-positive: #356660;
-  --tone-negative: #9a4752;
-  --tone-warning: #8f6034;
+  --tone-negative: #873b48;
+  --tone-warning: #76501f;
 
   /* Semantic motion / type / focus tokens */
   --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -56,37 +64,45 @@
 }
 
 /* =========================================================
-   Parisian Dawn — Dark ("다크") Palette
+   Moon Ash — Dark Palette
    ========================================================= */
 :root.dark {
   color-scheme: dark;
-  --bg-canvas: #171c24;
-  --bg-surface: rgba(23, 28, 36, 0.72);
-  --bg-card: rgba(26, 32, 42, 0.56);
-  --bg-inset: rgba(248, 242, 236, 0.07);
-  --dock-bg: rgba(23, 28, 36, 0.72);
-  --dock-border: rgba(248, 242, 236, 0.14);
+  --bg-canvas: #11141c;
+  --bg-surface: #181c27;
+  --bg-card: #181c27;
+  --bg-inset: rgba(57, 63, 86, 0.42);
+  --bg-accent-soft: #393f56;
+  --bg-elevated: #393f56;
+  --dock-bg: rgba(17, 20, 28, 0.94);
+  --dock-border: rgba(173, 169, 181, 0.14);
 
-  --ink-primary: #f8f2ec;
-  --ink-secondary: #d7d1cb;
-  --ink-muted: #98a4b3;
-  --line: rgba(248, 242, 236, 0.18);
-  --line-strong: rgba(214, 164, 168, 0.48);
-  --line-inner: rgba(248, 242, 236, 0.14);
+  --text-primary: #f8eadb;
+  --text-secondary: #c9c6d0;
+  --text-muted: #8e93ab;
+  --border-subtle: rgba(173, 169, 181, 0.14);
+  --border-strong: rgba(57, 63, 86, 0.9);
+  --ink-primary: var(--text-primary);
+  --ink-secondary: var(--text-secondary);
+  --ink-muted: var(--text-muted);
+  --line: var(--border-subtle);
+  --line-strong: var(--border-strong);
+  --line-inner: var(--border-subtle);
 
-  --surface-bg: rgba(23, 28, 36, 0.76);
-  --surface-strong: rgba(23, 28, 36, 0.94);
-  --pill-bg: rgba(214, 164, 168, 0.12);
-  --pill-hover: rgba(214, 164, 168, 0.2);
-  --pill-active-bg: #5e758e;
-  --pill-active-ink: #f8f2ec;
-  --accent: #d6a4a8;
-  --accent-glow: rgba(214, 164, 168, 0.45);
+  --surface-bg: #181c27;
+  --surface-strong: #181c27;
+  --pill-bg: #393f56;
+  --pill-hover: #4a5068;
+  --pill-ink: #f8eadb;
+  --pill-active-bg: #393f56;
+  --pill-active-ink: #f8eadb;
+  --accent: #dccdc3;
+  --accent-glow: rgba(220, 205, 195, 0.18);
 
-  /* Semantic tone tokens (Parisian Dawn harmonized) */
-  --tone-positive: #8ec0b6;
-  --tone-negative: #e4a6ac;
-  --tone-warning: #e0b98e;
+  /* Semantic status text colors remain distinct and readable on elevated badges. */
+  --tone-positive: #a7d6c6;
+  --tone-negative: #f0adb4;
+  --tone-warning: #f2d09b;
 }
 
 @layer base {
@@ -255,7 +271,7 @@
   border: 1px solid var(--line);
   -webkit-backdrop-filter: blur(20px);
   backdrop-filter: blur(20px);
-  box-shadow: 0 12px 32px -8px rgba(23, 28, 36, 0.2);
+  box-shadow: 0 12px 32px -8px rgba(17, 20, 28, 0.2);
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -264,7 +280,7 @@
 :root.dark .ui-toast-card {
   box-shadow:
     0 16px 36px -8px rgba(0, 0, 0, 0.55),
-    0 0 0 1px rgba(248, 242, 236, 0.04);
+    0 0 0 1px rgba(173, 169, 181, 0.04);
 }
 
 .ui-toast-accent {
@@ -272,11 +288,11 @@
   height: 16px;
   border-radius: 2px;
   flex-shrink: 0;
-  background: linear-gradient(180deg, #5e758e, #b87b82);
+  background: linear-gradient(180deg, var(--accent), var(--border-strong));
 }
 
 :root.dark .ui-toast-accent {
-  background: linear-gradient(180deg, #d6a4a8, #5e758e);
+  background: linear-gradient(180deg, var(--accent), var(--accent));
   box-shadow: 0 0 8px var(--accent-glow);
 }
 
@@ -297,13 +313,13 @@
 :root.dark .obs-trigger-btn:focus-visible,
 :root.dark .obs-trigger-btn[aria-expanded="true"],
 :root.dark .obs-trigger-btn[data-active="true"] {
-  color: #f8f2ec;
+  color: var(--text-primary);
   text-shadow: 0 0 12px var(--accent-glow);
 }
 
 .obs-trigger-indicator {
   opacity: 0;
-  background: linear-gradient(90deg, #d6a4a8, #5e758e);
+  background: linear-gradient(90deg, var(--accent), var(--accent));
   border-radius: 999px;
   width: 100%;
   min-width: 16px;
@@ -314,7 +330,7 @@
 }
 
 :root:not(.dark) .obs-trigger-indicator {
-  background: linear-gradient(90deg, #5e758e, #b87b82);
+  background: linear-gradient(90deg, var(--accent), var(--border-strong));
 }
 
 .obs-trigger-btn:focus-visible .obs-trigger-indicator,
@@ -330,7 +346,7 @@
   }
 
   :root.dark .obs-trigger-btn:hover {
-    color: #f8f2ec;
+    color: var(--text-primary);
     text-shadow: 0 0 12px var(--accent-glow);
   }
 
@@ -404,7 +420,7 @@
 .drawer-btn::after {
   content: "";
   opacity: 0;
-  background: linear-gradient(90deg, #d6a4a8, #5e758e);
+  background: linear-gradient(90deg, var(--accent), var(--accent));
   border-radius: 999px;
   width: 14px;
   height: 1.5px;
@@ -417,7 +433,7 @@
 }
 
 :root:not(.dark) .drawer-btn::after {
-  background: linear-gradient(90deg, #5e758e, #b87b82);
+  background: linear-gradient(90deg, var(--accent), var(--border-strong));
 }
 
 .drawer-btn:active {
@@ -430,7 +446,7 @@
 }
 
 :root.dark .drawer-on {
-  color: #f8f2ec;
+  color: var(--text-primary);
   text-shadow: 0 0 10px var(--accent-glow);
 }
 
@@ -470,7 +486,7 @@
 .footer-ghost-btn::after {
   content: "";
   opacity: 0;
-  background: linear-gradient(90deg, #d6a4a8, #5e758e);
+  background: linear-gradient(90deg, var(--accent), var(--accent));
   border-radius: 999px;
   height: 1.5px;
   transition: opacity var(--motion-duration-base), transform var(--motion-duration-base) var(--motion-ease);
@@ -482,7 +498,7 @@
 }
 
 :root:not(.dark) .footer-ghost-btn::after {
-  background: linear-gradient(90deg, #5e758e, #b87b82);
+  background: linear-gradient(90deg, var(--accent), var(--border-strong));
 }
 
 .footer-ghost-btn:focus-visible {
@@ -532,16 +548,16 @@
 /* backdrop-filter 미지원 환경: 반투명 표면의 가독성 보장 폴백 */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :root {
-    --dock-bg: rgba(248, 242, 236, 0.95);
-    --surface-bg: rgba(252, 248, 244, 0.97);
-    --surface-strong: #fcf8f4;
-    --bg-card: rgba(252, 248, 244, 0.94);
+    --dock-bg: #ffffff;
+    --surface-bg: #ffffff;
+    --surface-strong: #ffffff;
+    --bg-card: #ffffff;
   }
   :root.dark {
-    --dock-bg: rgba(23, 28, 36, 0.95);
-    --surface-bg: rgba(23, 28, 36, 0.97);
-    --surface-strong: #171c24;
-    --bg-card: rgba(26, 32, 42, 0.94);
+    --dock-bg: #11141c;
+    --surface-bg: #181c27;
+    --surface-strong: #181c27;
+    --bg-card: #181c27;
   }
 }
 
@@ -562,7 +578,7 @@ body::-webkit-scrollbar,
 .modal-perimeter-ring {
   position: relative;
   border-radius: 16px;
-  box-shadow: 0 24px 60px rgba(23, 28, 36, 0.46);
+  box-shadow: 0 24px 60px rgba(17, 20, 28, 0.52);
 }
 
 .modal-perimeter-ring::before {
@@ -573,10 +589,10 @@ body::-webkit-scrollbar,
   border-radius: inherit;
   background: conic-gradient(
     from 0deg,
-    #5e758e 0deg,
-    #d6a4a8 calc(var(--scroll-ratio, 0) * 120deg),
-    #8ea3b8 calc(var(--scroll-ratio, 0) * 240deg),
-    #5e758e calc(var(--scroll-ratio, 0) * 360deg),
+    var(--accent) 0deg,
+    var(--accent) calc(var(--scroll-ratio, 0) * 120deg),
+    var(--text-muted) calc(var(--scroll-ratio, 0) * 240deg),
+    var(--accent) calc(var(--scroll-ratio, 0) * 360deg),
     var(--line) calc(var(--scroll-ratio, 0) * 360deg),
     var(--line) 360deg
   );
@@ -595,10 +611,10 @@ body::-webkit-scrollbar,
 :root.dark .modal-perimeter-ring::before {
   background: conic-gradient(
     from 0deg,
-    #d6a4a8 0deg,
-    #f8f2ec calc(var(--scroll-ratio, 0) * 120deg),
-    #5e758e calc(var(--scroll-ratio, 0) * 240deg),
-    #d6a4a8 calc(var(--scroll-ratio, 0) * 360deg),
+    var(--accent) 0deg,
+    var(--text-primary) calc(var(--scroll-ratio, 0) * 120deg),
+    var(--accent) calc(var(--scroll-ratio, 0) * 240deg),
+    var(--accent) calc(var(--scroll-ratio, 0) * 360deg),
     var(--line) calc(var(--scroll-ratio, 0) * 360deg),
     var(--line) 360deg
   );
@@ -606,12 +622,9 @@ body::-webkit-scrollbar,
 
 /* Unified modal shell matching main page gradient palette */
 .modal-shell {
-  background: rgba(248, 242, 236, 0.92);
+  background: var(--surface-strong);
+  border: 1px solid var(--line);
   border-radius: 16px;
-}
-
-:root.dark .modal-shell {
-  background: rgba(23, 28, 36, 0.9);
 }
 
 /* Parisian Dawn scroll progress gauge */
@@ -631,14 +644,14 @@ body::-webkit-scrollbar,
   height: 100%;
   transform-origin: left center;
   transform: scaleX(0);
-  background: linear-gradient(90deg, #5e758e 0%, #9b8897 55%, #d6a4a8 100%);
+  background: linear-gradient(90deg, var(--accent) 0%, #ada9b5 55%, var(--accent) 100%);
   transition: transform 0.08s linear;
   will-change: transform;
 }
 
 :root.dark #scroll-progress-bar {
-  background: linear-gradient(90deg, #f8f2ec 0%, #d6a4a8 52%, #5e758e 100%);
-  box-shadow: 0 0 10px rgba(214, 164, 168, 0.6);
+  background: linear-gradient(90deg, var(--text-primary) 0%, var(--accent) 52%, var(--accent) 100%);
+  box-shadow: 0 0 10px var(--accent-glow);
 }
 
 /* Slide site header up when an article/overview modal is expanded (mobile modal only;
@@ -675,12 +688,8 @@ body::-webkit-scrollbar,
 
 /* Lightweight modal internal dock bars (avoid expensive backdrop-filter blur on moving cards) */
 .modal-dock-top {
-  background: rgba(248, 242, 236, 0.78);
+  background: var(--dock-bg);
   border-bottom: 1px solid var(--dock-border);
-}
-
-:root.dark .modal-dock-top {
-  background: rgba(23, 28, 36, 0.82);
 }
 
 .modal-deck-slot-preview {
@@ -715,40 +724,32 @@ body::-webkit-scrollbar,
 /* Left rail full-bleed Vertical Tab rows */
 .rail-card {
   border-radius: 0;
-  border-bottom: 1px solid rgba(23, 28, 36, 0.07);
+  border-bottom: 1px solid var(--line-inner);
   background: transparent;
   transition: background-color 0.14s ease;
 }
 
 .rail-card:hover {
-  background: rgba(23, 28, 36, 0.035);
+  background: var(--bg-inset);
 }
 
 :root.dark .rail-card {
-  border-bottom-color: rgba(248, 242, 236, 0.06);
+  border-bottom-color: var(--line-inner);
 }
 
 :root.dark .rail-card:hover {
-  background: rgba(248, 242, 236, 0.035);
+  background: var(--bg-inset);
 }
 
 .rail-card-active {
   border-radius: 0;
-  border-bottom: 1px solid rgba(23, 28, 36, 0.09);
-  background: linear-gradient(
-    90deg,
-    rgba(94, 117, 142, 0.11) 0%,
-    rgba(255, 255, 255, 0.58) 100%
-  );
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-accent-soft);
 }
 
 :root.dark .rail-card-active {
-  border-bottom-color: rgba(248, 242, 236, 0.08);
-  background: linear-gradient(
-    90deg,
-    rgba(214, 164, 168, 0.14) 0%,
-    rgba(248, 242, 236, 0.05) 100%
-  );
+  border-bottom-color: var(--line);
+  background: var(--bg-elevated);
 }
 
 .rail-pinned-header {
@@ -859,14 +860,14 @@ body::-webkit-scrollbar,
   width: 2px;
   transform: translateX(-50%);
   border-radius: 999px;
-  background: linear-gradient(180deg, #5e758e 0%, #9b8897 55%, #d6a4a8 100%);
+  background: linear-gradient(180deg, var(--accent) 0%, #ada9b5 55%, var(--accent) 100%);
   transition:
     width 0.16s var(--motion-ease),
     box-shadow 0.16s;
 }
 
 :root.dark .rail-slider-thumb {
-  background: linear-gradient(180deg, #f8f2ec 0%, #d6a4a8 52%, #5e758e 100%);
+  background: linear-gradient(180deg, var(--text-primary) 0%, var(--accent) 52%, var(--accent) 100%);
   box-shadow: 0 0 8px var(--accent-glow);
 }
 

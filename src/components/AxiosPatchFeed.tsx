@@ -716,7 +716,7 @@ export function AxiosPatchFeed({
                   }`}
                 >
                   <div className="flex h-5 shrink-0 items-center justify-between gap-2">
-                    <span className="inline-flex shrink-0 whitespace-nowrap items-center px-2 py-0.5 rounded bg-[var(--pill-bg)] text-[11px] font-semibold tracking-[-0.01em] text-[var(--accent)]">
+                    <span className="inline-flex shrink-0 whitespace-nowrap items-center px-2 py-0.5 rounded bg-[var(--pill-bg)] text-[11px] font-semibold tracking-[-0.01em] text-[var(--pill-ink)]">
                       패치 전체 요약
                     </span>
                     <span className="shrink-0 text-[11px] tabular-nums ui-ink-muted">

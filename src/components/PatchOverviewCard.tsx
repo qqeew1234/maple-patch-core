@@ -58,7 +58,7 @@ export function PatchOverviewCard({
     >
       <div className="pb-3 border-b ui-divider flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs font-semibold tracking-[-0.01em] text-[var(--accent)]">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs font-semibold tracking-[-0.01em] text-[var(--pill-ink)]">
             패치 전체 요약
           </span>
           {lifecycle && (
@@ -126,7 +126,7 @@ export function PatchOverviewCard({
                   {d.categories.map((cat) => (
                     <span
                       key={cat}
-                      className="inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--pill-bg)] text-xs font-semibold text-[var(--accent)]"
+                      className="inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--pill-bg)] text-xs font-semibold text-[var(--pill-ink)]"
                     >
                       {formatDiffCategoryLabel(cat)}
                     </span>

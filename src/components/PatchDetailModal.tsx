@@ -40,7 +40,7 @@ export function buildPatchDetailSlide(
         {item.categories.map((cat) => (
           <span
             key={cat}
-            className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs font-semibold tracking-[-0.01em] text-[var(--accent)]"
+            className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs font-semibold tracking-[-0.01em] text-[var(--pill-ink)]"
           >
             {CATEGORY_LABEL[cat]}
           </span>

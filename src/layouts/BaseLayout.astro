@@ -80,7 +80,7 @@ const websiteJsonLdJson = websiteJsonLd
     <title>{title}</title>
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex, follow" />}
-    <meta id="meta-theme-color" name="theme-color" content="#171c24" />
+    <meta id="meta-theme-color" name="theme-color" content="#11141c" />
     <link rel="canonical" href={canonicalUrl} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
@@ -126,15 +126,15 @@ const websiteJsonLdJson = websiteJsonLd
             document.documentElement.classList.remove("dark");
           }
           var tc = document.getElementById("meta-theme-color");
-          if (tc) tc.setAttribute("content", isDark ? "#171c24" : "#f8f2ec");
+          if (tc) tc.setAttribute("content", isDark ? "#11141c" : "#f7f5f2");
         } catch (e) {}
       })();
     </script>
   </head>
-  <body class="font-sans antialiased min-h-screen overflow-x-clip transition-colors duration-300 selection:bg-[#d6a4a8]/30">
+  <body class="font-sans antialiased min-h-screen overflow-x-clip transition-colors duration-300 selection:bg-[var(--accent)]/30">
     <a
       href="#main-content"
-      class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-[#5e758e] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#f8f2ec]"
+      class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-[var(--pill-active-bg)] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[var(--pill-active-ink)]"
     >
       본문 바로가기
     </a>
@@ -313,7 +313,7 @@ const websiteJsonLdJson = websiteJsonLd
               >
                 <span
                   id="manual-theme-dot"
-                  class="hidden absolute top-1.5 -right-1.5 w-1.5 h-1.5 rounded-full bg-[#d6a4a8]"
+                  class="hidden absolute top-1.5 -right-1.5 w-1.5 h-1.5 rounded-full bg-[var(--tone-warning)]"
                   aria-hidden="true"
                 ></span>
                 <span class="leading-none">테마</span>

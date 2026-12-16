@@ -143,7 +143,7 @@ export function buildPatchOverviewSlide(
                       {d.categories.map((cat) => (
                         <span
                           key={cat}
-                          className="inline-flex items-center px-2 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs font-semibold text-[var(--accent)]"
+                          className="inline-flex items-center px-2 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs font-semibold text-[var(--pill-ink)]"
                         >
                           {formatDiffCategoryLabel(cat)}
                         </span>
@@ -196,7 +196,7 @@ export function buildPatchOverviewSlide(
                     {item.categories.map((cat) => (
                       <span
                         key={cat}
-                        className="text-xs font-medium px-2 py-0.5 rounded-md bg-[var(--pill-bg)] ui-ink-sub"
+                        className="text-xs font-medium px-2 py-0.5 rounded-md bg-[var(--pill-bg)] text-[var(--pill-ink)]"
                       >
                         {CATEGORY_LABEL[cat]}
                       </span>

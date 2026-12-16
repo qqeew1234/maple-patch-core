@@ -111,8 +111,8 @@ export function AxiosStoryItem({
               key={cat}
               className={
                 isSlim
-                  ? "inline-flex shrink-0 whitespace-nowrap items-center px-2 py-0.5 rounded bg-[var(--pill-bg)] text-[11px] font-semibold tracking-[-0.01em] text-[var(--accent)]"
-                  : "inline-flex items-center px-2.5 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs font-semibold tracking-[-0.01em] text-[var(--accent)] md:shrink-0 md:whitespace-nowrap"
+                  ? "inline-flex shrink-0 whitespace-nowrap items-center px-2 py-0.5 rounded bg-[var(--pill-bg)] text-[11px] font-semibold tracking-[-0.01em] text-[var(--pill-ink)]"
+                  : "inline-flex items-center px-2.5 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs font-semibold tracking-[-0.01em] text-[var(--pill-ink)] md:shrink-0 md:whitespace-nowrap"
               }
             >
               {CATEGORY_LABEL[cat]}
@@ -151,7 +151,7 @@ export function AxiosStoryItem({
                 총 {formatKrw(item.bm_cost_breakdown.max_milestone_total)}
               </span>
             ) : item.subtitle ? (
-              <span className="inline-flex min-w-0 max-w-full items-center rounded bg-[var(--pill-bg)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--accent)]">
+              <span className="inline-flex min-w-0 max-w-full items-center rounded bg-[var(--pill-bg)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--pill-ink)]">
                 <span className="truncate">{item.subtitle}</span>
               </span>
             ) : null}
@@ -255,7 +255,7 @@ export function AxiosStoryItem({
           ) : (
             item.subtitle && (
               <span
-                className={`${BADGE_CLASS} min-w-0 max-w-full font-medium text-[var(--accent)]`}
+                className={`${BADGE_CLASS} min-w-0 max-w-full font-medium text-[var(--pill-ink)]`}
               >
                 <span className="min-w-0 truncate">{item.subtitle}</span>
               </span>
