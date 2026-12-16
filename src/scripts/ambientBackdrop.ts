@@ -18,36 +18,28 @@ export function createAmbientDrift(
     (random() < 0.5 ? -1 : 1) * between(min, max);
 
   return {
-    x: signed(32, 58),
-    y: signed(22, 42),
-    scale: between(1.01, 1.035),
-    duration: between(36, 54),
-    delay: -between(0, 54),
+    x: signed(82, 132),
+    y: signed(58, 104),
+    scale: between(1.02, 1.045),
+    duration: between(48, 68),
+    delay: -between(0, 68),
   };
 }
 
-function applyDrift(element: HTMLElement, includeTiming: boolean): void {
+function applyDrift(element: HTMLElement): void {
   const drift = createAmbientDrift();
   element.style.setProperty("--ash-drift-x", `${drift.x.toFixed(1)}px`);
   element.style.setProperty("--ash-drift-y", `${drift.y.toFixed(1)}px`);
   element.style.setProperty("--ash-scale", drift.scale.toFixed(3));
-  if (includeTiming) {
-    element.style.setProperty("--ash-duration", `${drift.duration.toFixed(1)}s`);
-    element.style.animationDelay = `${drift.delay.toFixed(2)}s`;
-  }
+  element.style.setProperty("--ash-duration", `${drift.duration.toFixed(1)}s`);
+  element.style.animationDelay = `${drift.delay.toFixed(2)}s`;
 }
 
 function renderAmbientBackdrop(): void {
   const backdrop = document.getElementById("ambient-backdrop");
   if (!backdrop) return;
 
-  applyDrift(backdrop, true);
-  if (!backdrop.dataset.ashListening) {
-    backdrop.dataset.ashListening = "true";
-    backdrop.addEventListener("animationiteration", () => {
-      applyDrift(backdrop, false);
-    });
-  }
+  applyDrift(backdrop);
 }
 
 export function initAmbientBackdrop(): void {

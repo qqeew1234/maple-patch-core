@@ -23,16 +23,16 @@ describe("Moon Ash ambient drift", () => {
     const sameDrift = createAmbientDrift(createSeededRandom(42));
 
     expect(drift).toEqual(sameDrift);
-    expect(Math.abs(drift.x)).toBeGreaterThanOrEqual(32);
-    expect(Math.abs(drift.x)).toBeLessThanOrEqual(58);
-    expect(Math.abs(drift.y)).toBeGreaterThanOrEqual(22);
-    expect(Math.abs(drift.y)).toBeLessThanOrEqual(42);
-    expect(drift.scale).toBeGreaterThanOrEqual(1.01);
-    expect(drift.scale).toBeLessThanOrEqual(1.035);
-    expect(drift.duration).toBeGreaterThanOrEqual(36);
-    expect(drift.duration).toBeLessThanOrEqual(54);
+    expect(Math.abs(drift.x)).toBeGreaterThanOrEqual(82);
+    expect(Math.abs(drift.x)).toBeLessThanOrEqual(132);
+    expect(Math.abs(drift.y)).toBeGreaterThanOrEqual(58);
+    expect(Math.abs(drift.y)).toBeLessThanOrEqual(104);
+    expect(drift.scale).toBeGreaterThanOrEqual(1.02);
+    expect(drift.scale).toBeLessThanOrEqual(1.045);
+    expect(drift.duration).toBeGreaterThanOrEqual(48);
+    expect(drift.duration).toBeLessThanOrEqual(68);
     expect(drift.delay).toBeLessThanOrEqual(0);
-    expect(drift.delay).toBeGreaterThanOrEqual(-54);
+    expect(drift.delay).toBeGreaterThanOrEqual(-68);
   });
 
   it("produces a different drift path for a new page load", () => {

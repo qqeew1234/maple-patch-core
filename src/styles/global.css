@@ -183,13 +183,21 @@
 }
 
 @keyframes ambient-ash-drift {
-  0%,
-  100% {
+  0% {
     transform: translate3d(0, 0, 0) scale(1);
+  }
+  25% {
+    transform: translate3d(var(--ash-drift-x, 100px), 0, 0) scale(1.02);
   }
   50% {
     transform: translate3d(var(--ash-drift-x, 80px), var(--ash-drift-y, -60px), 0)
       scale(var(--ash-scale, 1.04));
+  }
+  75% {
+    transform: translate3d(0, var(--ash-drift-y, -60px), 0) scale(1.02);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
