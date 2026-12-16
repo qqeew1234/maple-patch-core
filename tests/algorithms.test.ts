@@ -1,22 +1,21 @@
 import { describe, expect, it } from "vitest";
 import {
   BALANCE_STRUCTURAL_TAG_GUIDE,
+  BOUNDARY_ANCHORS,
   CATEGORY_CLASSIFICATION_RULES,
   CATEGORY_PRIORITY_ORDER,
   IMPORTANCE_TIERS,
   SCORE_GUARDRAILS,
-  computeBundleBaseScore,
+  SCORING_AXES,
   sortPatchItemsByBaseScore,
 } from "@/algorithms/patchScoring";
-import { VIEWERSHIP_CONFIG } from "@/algorithms/viewership";
 import { CATEGORY_FILTER_ORDER } from "@/lib/labels";
-import { SYSTEM_PROMPT } from "@/pipeline/prompt";
+import { REFINEMENT_SYSTEM_PROMPT, SYSTEM_PROMPT } from "@/pipeline/prompt";
 import type { PatchItem } from "@/lib/schema";
 
 const makeItem = (id: string, baseScore: number): PatchItem => ({
   id,
   baseScore,
-  metrics: { focusSeconds: 0, focusViews: 0 },
   categories: ["economy"],
   title: id,
   summary: id,
@@ -27,18 +26,7 @@ const makeItem = (id: string, baseScore: number): PatchItem => ({
 });
 
 describe("Algorithm single-source-of-truth configs", () => {
-  it("keeps VIEWERSHIP_CONFIG bounds and weights valid", () => {
-    expect(VIEWERSHIP_CONFIG.minFocusSeconds).toBeGreaterThan(0);
-    expect(VIEWERSHIP_CONFIG.maxFocusSecondsPerSession).toBeGreaterThan(
-      VIEWERSHIP_CONFIG.minFocusSeconds,
-    );
-    expect(VIEWERSHIP_CONFIG.initialGraceMs).toBeGreaterThan(0);
-    expect(VIEWERSHIP_CONFIG.coldStartViewsK).toBeGreaterThan(0);
-    expect(VIEWERSHIP_CONFIG.relativePopWeight).toBeGreaterThan(0);
-    expect(VIEWERSHIP_CONFIG.dwellRatioWeight).toBeGreaterThan(0);
-  });
-
-  it("syncs patchScoring rules directly into SYSTEM_PROMPT", () => {
+  it("syncs patchScoring rules, 3-axis rubric, and boundary anchors into SYSTEM_PROMPT", () => {
     for (const rule of CATEGORY_CLASSIFICATION_RULES) {
       expect(SYSTEM_PROMPT).toContain(rule.category);
     }
@@ -50,11 +38,27 @@ describe("Algorithm single-source-of-truth configs", () => {
       expect(SYSTEM_PROMPT).toContain(tier.range);
       expect(SYSTEM_PROMPT).toContain(tier.label);
     }
-    expect(SYSTEM_PROMPT).toContain("bundle_max_score");
-    expect(SYSTEM_PROMPT).toContain("bundle_count");
+    for (const axis of SCORING_AXES) {
+      expect(SYSTEM_PROMPT).toContain(axis.tierBand);
+      expect(SYSTEM_PROMPT).toContain(axis.criteria);
+    }
+    for (const anchor of BOUNDARY_ANCHORS) {
+      expect(SYSTEM_PROMPT).toContain(anchor);
+    }
     for (const tag of BALANCE_STRUCTURAL_TAG_GUIDE) {
       expect(SYSTEM_PROMPT).toContain(tag);
     }
+    expect(SYSTEM_PROMPT).toContain("묶음 내 가장 중요한 단일 항목");
+    expect(SYSTEM_PROMPT).not.toContain("bundle_max_score");
+    expect(SYSTEM_PROMPT).not.toContain("bundle_count");
+  });
+
+  it("includes bundle anti-inflation and Pass 2 forced ranking rules in REFINEMENT_SYSTEM_PROMPT", () => {
+    expect(REFINEMENT_SYSTEM_PROMPT).toContain("묶음 카드 점수 상승 방지 원칙");
+    expect(REFINEMENT_SYSTEM_PROMPT).toContain("동점 해소");
+    expect(REFINEMENT_SYSTEM_PROMPT).toContain("계층 역전 교정");
+    expect(REFINEMENT_SYSTEM_PROMPT).not.toContain("bundle_max_score");
+    expect(REFINEMENT_SYSTEM_PROMPT).not.toContain("bundle_count");
   });
 
   it("aligns CATEGORY_PRIORITY_ORDER 1:1 with site CATEGORY_FILTER_ORDER and defines S~D tiers", () => {
@@ -69,17 +73,7 @@ describe("Algorithm single-source-of-truth configs", () => {
       "38~57",
       "10~34",
     ]);
-    expect(SCORE_GUARDRAILS.singleJobLocalBalanceMaxBaseScore).toBe(75);
-    expect(SCORE_GUARDRAILS.bundleMaxScore).toBe(96);
-  });
-
-  it("computes bundle card scores via max × multiplier (1.1x~1.2x) clamped at 96", () => {
-    expect(computeBundleBaseScore(10, 2)).toBe(11);
-    expect(computeBundleBaseScore(10, 30)).toBe(12);
-    expect(computeBundleBaseScore(60, 2)).toBe(66);
-    expect(computeBundleBaseScore(60, 15)).toBe(72);
-    expect(computeBundleBaseScore(90, 10)).toBe(96);
-    expect(computeBundleBaseScore(120, 5)).toBe(96);
+    expect(SCORE_GUARDRAILS).toEqual({ minScore: 0, maxScore: 100 });
   });
 
   it("sorts patch items strictly by baseScore without mutating input", () => {

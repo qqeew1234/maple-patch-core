@@ -2,7 +2,6 @@ import {
   CATEGORY_ALIASES,
   CATEGORY_PRIORITY_ORDER,
   SCORE_GUARDRAILS,
-  computeBundleBaseScore,
   sortPatchItemsByBaseScore,
 } from "../algorithms/patchScoring";
 import {
@@ -428,32 +427,6 @@ function preNormalizeRawPatch(raw: unknown, notes: string[]): unknown {
         }
       }
 
-      // bundle_max_score / bundle_count 정규화 (둘 다 유효할 때만 유지)
-      const rawBundleMax =
-        typeof item.bundle_max_score === "string"
-          ? Number(item.bundle_max_score.trim())
-          : item.bundle_max_score;
-      const rawBundleCount =
-        typeof item.bundle_count === "string"
-          ? Number(item.bundle_count.trim())
-          : item.bundle_count;
-      if (
-        typeof rawBundleMax === "number" &&
-        Number.isFinite(rawBundleMax) &&
-        typeof rawBundleCount === "number" &&
-        Number.isFinite(rawBundleCount) &&
-        Math.floor(rawBundleCount) >= 2
-      ) {
-        item.bundle_max_score = Math.min(
-          SCORE_GUARDRAILS.maxScore,
-          Math.max(SCORE_GUARDRAILS.minScore, Math.round(rawBundleMax)),
-        );
-        item.bundle_count = Math.min(200, Math.floor(rawBundleCount));
-      } else {
-        delete item.bundle_max_score;
-        delete item.bundle_count;
-      }
-
       // details / warnings 누락·단일 문자열 보정
       if (!Array.isArray(item.details)) {
         item.details = coerceStringArray(item.details);
@@ -637,25 +610,6 @@ function preNormalizeRawPatch(raw: unknown, notes: string[]): unknown {
   return root;
 }
 
-const MAJOR_JOB_OVERHAUL_RE = /리마스터|신규\s*직업|직업\s*신설/;
-
-function isMajorJobOverhaul(item: PatchItem): boolean {
-  const head = `${item.title} ${item.summary}`;
-  if (MAJOR_JOB_OVERHAUL_RE.test(head)) return true;
-  return Boolean(
-    item.balance_analysis?.structural_tags.some(
-      (tag) => tag === "리마스터" || tag === "신규_직업",
-    ),
-  );
-}
-
-function isSingleJobOnlyImpact(item: PatchItem): boolean {
-  return (
-    item.persona_impacts.length === 1 &&
-    item.persona_impacts[0].group === "job_specific"
-  );
-}
-
 const TRAILING_PAREN_RE = /^(.+?)\s*\(([^()]+)\)\s*$/;
 const PRICE_SUBTITLE_RE = /원|캐시|메포|천장|누적\s*보상|풀수령/;
 const PROSE_SUBTITLE_RE = /(?:입니다|됩니다|합니다|필요합니다|[다요])\.?\s*$/;
@@ -820,37 +774,6 @@ export function validateAndNormalizePatch(raw: unknown): ValidationResult {
       } else {
         delete next.subtitle;
       }
-    }
-
-    // 1) 묶음 카드 보정: max(개별 점수) × 1.1 (최대 1.2배, 상한 96점)
-    if (
-      next.bundle_max_score !== undefined &&
-      next.bundle_count !== undefined &&
-      next.bundle_count >= 2
-    ) {
-      const expectedBundleScore = computeBundleBaseScore(
-        next.bundle_max_score,
-        next.bundle_count,
-      );
-      if (next.baseScore !== expectedBundleScore) {
-        notes.push(
-          `[묶음 카드 점수 보정] ${next.id}: baseScore ${next.baseScore} → ${expectedBundleScore} (max=${next.bundle_max_score}, count=${next.bundle_count})`,
-        );
-        next.baseScore = expectedBundleScore;
-      }
-    }
-
-    // 2) 단일 직업 국소 밸런스 조정 상한 (<= 75, 리마스터·신규 직업 제외)
-    if (
-      isSingleJobOnlyImpact(next) &&
-      next.categories.includes("balance") &&
-      !isMajorJobOverhaul(next) &&
-      next.baseScore > SCORE_GUARDRAILS.singleJobLocalBalanceMaxBaseScore
-    ) {
-      notes.push(
-        `[단일 직업 국소 밸런스 상한 보정] ${next.id}: baseScore ${next.baseScore} → ${SCORE_GUARDRAILS.singleJobLocalBalanceMaxBaseScore}`,
-      );
-      next.baseScore = SCORE_GUARDRAILS.singleJobLocalBalanceMaxBaseScore;
     }
 
     return next;

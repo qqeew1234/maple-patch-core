@@ -61,8 +61,6 @@ function makeValidOpenRouterPatchJson() {
         balance_analysis: null,
         bm_cost_breakdown: null,
         cosmetic_meta: null,
-        bundle_max_score: null,
-        bundle_count: null,
         changeType: null,
         diff_from_prev: null,
       },
@@ -661,7 +659,7 @@ describe("analyzePatchWithGemini", () => {
     expect(result.patch.items).toHaveLength(1);
   });
 
-  it("rescorePatchWithGemini runs Pass 2 directly and updates baseScore & bundle fields", async () => {
+  it("rescorePatchWithGemini runs Pass 2 directly and updates baseScore and categories", async () => {
     const basePatch = {
       id: "1.2.999-test",
       version: "1.2.999",
@@ -678,7 +676,6 @@ describe("analyzePatchWithGemini", () => {
         {
           id: "minor-bundle",
           baseScore: 75,
-          metrics: { focusSeconds: 0, focusViews: 0 },
           categories: ["bugfix_impact" as const],
           title: "잡다한 오류 수정",
           summary: "오타 및 사운드 오류 수정",
@@ -700,8 +697,6 @@ describe("analyzePatchWithGemini", () => {
                 id: "minor-bundle",
                 categories: ["archive"],
                 baseScore: 20,
-                bundle_max_score: 10,
-                bundle_count: 15,
                 warnings: [],
                 changeType: null,
                 diff_from_prev: null,
@@ -723,7 +718,7 @@ describe("analyzePatchWithGemini", () => {
     expect(impl).toHaveBeenCalledTimes(1);
     expect(rescored.patch.periodEnd).toBe("2026-12-17");
     expect(rescored.patch.items[0].categories).toEqual(["archive"]);
-    expect(rescored.patch.items[0].baseScore).toBe(12);
+    expect(rescored.patch.items[0].baseScore).toBe(20);
     expect(rescored.meta.refinedItemCount).toBe(1);
   });
 });

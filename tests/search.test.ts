@@ -11,7 +11,6 @@ import type { PatchItem, PatchSummary } from "@/lib/schema";
 function makeItem(overrides: Partial<PatchItem> & { id: string }): PatchItem {
   return {
     baseScore: 50,
-    metrics: { focusSeconds: 0, focusViews: 0 },
     categories: ["balance"],
     title: "",
     summary: "",

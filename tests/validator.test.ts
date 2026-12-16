@@ -16,7 +16,6 @@ const basePatch = {
     {
       id: "bm-test",
       baseScore: 70,
-      metrics: { focusSeconds: 0, focusViews: 0 },
       categories: ["cash", "bm", "cash"] as const,
       title: "테스트 컬렉션",
       summary: "누적 보상 테스트",
@@ -36,7 +35,6 @@ const basePatch = {
     {
       id: "bugfix-hidden",
       baseScore: 20,
-      metrics: { focusSeconds: 0, focusViews: 0 },
       categories: ["archive"] as const,
       title: "오류 수정",
       summary: "특정 스킬 타수 감소 및 크리티컬 확률 미적용 현상 수정",
@@ -72,7 +70,6 @@ describe("validateAndNormalizePatch", () => {
         {
           id: "balance-verbose",
           baseScore: 85,
-          metrics: { focusSeconds: 0, focusViews: 0 },
           categories: ["balance"] as const,
           title: "보우마스터 스킬 하향 (공격력 -40 · 애로우 레인 -20%)",
           summary: "스킬 하향",
@@ -84,7 +81,6 @@ describe("validateAndNormalizePatch", () => {
         {
           id: "bm-price",
           baseScore: 74,
-          metrics: { focusSeconds: 0, focusViews: 0 },
           categories: ["cash", "bm"] as const,
           title: "블루 아카이브 코디·굿즈 컬렉션 Vol.1 (누적 보상 풀수령 총 247,500원)",
           summary: "누적 보상",
@@ -112,7 +108,6 @@ describe("validateAndNormalizePatch", () => {
         {
           id: "event-meso",
           baseScore: 50,
-          metrics: { focusSeconds: 0, focusViews: 0 },
           categories: ["event_routine"] as const,
           title: "출석 체크 이벤트 보상",
           summary: "일일 출석 시 메소 주머니와 코인을 지급합니다.",
@@ -136,7 +131,6 @@ describe("validateAndNormalizePatch", () => {
         {
           id: "balance-skill-mod",
           baseScore: 70,
-          metrics: { focusSeconds: 0, focusViews: 0 },
           categories: ["balance"] as const,
           title: "신궁 스킬 수정 사항",
           summary: "스킬 타수 및 최종 데미지 발동 조건이 조정되었습니다.",
@@ -160,7 +154,6 @@ describe("validateAndNormalizePatch", () => {
         {
           id: "bugfix-freeze",
           baseScore: 65,
-          metrics: { focusSeconds: 0, focusViews: 0 },
           categories: ["bugfix_impact"] as const,
           title: "보스전 클라이언트 프리징 현상 수정",
           summary: "파티원 이탈 시 강제 종료 및 데스카운트 손실 오류 수정",
@@ -172,7 +165,6 @@ describe("validateAndNormalizePatch", () => {
         {
           id: "minor-potion-nerf",
           baseScore: 52,
-          metrics: { focusSeconds: 0, focusViews: 0 },
           categories: ["meso", "economy"] as const,
           title: "일반 몬스터 드롭 물약 상점가 1메소 하향",
           summary: "드롭 물약 상점 판매가가 하향되었습니다.",
@@ -186,7 +178,6 @@ describe("validateAndNormalizePatch", () => {
         {
           id: "winter-burning",
           baseScore: 84,
-          metrics: { focusSeconds: 0, focusViews: 0 },
           categories: ["reward", "event_routine"] as const,
           title: "챌린저스 월드 시즌5 및 HEXA 버닝",
           summary: "시즌 핵심 성장 지원 이벤트",
@@ -224,7 +215,6 @@ describe("validateAndNormalizePatch", () => {
         {
           id: "dup-item",
           baseScore: "72.4" as unknown as number,
-          metrics: { focusSeconds: 0, focusViews: 0 },
           categories: ["코디", "기타"] as unknown as readonly ["cosmetic"],
           title: "콜라보 패스",
           subtitle: "49,800원 · 중복 부제",
@@ -257,7 +247,6 @@ describe("validateAndNormalizePatch", () => {
         {
           id: "dup-item",
           baseScore: 52,
-          metrics: { focusSeconds: 0, focusViews: 0 },
           categories: ["캐시"] as unknown as readonly ["cash"],
           title: "코스모 확성기",
           subtitle: "1,500캐시 · 메포 불가 · 계정당 1회 구매 가능합니다.",
@@ -452,56 +441,24 @@ describe("validateAndNormalizePatch", () => {
     expect(patch.diff_from_prev[0].updatedAt).toBe("2026-12-03");
   });
 
-  it("applies bundle max-multiplier normalization and caps single-job local balance at 75 while exempting remasters/new jobs", () => {
+  it("preserves LLM baseScore without code-side score post-processing while clamping 0..100", () => {
     const { patch } = validateAndNormalizePatch({
       ...basePatch,
       items: [
         {
-          id: "bundle-minor-bugs",
-          baseScore: 75,
-          metrics: { focusSeconds: 0, focusViews: 0 },
+          id: "minor-bugs",
+          baseScore: 10,
           categories: ["archive"] as const,
           title: "길라잡이·치장·사운드 잡다한 오류 수정",
           summary: "경미한 표시 오류 30건 수정",
           details: [],
           persona_impacts: [],
           warnings: [],
-          bundle_max_score: 10,
-          bundle_count: 30,
-          diff_from_prev: null,
-        },
-        {
-          id: "bundle-boss-crash",
-          baseScore: 85,
-          metrics: { focusSeconds: 0, focusViews: 0 },
-          categories: ["bugfix_impact"] as const,
-          title: "보스 튕김 외 기타 오류 수정",
-          summary: "보스전 튕김 1건 및 경미한 오류 1건 수정",
-          details: [],
-          persona_impacts: [],
-          warnings: [],
-          bundle_max_score: 60,
-          bundle_count: 2,
-          diff_from_prev: null,
-        },
-        {
-          id: "bundle-high-clamped",
-          baseScore: 100,
-          metrics: { focusSeconds: 0, focusViews: 0 },
-          categories: ["economy"] as const,
-          title: "대형 시스템 개편 묶음",
-          summary: "핵심 변경 다수",
-          details: [],
-          persona_impacts: [],
-          warnings: [],
-          bundle_max_score: 90,
-          bundle_count: 10,
           diff_from_prev: null,
         },
         {
           id: "single-job-local",
-          baseScore: 90,
-          metrics: { focusSeconds: 0, focusViews: 0 },
+          baseScore: 78,
           categories: ["balance"] as const,
           title: "아델 일부 스킬 쿨타임 조정",
           summary: "단일 직업 스킬 수치 소폭 조정",
@@ -515,67 +472,29 @@ describe("validateAndNormalizePatch", () => {
             },
           ],
           warnings: [],
-          bundle_max_score: 50,
           diff_from_prev: null,
         },
         {
-          id: "single-job-remaster",
-          baseScore: 92,
-          metrics: { focusSeconds: 0, focusViews: 0 },
-          categories: ["balance"] as const,
-          title: "메카닉 리마스터 및 스킬 구조 전면 개편",
-          summary: "메카닉 전 차수 스킬 리마스터",
+          id: "over-max-clamped",
+          baseScore: 120,
+          categories: ["economy"] as const,
+          title: "상한 초과 점수 테스트",
+          summary: "클램핑 확인",
           details: [],
-          persona_impacts: [
-            {
-              group: "job_specific" as const,
-              job: "메카닉",
-              impact: "buff" as const,
-              reason: "리마스터",
-            },
-          ],
+          persona_impacts: [],
           warnings: [],
-          diff_from_prev: null,
-        },
-        {
-          id: "new-job-tag",
-          baseScore: 94,
-          metrics: { focusSeconds: 0, focusViews: 0 },
-          categories: ["balance"] as const,
-          title: "신규 캐릭터 렌 출시",
-          summary: "신규 캐릭터 스킬 구성 안내",
-          details: [],
-          persona_impacts: [
-            {
-              group: "job_specific" as const,
-              job: "렌",
-              impact: "buff" as const,
-              reason: "신규 직업",
-            },
-          ],
-          warnings: [],
-          balance_analysis: {
-            job: "렌",
-            skill: "전반",
-            theoretical_damage_delta_pct: null,
-            structural_tags: ["신규_직업"],
-            verdict: "신규 직업 추가",
-          },
           diff_from_prev: null,
         },
       ],
     });
 
-    expect(patch.items.find((i) => i.id === "bundle-minor-bugs")!.baseScore).toBe(12);
-    expect(patch.items.find((i) => i.id === "bundle-boss-crash")!.baseScore).toBe(66);
-    expect(patch.items.find((i) => i.id === "bundle-high-clamped")!.baseScore).toBe(96);
-
-    const localJob = patch.items.find((i) => i.id === "single-job-local")!;
-    expect(localJob.baseScore).toBe(75);
-    expect(localJob.bundle_max_score).toBeUndefined();
-    expect(localJob.bundle_count).toBeUndefined();
-
-    expect(patch.items.find((i) => i.id === "single-job-remaster")!.baseScore).toBe(92);
-    expect(patch.items.find((i) => i.id === "new-job-tag")!.baseScore).toBe(94);
+    expect(patch.items.map((i) => i.id)).toEqual([
+      "over-max-clamped",
+      "single-job-local",
+      "minor-bugs",
+    ]);
+    expect(patch.items.find((i) => i.id === "over-max-clamped")!.baseScore).toBe(100);
+    expect(patch.items.find((i) => i.id === "single-job-local")!.baseScore).toBe(78);
+    expect(patch.items.find((i) => i.id === "minor-bugs")!.baseScore).toBe(10);
   });
 });

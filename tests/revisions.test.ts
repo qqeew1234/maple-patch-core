@@ -39,7 +39,6 @@ const SAMPLE_PATCH: PatchSummary = {
     {
       id: "handprint-medal",
       baseScore: 50,
-      metrics: { focusSeconds: 0, focusViews: 0 },
       categories: ["event_routine"],
       title: "손자국 메달 이벤트",
       summary: "지그문트 의뢰 완료 보상",
@@ -51,7 +50,6 @@ const SAMPLE_PATCH: PatchSummary = {
     {
       id: "cosmo-megaphone",
       baseScore: 55,
-      metrics: { focusSeconds: 0, focusViews: 0 },
       categories: ["cash"],
       title: "코스모 확성기 판매",
       summary: "동일 옥션 그룹 확성기",
@@ -63,7 +61,6 @@ const SAMPLE_PATCH: PatchSummary = {
     {
       id: "skill-changes-bowmaster",
       baseScore: 90,
-      metrics: { focusSeconds: 0, focusViews: 0 },
       categories: ["balance"],
       title: "보우마스터 스킬 수치 하향",
       summary: "애로우 레인 하향",
@@ -75,7 +72,6 @@ const SAMPLE_PATCH: PatchSummary = {
     {
       id: "boss-crystal-limit",
       baseScore: 95,
-      metrics: { focusSeconds: 0, focusViews: 0 },
       categories: ["economy", "meso"],
       title: "강렬한 힘의 결정 주간 판매 제한 메이플ID 통합",
       summary: "메이플ID당 90개 제한",

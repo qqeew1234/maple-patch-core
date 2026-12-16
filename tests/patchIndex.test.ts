@@ -27,7 +27,6 @@ function makePatch(
       {
         id: "item-1",
         baseScore: 70,
-        metrics: { focusSeconds: 0, focusViews: 0 },
         categories: ["qol"],
         title: "테스트 개선 항목",
         summary: "테스트 요약입니다.",

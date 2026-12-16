@@ -1,9 +1,11 @@
 import { Type, type Schema } from "@google/genai";
 import {
   BALANCE_STRUCTURAL_TAG_GUIDE,
+  BOUNDARY_ANCHORS,
   CATEGORY_CLASSIFICATION_RULES,
   EXTRACTION_RULES,
   IMPORTANCE_TIERS,
+  SCORING_AXES,
 } from "../algorithms/patchScoring";
 import type { PatchSummary } from "../lib/schema";
 
@@ -11,6 +13,14 @@ const CATEGORY_GUIDE_LINES = CATEGORY_CLASSIFICATION_RULES.map(
   (r) =>
     `- ${r.category} (${r.label}): ${r.criteria} | 공존·구분: ${r.coexistRule}`,
 ).join("\n");
+
+const SCORING_AXIS_LINES = SCORING_AXES.map(
+  (a) => `- ${a.tierBand}: ${a.criteria}`,
+).join("\n");
+
+const BOUNDARY_ANCHOR_LINES = BOUNDARY_ANCHORS.map((line) => `- ${line}`).join(
+  "\n",
+);
 
 const IMPORTANCE_TIER_LINES = IMPORTANCE_TIERS.map(
   (t) => `- ${t.range} (${t.label}): ${t.description}`,
@@ -31,8 +41,15 @@ export const SYSTEM_PROMPT = `당신은 메이플스토리 공식 패치노트�
 분류를 임의로 묶지 말고, 하나의 항목이 복수 카테고리에 해당하면 해당하는 태그를 모두 categories 배열에 넣으세요.
 ${CATEGORY_GUIDE_LINES}
 
-## 기본 측정 점수(baseScore: 0~100) 산정 기준
+## 기본 측정 점수(baseScore: 0~100) 산정 기준 (S~D 티어표)
 ${IMPORTANCE_TIER_LINES}
+
+## 3축 교차 검증 기준 (영향 범위 Reach × 파급력 Impact × 지속성 Permanence)
+아래 3축을 교차 검증해 각 항목의 최종 티어와 점수를 결정하세요:
+${SCORING_AXIS_LINES}
+
+## 경계 사례 앵커 (Anti-Pattern — 오분류·과대평가 방지)
+${BOUNDARY_ANCHOR_LINES}
 
 ## 밸런스 표준 구조 태그 (balance_analysis.structural_tags 권장 어휘)
 ${STRUCTURAL_TAG_LINE}
@@ -382,18 +399,6 @@ export const PATCH_SUMMARY_RESPONSE_SCHEMA: Schema = {
               shared_scope: { type: Type.STRING },
             },
           },
-          bundle_max_score: {
-            type: Type.NUMBER,
-            nullable: true,
-            description:
-              "여러 잡다한 항목을 묶은 카드일 때 묶음 내 최고 단일 항목의 S~D 티어 점수(0~100, 단일 주제 카드는 null)",
-          },
-          bundle_count: {
-            type: Type.INTEGER,
-            nullable: true,
-            description:
-              "여러 잡다한 항목을 묶은 카드일 때 묶인 개별 항목 수(2 이상 정수, 단일 주제 카드는 null)",
-          },
           changeType: {
             type: Type.STRING,
             enum: ["added", "modified"],
@@ -485,8 +490,6 @@ export const PATCH_SUMMARY_JSON_SCHEMA: Record<string, unknown> = {
           "balance_analysis",
           "bm_cost_breakdown",
           "cosmetic_meta",
-          "bundle_max_score",
-          "bundle_count",
           "changeType",
           "diff_from_prev",
         ],
@@ -626,16 +629,6 @@ export const PATCH_SUMMARY_JSON_SCHEMA: Record<string, unknown> = {
               { type: "null" },
             ],
           },
-          bundle_max_score: {
-            type: ["number", "null"],
-            description:
-              "여러 잡다한 항목을 묶은 카드일 때 묶음 내 최고 단일 항목의 S~D 티어 점수(0~100, 단일 주제 카드는 null)",
-          },
-          bundle_count: {
-            type: ["integer", "null"],
-            description:
-              "여러 잡다한 항목을 묶은 카드일 때 묶인 개별 항목 수(2 이상 정수, 단일 주제 카드는 null)",
-          },
           changeType: {
             type: ["string", "null"],
             enum: ["added", "modified", null],
@@ -658,15 +651,16 @@ ${CATEGORY_GUIDE_LINES}
 ${IMPORTANCE_TIER_LINES}
 
 ## 2차 규칙 보정 지침
-1. [S~D 티어 상대 균형]: 전체 항목을 한눈에 비교해 S티어(88~96: 신규 보스, 단일 직업 리마스터·신규 직업, 6차 HEXA/스펙업, 만렙·신규 지역, 전 유저 경제 대격변) > A티어(76~87: 챌린저스 월드, 버닝, 다수 직업 밸패, 대형 편의성) > B티어(58~75: 단일 직업 국소 밸런스 ≤ 75, 유료 BM, 1티어 보상, 소규모 경제, 치명적 버그 수정) > C티어(38~57: 일반 이벤트, 코디, PC방, 일반 오류 묶음) > D티어(10~34: 단순 참고 archive 단독) 간 점수 역전을 바로잡으세요.
-2. [묶음 카드 과대평가 방지]: bundle_max_score와 bundle_count가 있는 묶음 카드는 개별 점수를 합산하지 말고 bundle_max_score × 1.1 (최대 1.2배, 상한 96점) 기준으로 유지하세요. 저점수 오류/참고 항목을 많이 묶었다고 S·A티어로 올리지 마세요.
-3. [카테고리 정밀화]:
+1. [S~D 티어 상대 균형 및 계층 역전 교정]: 전체 항목을 한눈에 비교해 S티어(88~96) > A티어(76~87) > B티어(58~75) > C티어(38~57) > D티어(10~34) 균형을 맞추세요. 특히 "전 유저 영구 개편 > 대형 시즌 핵심 > 단일 직업 국소 조정 > 일반 오류 수정" 순서가 깨진 항목이 있으면 점수를 재조정하세요.
+2. [동점 해소 (강제 서열화)]: 상위 15개 항목 내에서는 가급적 동점을 피하고, 메이플 유저가 패치노트에서 가장 먼저 확인할 순서대로 1~2점씩 차등을 두세요.
+3. [묶음 카드 점수 상승 방지 원칙]: 여러 항목을 묶은 카드는 항목 개수에 따른 가산점·합산을 절대 금지하고, 반드시 묶음 내 가장 중요한 단일 항목 1개의 점수(max)와 동일하게 책정하세요(예: 10점짜리 잡오류 30개 묶음 = 10점, 60점 보스 튕김 오류 + 10점 잡오류 15개 묶음 = 60점).
+4. [카테고리 정밀화]:
    - 일반 직업 스킬 밸런스 패치에 경미한 이펙트/툴팁 오류 수정이 함께 적혀 있더라도 치명적 전투·생존·크래시·환불 오류가 아니면 "bugfix_impact"를 제거하고 "balance"만 유지하세요.
    - "archive"는 다른 실질 카테고리가 1개라도 있으면 절대 함께 넣지 마세요.
    - hasBalance=true이면 "balance", hasBm=true이면 "cash"·"bm", hasCosmetic=true이면 "cosmetic"이 반드시 포함되어야 합니다.
-4. [warnings[] 카드 1줄 계약 정제]: warnings는 카드 하단 1줄 요약(line-clamp-1)에 표시됩니다. 각 항목은 15자 이내 명사형 제약 조건(예: "메포 불가", "교환 불가", "메이플ID당 1회", "~12/17 02:00", "염색 불가")으로 압축하고 가장 치명적인 제약을 맨 앞에 두세요. 제약 조건이 아닌 일반 홍보·타 섹션 안내 문구는 제거하세요.
-5. [사후 수정 연결 정합화]: root_diff_from_prev에 해당하는 실제 대상 항목에만 간결한 변경 요약(diff_from_prev)과 changeType("added" 또는 "modified")을 연결하고, 무관한 항목은 둘 다 null로 두세요.
-6. [ID 보존]: 입력 items에 존재하는 id만 refinements 배열에 반환하고, 새 항목을 추가하거나 id를 변경하지 마세요.`;
+5. [warnings[] 카드 1줄 계약 정제]: warnings는 카드 하단 1줄 요약(line-clamp-1)에 표시됩니다. 각 항목은 15자 이내 명사형 제약 조건(예: "메포 불가", "교환 불가", "메이플ID당 1회", "~12/17 02:00", "염색 불가")으로 압축하고 가장 치명적인 제약을 맨 앞에 두세요. 제약 조건이 아닌 일반 홍보·타 섹션 안내 문구는 제거하세요.
+6. [사후 수정 연결 정합화]: root_diff_from_prev에 해당하는 실제 대상 항목에만 간결한 변경 요약(diff_from_prev)과 changeType("added" 또는 "modified")을 연결하고, 무관한 항목은 둘 다 null로 두세요.
+7. [ID 보존]: 입력 items에 존재하는 id만 refinements 배열에 반환하고, 새 항목을 추가하거나 id를 변경하지 마세요.`;
 
 export function buildRefinementUserPrompt(patch: PatchSummary): string {
   const compactPayload = {
@@ -681,8 +675,6 @@ export function buildRefinementUserPrompt(patch: PatchSummary): string {
       summary: item.summary,
       details: item.details.slice(0, 4),
       categories: item.categories,
-      bundle_max_score: item.bundle_max_score ?? null,
-      bundle_count: item.bundle_count ?? null,
       baseScore: item.baseScore,
       warnings: item.warnings,
       hasBalance: Boolean(item.balance_analysis),
@@ -713,8 +705,6 @@ export const PATCH_REFINEMENT_JSON_SCHEMA: Record<string, unknown> = {
           "id",
           "categories",
           "baseScore",
-          "bundle_max_score",
-          "bundle_count",
           "warnings",
           "changeType",
           "diff_from_prev",
@@ -730,8 +720,6 @@ export const PATCH_REFINEMENT_JSON_SCHEMA: Record<string, unknown> = {
             minItems: 1,
           },
           baseScore: { type: "number" },
-          bundle_max_score: { type: ["number", "null"] },
-          bundle_count: { type: ["integer", "null"] },
           warnings: {
             type: "array",
             items: { type: "string" },
@@ -759,8 +747,6 @@ export const PATCH_REFINEMENT_RESPONSE_SCHEMA: Schema = {
           "id",
           "categories",
           "baseScore",
-          "bundle_max_score",
-          "bundle_count",
           "warnings",
           "changeType",
           "diff_from_prev",
@@ -776,8 +762,6 @@ export const PATCH_REFINEMENT_RESPONSE_SCHEMA: Schema = {
             minItems: "1",
           },
           baseScore: { type: Type.NUMBER },
-          bundle_max_score: { type: Type.NUMBER, nullable: true },
-          bundle_count: { type: Type.INTEGER, nullable: true },
           warnings: {
             type: Type.ARRAY,
             items: { type: Type.STRING },

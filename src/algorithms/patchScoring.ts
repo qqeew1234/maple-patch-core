@@ -195,42 +195,43 @@ export const IMPORTANCE_TIERS: readonly ImportanceTierRule[] = [
 export const SCORE_GUARDRAILS = {
   minScore: 0,
   maxScore: 100,
-  /** 단일 직업 국소 밸런스 조정 상한 (리마스터·신규 직업 제외) */
-  singleJobLocalBalanceMaxBaseScore: 75,
-  /** 묶음 카드 배수 보정 및 최대 상한 */
-  bundleBaseMultiplier: 1.1,
-  bundleMaxMultiplier: 1.2,
-  bundleStepPerExtraItem: 0.01,
-  bundleMaxScore: 96,
 } as const;
 
-/**
- * 저점수 묶음 카드가 단순 합산으로 과대평가되지 않도록
- * `묶음 내 최고 점수(max) × 1.1` (항목 증가 시 최대 1.2배, 최종 상한 96점)로 보정합니다.
- */
-export function computeBundleBaseScore(maxScore: number, count: number): number {
-  const safeMax = Math.min(
-    SCORE_GUARDRAILS.maxScore,
-    Math.max(
-      SCORE_GUARDRAILS.minScore,
-      Number.isFinite(maxScore) ? maxScore : 0,
-    ),
-  );
-  const safeCount = Number.isFinite(count) ? Math.max(1, Math.floor(count)) : 1;
-  if (safeCount < 2) {
-    return Math.min(SCORE_GUARDRAILS.bundleMaxScore, Math.round(safeMax));
-  }
-  const extraCount = Math.max(0, safeCount - 2);
-  const multiplier = Math.min(
-    SCORE_GUARDRAILS.bundleMaxMultiplier,
-    SCORE_GUARDRAILS.bundleBaseMultiplier +
-      extraCount * SCORE_GUARDRAILS.bundleStepPerExtraItem,
-  );
-  return Math.min(
-    SCORE_GUARDRAILS.bundleMaxScore,
-    Math.round(safeMax * multiplier),
-  );
+export interface ScoringAxisGuide {
+  tierBand: string;
+  criteria: string;
 }
+
+/**
+ * Pass 1 3축 교차 검증 기준 (영향 범위 Reach × 파급력 Impact × 지속성 Permanence).
+ */
+export const SCORING_AXES: readonly ScoringAxisGuide[] = [
+  {
+    tierBand: "높음 (S~A)",
+    criteria:
+      "전 유저 공통 / 스펙업·경제 구조·메타 변화 / 영구 시스템·대형 시즌(2~3개월)",
+  },
+  {
+    tierBand: "중간 (B)",
+    criteria:
+      "특정 구간·다수 직업 / 편의성 개편·유료 BM·치명적 버그 / 중기 변화",
+  },
+  {
+    tierBand: "낮음 (C~D)",
+    criteria:
+      "단일 직업·소수 콘텐츠 / 단순 보상·코디·오타·사운드 / 단기 이벤트(2~4주)·일회성",
+  },
+] as const;
+
+/**
+ * Pass 1 경계 사례 앵커 (Anti-Pattern — 오분류·과대평가 방지).
+ */
+export const BOUNDARY_ANCHORS: readonly string[] = [
+  "경제: 결정석·옥션·마일리지 등 재화 순환 구조 변경(S) ≠ 물약 상점가·잡템 드롭 조정(C)",
+  "직업: 신규 직업·직업 리마스터(S) ≠ 다수 직업 광역 밸패(A) ≠ 단일 직업 수치·쿨타임 국소 조정(B)",
+  "이벤트: 챌린저스 월드·하이퍼/HEXA/아이템 버닝(A) ≠ 일반 코인샵·출석·미니게임(C)",
+  "오류 수정: 보스 패턴·클라이언트 종료 등 플레이 불가급 치명 오류(B) ≠ 길라잡이·치장·사운드·툴팁·오타(D)",
+] as const;
 
 export const BALANCE_STRUCTURAL_TAG_GUIDE: readonly string[] = [
   "리마스터",
@@ -256,8 +257,8 @@ export const BALANCE_STRUCTURAL_TAG_GUIDE: readonly string[] = [
 ] as const;
 
 export const EXTRACTION_RULES: readonly string[] = [
-  `[밸런스 이중 판정 및 리마스터 구분]: 단발 퍼뎀×타수 이론 총합 변화율(theoretical_damage_delta_pct)과 별개로 시전/생성 시간 단축, 선후딜, 즉발화, 사출기 발동 보전 여부를 structural_tags에 추출하세요(가급적 표준 태그 사용: ${BALANCE_STRUCTURAL_TAG_GUIDE.join(", ")}). 단일 직업이라도 리마스터·신규 직업은 S티어(88~96점)로 채점하고 structural_tags에 "리마스터" 또는 "신규_직업"을 포함하세요. 반면 단일 직업 국소 수치·쿨타임·구조 일부 조정은 B티어(최대 ${SCORE_GUARDRAILS.singleJobLocalBalanceMaxBaseScore}점)로 채점하세요.`,
-  `[묶음 카드 채점 (bundle_max_score / bundle_count)]: 여러 자잘한 오류 수정·일반 편의성·참고 항목을 하나의 묶음 카드로 합칠 때는 개별 점수를 합산하지 마세요. 묶음 내 가장 중요한 단일 항목의 S~D 티어 점수를 bundle_max_score(0~100), 묶인 항목 개수를 bundle_count(2 이상 정수)에 기입하고, baseScore는 bundle_max_score × 1.1(최대 1.2배, 상한 ${SCORE_GUARDRAILS.bundleMaxScore}점) 기준으로 산정하세요. 단일 주제 카드는 bundle_max_score와 bundle_count를 모두 null로 두세요. 또한 일반 스킬 밸런스 조정은 "balance"로만 분류하고 "bugfix_impact"와 혼용하지 마세요.`,
+  `[밸런스 이중 판정 및 리마스터 구분]: 단발 퍼뎀×타수 이론 총합 변화율(theoretical_damage_delta_pct)과 별개로 시전/생성 시간 단축, 선후딜, 즉발화, 사출기 발동 보전 여부를 structural_tags에 추출하세요(가급적 표준 태그 사용: ${BALANCE_STRUCTURAL_TAG_GUIDE.join(", ")}). 신규 직업·직업 리마스터는 S티어(88~96점, "리마스터"·"신규_직업" 태그 포함), 다수 직업 광역 밸패는 A티어(76~87점), 단일 직업 수치·쿨타임 국소 조정은 B티어(58~75점)로 명확히 구분하세요.`,
+  `[묶음 카드 점수 상승 방지 원칙]: 여러 항목을 묶은 카드는 항목 개수에 따른 가산점·합산을 절대 금지하고, 반드시 묶음 내 가장 중요한 단일 항목 1개의 점수(max)와 동일하게 책정하세요(예: 10점짜리 잡오류 30개 묶음 = 10점, 60점 보스 튕김 오류 + 10점 잡오류 15개 묶음 = 60점). 또한 일반 스킬 밸런스 조정은 "balance"로만 분류하고 "bugfix_impact"와 혼용하지 마세요.`,
   `[제약 조건 분리]: 괄호·각주의 '메포 불가, 마일리지 불가, 교환 불가, 카르마, 기간제, 염색 불가, 추경 미적용, 당일 완료 버튼 클릭 필수' 등을 warnings[]에 분리하세요. 공지의 '넥슨캐시로만 구매 가능'은 '메포 불가'로, '마일리지 사용 불가'는 '마일리지 불가'로, '창고/월드 내 이동 불가'는 '교환 불가'로 표준화해 카드 1줄 요약(line-clamp-1)에서 잘리지 않도록 각 항목을 15자 이내 명사형 제약 키워드로 작성하고, 가장 치명적인 제약을 맨 앞(0번 인덱스)에 배치하세요.`,
   `[BM 총비용 산출 & subtitle 상호배타]: 고정가 유료 패스(max_milestone_count: 1 포함)와 확률형 상자(최대 누적 천장 횟수 기준) 모두 bm_cost_breakdown에 단가·최대 횟수·총액(unit_price × max_milestone_count = max_milestone_total)을 기재하세요. 단가가 서로 다른 상품(예: 코디 컬렉션 vs 굿즈 컬렉션)은 반드시 별도 카드로 분리하고, 본품+애드온 연계 BM(예: 직업 변경권 + 체인지 스크롤, 제네시스 패스 / PLUS)은 details 0번 불릿에 합산 최대 총비용을 병기하세요. bm_cost_breakdown을 기재한 항목은 subtitle을 반드시 null로 두고, bm_cost_breakdown을 채울 수 없는 단순 캐시 가격 안내만 subtitle에 1줄 개조식 태그(예: '1,500캐시 · 메포 불가 · 1회 교환', 서술형 종결어미 금지)로 작성하세요.`,
   `[코디 메타 추출]: categories에 "cosmetic"이 포함되는 항목(코디 컬렉션, 로얄 스타일, 헤어/성형, 콜라보 치장 등)은 cosmetic_meta(dyeable, tradable, shared_scope, image_urls: 원문 URL이 없으면 [])를 필수 작성하세요.`,

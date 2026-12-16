@@ -17,12 +17,5 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "404-page"
-  },
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "maple-patch-core-db",
-      "database_id": "7a03a0a3-1b62-434c-a98f-4dd8bea32267"
-    }
-  ]
+  }
 }

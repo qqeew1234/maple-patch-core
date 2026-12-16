@@ -553,8 +553,6 @@ function stripNullOptionalFields(raw: unknown): unknown {
         "balance_analysis",
         "bm_cost_breakdown",
         "cosmetic_meta",
-        "bundle_max_score",
-        "bundle_count",
         "changeType",
       ] as const;
 
@@ -721,8 +719,6 @@ interface RawRefinementEntry {
   id?: unknown;
   categories?: unknown;
   baseScore?: unknown;
-  bundle_max_score?: unknown;
-  bundle_count?: unknown;
   warnings?: unknown;
   changeType?: unknown;
   diff_from_prev?: unknown;
@@ -1403,23 +1399,6 @@ function applyRefinementEntries(
       typeof ref.baseScore === "string"
     ) {
       next.baseScore = ref.baseScore;
-    }
-    if (ref.bundle_max_score === null || ref.bundle_count === null) {
-      delete next.bundle_max_score;
-      delete next.bundle_count;
-    } else {
-      if (
-        typeof ref.bundle_max_score === "number" ||
-        typeof ref.bundle_max_score === "string"
-      ) {
-        next.bundle_max_score = ref.bundle_max_score;
-      }
-      if (
-        typeof ref.bundle_count === "number" ||
-        typeof ref.bundle_count === "string"
-      ) {
-        next.bundle_count = ref.bundle_count;
-      }
     }
     if (Array.isArray(ref.warnings)) {
       next.warnings = ref.warnings;

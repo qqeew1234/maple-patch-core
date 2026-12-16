@@ -30,11 +30,6 @@ export const CategorySchema = z.enum([
   "archive",
 ]);
 
-export const FocusMetricsSchema = z.object({
-  focusSeconds: z.number().int().nonnegative(),
-  focusViews: z.number().int().nonnegative(),
-});
-
 export const PersonaImpactSchema = z.object({
   group: PersonaGroupSchema,
   job: z.string().max(200).optional(),
@@ -81,7 +76,6 @@ export const DiffEntrySchema = z.object({
 export const PatchItemSchema = z.object({
   id: SafeIdSchema,
   baseScore: z.number().min(0).max(100).default(50),
-  metrics: FocusMetricsSchema.default({ focusSeconds: 0, focusViews: 0 }),
   categories: z.array(CategorySchema).min(1),
   title: z.string().max(200),
   subtitle: z.string().max(200).optional(),
@@ -97,8 +91,6 @@ export const PatchItemSchema = z.object({
   balance_analysis: BalanceAnalysisSchema.optional(),
   bm_cost_breakdown: BmCostBreakdownSchema.optional(),
   cosmetic_meta: CosmeticMetaSchema.optional(),
-  bundle_max_score: z.number().min(0).max(100).optional(),
-  bundle_count: z.number().int().min(2).max(200).optional(),
   changeType: RevisionKindSchema.optional(),
   diff_from_prev: z.string().nullable(),
 });
@@ -152,7 +144,6 @@ export const PatchIndexSchema = z.array(PatchIndexEntrySchema);
 export type PersonaGroup = z.infer<typeof PersonaGroupSchema>;
 export type Category = z.infer<typeof CategorySchema>;
 export type RevisionKind = z.infer<typeof RevisionKindSchema>;
-export type FocusMetrics = z.infer<typeof FocusMetricsSchema>;
 export type PersonaImpact = z.infer<typeof PersonaImpactSchema>;
 export type BalanceAnalysis = z.infer<typeof BalanceAnalysisSchema>;
 export type BmCostBreakdown = z.infer<typeof BmCostBreakdownSchema>;

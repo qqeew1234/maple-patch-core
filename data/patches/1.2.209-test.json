@@ -43,10 +43,6 @@
     {
       "id": "1.2.209-mechanic-remaster",
       "baseScore": 95,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "balance"
       ],
@@ -89,10 +85,6 @@
     {
       "id": "1.2.209-max-level-350",
       "baseScore": 94,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "balance",
         "reward"
@@ -122,10 +114,6 @@
     {
       "id": "1.2.209-ultima-polis-symbol",
       "baseScore": 93,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "meso",
         "qol",
@@ -157,10 +145,6 @@
     {
       "id": "1.2.209-hexa-stat4-limit-training",
       "baseScore": 92,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "meso",
         "reward",
@@ -190,10 +174,6 @@
     {
       "id": "1.2.209-auction-cross-world",
       "baseScore": 91,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "economy",
         "cash"
@@ -221,10 +201,6 @@
     {
       "id": "1.2.209-season-boss-hilde",
       "baseScore": 90,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "meso",
         "reward",
@@ -261,10 +237,6 @@
     {
       "id": "1.2.209-challengers-world-s5",
       "baseScore": 86,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "economy",
         "reward",
@@ -297,10 +269,6 @@
     {
       "id": "1.2.209-hexa-item-burning-merlin",
       "baseScore": 85,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "reward",
         "event_routine"
@@ -330,10 +298,6 @@
     {
       "id": "1.2.209-hyper-beyond-burning",
       "baseScore": 84,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "reward",
         "event_routine"
@@ -362,10 +326,6 @@
     {
       "id": "1.2.209-union-artifact-revamp",
       "baseScore": 83,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "economy",
         "meso",
@@ -394,10 +354,6 @@
     {
       "id": "1.2.209-subweapon-trade-transfer",
       "baseScore": 82,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "economy",
         "meso",
@@ -428,10 +384,6 @@
     {
       "id": "1.2.209-job-change-scroll",
       "baseScore": 81,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "economy",
         "qol",
@@ -463,10 +415,6 @@
     {
       "id": "1.2.209-challengers-supply-artifact-janus",
       "baseScore": 80,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "meso",
         "reward",
@@ -497,10 +445,6 @@
     {
       "id": "1.2.209-job-balance-misc",
       "baseScore": 79,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "balance"
       ],
@@ -547,10 +491,6 @@
     {
       "id": "1.2.209-qol-system-updates",
       "baseScore": 77,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "qol"
       ],
@@ -579,10 +519,6 @@
     {
       "id": "1.2.209-zero-weapon-changes",
       "baseScore": 74,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "economy",
         "meso"
@@ -611,10 +547,6 @@
     {
       "id": "1.2.209-free-job-change-end",
       "baseScore": 73,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "economy",
         "qol"
@@ -641,10 +573,6 @@
     {
       "id": "1.2.209-genesis-pass-plus",
       "baseScore": 72,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "reward",
         "cash",
@@ -682,10 +610,6 @@
     {
       "id": "1.2.209-critical-bugfixes",
       "baseScore": 71,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "economy",
         "bugfix_impact"
@@ -714,17 +638,11 @@
       "warnings": [
         "업데이트 후 수령분 적용"
       ],
-      "bundle_max_score": 62,
-      "bundle_count": 6,
       "diff_from_prev": null
     },
     {
       "id": "1.2.209-challengers-pass-blueberry",
       "baseScore": 71,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "reward",
         "cash",
@@ -765,10 +683,6 @@
     {
       "id": "1.2.209-hands-prime-apple-end",
       "baseScore": 70,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "economy",
         "cash",
@@ -799,10 +713,6 @@
     {
       "id": "1.2.209-challengers-guild-arena",
       "baseScore": 68,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "reward",
         "event_routine"
@@ -833,10 +743,6 @@
     {
       "id": "1.2.209-winter-event-arkus",
       "baseScore": 67,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "meso",
         "reward",
@@ -868,10 +774,6 @@
     {
       "id": "1.2.209-ba-codi-collection",
       "baseScore": 65,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "cash",
         "bm",
@@ -916,10 +818,6 @@
     {
       "id": "1.2.209-ba-goods-collection",
       "baseScore": 63,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "cash",
         "bm",
@@ -964,10 +862,6 @@
     {
       "id": "1.2.209-luna-wonder-shape",
       "baseScore": 62,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "qol",
         "cash",
@@ -999,10 +893,6 @@
     {
       "id": "1.2.209-drop-potion-meso",
       "baseScore": 60,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "economy",
         "meso"
@@ -1029,10 +919,6 @@
     {
       "id": "1.2.209-warmup-dva-mechanic-events",
       "baseScore": 56,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "reward",
         "event_routine",
@@ -1075,10 +961,6 @@
     {
       "id": "1.2.209-goldrich-luna-link",
       "baseScore": 54,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "qol",
         "reward",
@@ -1108,10 +990,6 @@
     {
       "id": "1.2.209-name-beauty-express-auction",
       "baseScore": 52,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "economy",
         "cash",
@@ -1142,10 +1020,6 @@
     {
       "id": "1.2.209-vip-sauna-pcbang",
       "baseScore": 50,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "reward",
         "cash",
@@ -1177,10 +1051,6 @@
     {
       "id": "1.2.209-royal-beauty-welcome",
       "baseScore": 46,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "cash",
         "cosmetic"
@@ -1210,10 +1080,6 @@
     {
       "id": "1.2.209-archive-minor-fixes",
       "baseScore": 24,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "archive"
       ],
@@ -1233,17 +1099,11 @@
         }
       ],
       "warnings": [],
-      "bundle_max_score": 20,
-      "bundle_count": 10,
       "diff_from_prev": null
     },
     {
       "id": "1.2.209-archive-story-guide",
       "baseScore": 20,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "archive"
       ],

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { useFocusTracker } from "@/hooks/useFocusTracker";
 import { LG_MEDIA_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { rankPatchItems } from "@/algorithms/ranking";
 import {
@@ -13,7 +12,7 @@ import {
   resolvePatchUpdatedAt,
 } from "@/algorithms/revisions";
 import type { PatchLifecycleInfo } from "@/lib/patchCycle";
-import type { FocusMetrics, PatchIndexEntry, PatchSummary } from "@/lib/schema";
+import type { PatchIndexEntry, PatchSummary } from "@/lib/schema";
 import { closeHeaderMenus } from "@/scripts/headerMenus";
 import { AxiosStoryItem } from "./AxiosStoryItem";
 import {
@@ -47,66 +46,7 @@ export function AxiosPatchFeed({
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
   const [overviewOpen, setOverviewOpen] = useState(false);
   const isDesktop = useMediaQuery(LG_MEDIA_QUERY);
-  const [remoteMetrics, setRemoteMetrics] = useState<
-    Record<string, Partial<FocusMetrics>>
-  >({});
 
-  const { registerElement, onCardEnter, onCardLeave } = useFocusTracker({
-    patchId: patch.id,
-    expandedItemId,
-  });
-
-  // 서버 누적 포커스 지표 조회 (실패 시 기본 정렬 유지, UI에 영향 없음)
-  useEffect(() => {
-    let cancelled = false;
-    fetch(`/api/focus?patchId=${encodeURIComponent(patch.id)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: unknown) => {
-        if (cancelled || !data || typeof data !== "object") return;
-        const rawItems = (data as { items?: unknown }).items;
-        if (!rawItems || typeof rawItems !== "object") return;
-        const sanitized: Record<string, Partial<FocusMetrics>> = {};
-        for (const [id, entry] of Object.entries(
-          rawItems as Record<string, unknown>,
-        )) {
-          if (!entry || typeof entry !== "object") continue;
-          const { focusSeconds, focusViews } = entry as {
-            focusSeconds?: unknown;
-            focusViews?: unknown;
-          };
-          const cleanSec =
-            typeof focusSeconds === "number" && Number.isFinite(focusSeconds)
-              ? Math.max(0, focusSeconds)
-              : undefined;
-          const cleanViews =
-            typeof focusViews === "number" && Number.isFinite(focusViews)
-              ? Math.max(0, focusViews)
-              : undefined;
-          if (cleanSec !== undefined || cleanViews !== undefined) {
-            sanitized[id] = {
-              ...(cleanSec !== undefined ? { focusSeconds: cleanSec } : {}),
-              ...(cleanViews !== undefined ? { focusViews: cleanViews } : {}),
-            };
-          }
-        }
-        setRemoteMetrics(sanitized);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [patch.id]);
-
-  // 포커스 랭킹 적용 시점 제어 (레이아웃 점프·오클릭 방지):
-  // 지표 도착 즉시 재정렬하지 않고, 사용자가 카드를 겨냥/조작 중(hover·모달·포커스·스크롤)이면
-  // 보류했다가 idle 상태에서만 적용한다. 무조작 상태로 도착한 지표는 즉시 적용(초기 로딩 구간).
-  const [appliedItems, setAppliedItems] = useState<FeedItem[]>(() =>
-    rankPatchItems(patch.items, {}),
-  );
-  const [isFeedFocused, setIsFeedFocused] = useState(false);
-  const [isScrolling, setIsScrolling] = useState(false);
-  const hasInteractedRef = useRef(false);
-  const scrollingRef = useRef(false);
   const detailScrollRef = useRef<HTMLDivElement>(null);
   const paneCloseBtnRef = useRef<HTMLButtonElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -122,55 +62,10 @@ export function AxiosPatchFeed({
     [],
   );
 
-  useEffect(() => {
-    let timer: number | undefined;
-    const onScroll = () => {
-      hasInteractedRef.current = true;
-      if (!scrollingRef.current) {
-        scrollingRef.current = true;
-        setIsScrolling(true);
-      }
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        scrollingRef.current = false;
-        setIsScrolling(false);
-      }, 800);
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.clearTimeout(timer);
-    };
-  }, []);
-
-  const isBusy =
-    hoveredItemId !== null ||
-    expandedItemId !== null ||
-    overviewOpen ||
-    hasQuery ||
-    isFeedFocused ||
-    isScrolling;
-
-  useEffect(() => {
-    if (Object.keys(remoteMetrics).length === 0) return;
-    const ranked = rankPatchItems(patch.items, remoteMetrics);
-    const sameOrder =
-      ranked.length === appliedItems.length &&
-      ranked.every((item, idx) => item.id === appliedItems[idx]?.id);
-    if (sameOrder) return;
-    if (isBusy) return;
-    if (!hasInteractedRef.current) {
-      setAppliedItems(ranked);
-      return;
-    }
-    const timer = window.setTimeout(() => setAppliedItems(ranked), 600);
-    return () => window.clearTimeout(timer);
-  }, [remoteMetrics, patch.items, appliedItems, isBusy]);
-
   const activeItemId =
     expandedItemId ?? (overviewOpen ? "__overview__" : hoveredItemId);
 
-  const sortedAll = appliedItems;
+  const sortedAll = useMemo(() => rankPatchItems(patch.items), [patch.items]);
 
   const itemMap = useMemo(
     () => new Map(sortedAll.map((item) => [item.id, item])),
@@ -316,7 +211,6 @@ export function AxiosPatchFeed({
 
   const handleCategoryChange = useCallback(
     (next: CategoryFilter) => {
-      hasInteractedRef.current = true;
       setCategory(next);
       setHoveredItemId(null);
 
@@ -339,7 +233,6 @@ export function AxiosPatchFeed({
 
   const handleQueryChange = useCallback(
     (nextQuery: string) => {
-      hasInteractedRef.current = true;
       setQuery(nextQuery);
       setHoveredItemId(null);
 
@@ -577,18 +470,6 @@ export function AxiosPatchFeed({
           ? "flex h-[calc(100vh-var(--site-header-h))] flex-col overflow-hidden pb-6"
           : "space-y-6"
       }
-      onFocusCapture={() => {
-        hasInteractedRef.current = true;
-        setIsFeedFocused(true);
-      }}
-      onBlurCapture={(e) => {
-        if (
-          !(e.relatedTarget instanceof Node) ||
-          !e.currentTarget.contains(e.relatedTarget)
-        ) {
-          setIsFeedFocused(false);
-        }
-      }}
     >
       <noscript>
         <p className="rounded-xl bg-[var(--bg-inset)] px-4 py-3 text-sm leading-[1.6] ui-ink-sub">
@@ -726,17 +607,9 @@ export function AxiosPatchFeed({
                     revision={revisionMap.get(slimItem.id) ?? null}
                     isFocused={expandedItemId === slimItem.id}
                     onHoverChange={(hovered) => {
-                      if (hovered) {
-                        hasInteractedRef.current = true;
-                        setHoveredItemId(slimItem.id);
-                        onCardEnter(slimItem.id);
-                      } else {
-                        setHoveredItemId(null);
-                        onCardLeave();
-                      }
+                      setHoveredItemId(hovered ? slimItem.id : null);
                     }}
                     onOpenDetail={() => {
-                      hasInteractedRef.current = true;
                       setOverviewOpen(false);
                       setExpandedItemId(slimItem.id);
                     }}
@@ -805,15 +678,9 @@ export function AxiosPatchFeed({
               activeTestPatch={activeTestPatch}
               isFocused={overviewOpen || activeItemId === "__overview__"}
               onHoverChange={(hovered) => {
-                if (hovered) {
-                  hasInteractedRef.current = true;
-                  setHoveredItemId("__overview__");
-                } else {
-                  setHoveredItemId(null);
-                }
+                setHoveredItemId(hovered ? "__overview__" : null);
               }}
               onOpen={() => {
-                hasInteractedRef.current = true;
                 setOverviewOpen(true);
               }}
             />
@@ -847,20 +714,11 @@ export function AxiosPatchFeed({
                   revision={revisionMap.get(item.id) ?? null}
                   isFocused={activeItemId === item.id}
                   onHoverChange={(hovered) => {
-                    if (hovered) {
-                      hasInteractedRef.current = true;
-                      setHoveredItemId(item.id);
-                      onCardEnter(item.id);
-                    } else {
-                      setHoveredItemId(null);
-                      onCardLeave();
-                    }
+                    setHoveredItemId(hovered ? item.id : null);
                   }}
                   onOpenDetail={() => {
-                    hasInteractedRef.current = true;
                     setExpandedItemId(item.id);
                   }}
-                  onRegisterElement={registerElement}
                 />
               ))
             )}

@@ -36,10 +36,6 @@
     {
       "id": "skill-changes-bowmaster",
       "baseScore": 90,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "balance",
         "bugfix_impact"
@@ -82,10 +78,6 @@
     {
       "id": "boss-ui-overhaul",
       "baseScore": 90,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "balance",
         "qol"
@@ -127,10 +119,6 @@
     {
       "id": "skill-changes-lara",
       "baseScore": 88,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "meso",
         "balance",
@@ -176,10 +164,6 @@
     {
       "id": "winter-countdown",
       "baseScore": 85,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "meso",
         "reward",
@@ -229,10 +213,6 @@
     {
       "id": "skill-changes-windbreaker",
       "baseScore": 85,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "balance",
         "bugfix_impact"
@@ -275,10 +255,6 @@
     {
       "id": "field-meso-penalty",
       "baseScore": 85,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "economy",
         "meso"
@@ -309,10 +285,6 @@
     {
       "id": "mileage-end",
       "baseScore": 85,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "economy",
         "cash"
@@ -339,10 +311,6 @@
     {
       "id": "bugfixes-quest-item-monster-map-ui",
       "baseScore": 85,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "economy",
         "meso",
@@ -373,10 +341,6 @@
     {
       "id": "blue-archive-collab",
       "baseScore": 80,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "reward",
         "cash",
@@ -435,10 +399,6 @@
     {
       "id": "intense-power-crystal",
       "baseScore": 80,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "economy",
         "meso"
@@ -471,10 +431,6 @@
     {
       "id": "improvements-quest-item-monster-ui",
       "baseScore": 78,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "economy",
         "qol"
@@ -528,10 +484,6 @@
     {
       "id": "skill-changes-other-jobs",
       "baseScore": 75,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "balance",
         "bugfix_impact"
@@ -557,10 +509,6 @@
     {
       "id": "blue-archive-cody-collection",
       "baseScore": 70,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "cash",
         "bm",
@@ -608,10 +556,6 @@
     {
       "id": "blue-archive-goods-collection",
       "baseScore": 70,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "cash",
         "bm",
@@ -659,10 +603,6 @@
     {
       "id": "hexa-matrix-reset",
       "baseScore": 65,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "balance",
         "qol",
@@ -691,10 +631,6 @@
     {
       "id": "clear-condition-system",
       "baseScore": 65,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "balance",
         "qol"
@@ -730,10 +666,6 @@
     {
       "id": "pcbang-attendance",
       "baseScore": 60,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "reward",
         "event_routine",
@@ -778,10 +710,6 @@
     {
       "id": "party-ready-check",
       "baseScore": 60,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "qol"
       ],
@@ -809,10 +737,6 @@
     {
       "id": "combat-analysis",
       "baseScore": 60,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "qol"
       ],
@@ -839,10 +763,6 @@
     {
       "id": "cosmo-megaphone",
       "baseScore": 60,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "qol",
         "cash"
@@ -883,10 +803,6 @@
     {
       "id": "training-ground-schedule",
       "baseScore": 55,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "balance",
         "qol"
@@ -917,10 +833,6 @@
     {
       "id": "game-settings-ui",
       "baseScore": 55,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "qol"
       ],
@@ -948,10 +860,6 @@
     {
       "id": "royal-style-163",
       "baseScore": 55,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "cash",
         "bm",
@@ -986,10 +894,6 @@
     {
       "id": "character-preset",
       "baseScore": 50,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "qol"
       ],
@@ -1013,10 +917,6 @@
     {
       "id": "mvp-improvement",
       "baseScore": 50,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "economy",
         "qol"
@@ -1043,10 +943,6 @@
     {
       "id": "handprint-medal",
       "baseScore": 45,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "reward",
         "event_routine",
@@ -1086,10 +982,6 @@
     {
       "id": "premium-hair-face",
       "baseScore": 45,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "cash",
         "cosmetic"
@@ -1122,10 +1014,6 @@
     {
       "id": "improvements-mapletalk",
       "baseScore": 45,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "qol"
       ],
@@ -1164,10 +1052,6 @@
     {
       "id": "cutin-effect",
       "baseScore": 40,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "qol",
         "cash",
@@ -1201,10 +1085,6 @@
     {
       "id": "soul-skin",
       "baseScore": 35,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "cash",
         "cosmetic"
@@ -1235,10 +1115,6 @@
     {
       "id": "special-illustration",
       "baseScore": 35,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "cash",
         "cosmetic"
@@ -1270,10 +1146,6 @@
     {
       "id": "improvements-security-world-maplehome-monsterpark-api",
       "baseScore": 35,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "qol"
       ],
@@ -1299,10 +1171,6 @@
     {
       "id": "cash-other",
       "baseScore": 30,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "cash",
         "cosmetic"
@@ -1332,10 +1200,6 @@
     {
       "id": "dimension-library",
       "baseScore": 20,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "archive"
       ],
@@ -1360,10 +1224,6 @@
     {
       "id": "xaudio2",
       "baseScore": 15,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
       "categories": [
         "archive"
       ],
