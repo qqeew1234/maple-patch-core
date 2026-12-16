@@ -96,6 +96,21 @@ export function initAmbientBackdrop(): void {
   const randomBetween = (min: number, max: number) =>
     min + Math.random() * (max - min);
   gradients.forEach((gradient) => {
+    const phaseA = randomBetween(0, Math.PI * 2);
+    const phaseB = randomBetween(0, Math.PI * 2);
+    const phaseC = randomBetween(0, Math.PI * 2);
+    const shapePoints = Array.from({ length: 64 }, (_, index) => {
+      const angle = (index / 64) * Math.PI * 2;
+      const radius =
+        0.82 +
+        Math.sin(angle * 2 + phaseA) * 0.1 +
+        Math.sin(angle * 3 + phaseB) * 0.065 +
+        Math.sin(angle * 5 + phaseC) * 0.03;
+      const x = 50 + Math.cos(angle) * radius * 50;
+      const y = 50 + Math.sin(angle) * radius * 50;
+      return `${x.toFixed(1)}% ${y.toFixed(1)}%`;
+    });
+    gradient.style.clipPath = `polygon(${shapePoints.join(", ")})`;
     gradient.style.setProperty(
       "--gradient-width",
       `${randomBetween(66, 108).toFixed(1)}vw`,

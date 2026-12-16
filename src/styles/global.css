@@ -133,7 +133,11 @@
   height: var(--gradient-height, 72vh);
   left: var(--gradient-left, -12%);
   top: var(--gradient-top, -18%);
-  border-radius: 50%;
+  clip-path: polygon(
+    50% 2%, 68% 7%, 86% 16%, 98% 34%, 94% 54%, 88% 73%, 70% 91%,
+    51% 98%, 32% 92%, 13% 81%, 3% 60%, 7% 39%, 20% 20%, 35% 8%
+  );
+  filter: blur(56px);
   will-change: transform;
 }
 
@@ -142,12 +146,10 @@
   --drift-y: 104px;
   --scale-min: 0.95;
   --scale-max: 1.08;
-  background: radial-gradient(
-    ellipse at 42% 46%,
-    rgba(196, 152, 158, 0.09) 0%,
-    rgba(196, 152, 158, 0.06) 38%,
-    transparent 76%
-  );
+  background:
+    radial-gradient(ellipse at 28% 36%, rgba(196, 152, 158, 0.065), transparent 58%),
+    radial-gradient(ellipse at 76% 68%, rgba(196, 152, 158, 0.045), transparent 62%),
+    linear-gradient(128deg, rgba(196, 152, 158, 0.02), rgba(196, 152, 158, 0.055) 52%, rgba(196, 152, 158, 0.025));
   animation: sky-gradient-one-drift 10s ease-in-out infinite alternate;
   animation-delay: var(--gradient-delay, 0s);
 }
@@ -157,12 +159,10 @@
   --drift-y: 120px;
   --scale-min: 0.96;
   --scale-max: 1.07;
-  background: radial-gradient(
-    ellipse at 56% 40%,
-    rgba(96, 118, 142, 0.085) 0%,
-    rgba(96, 118, 142, 0.055) 38%,
-    transparent 78%
-  );
+  background:
+    radial-gradient(ellipse at 68% 32%, rgba(96, 118, 142, 0.065), transparent 58%),
+    radial-gradient(ellipse at 32% 72%, rgba(96, 118, 142, 0.045), transparent 62%),
+    linear-gradient(42deg, rgba(96, 118, 142, 0.02), rgba(96, 118, 142, 0.055) 48%, rgba(96, 118, 142, 0.025));
   animation: sky-gradient-two-drift 14s ease-in-out infinite alternate;
   animation-delay: var(--gradient-delay, 0s);
 }
@@ -172,41 +172,33 @@
   --drift-y: 136px;
   --scale-min: 0.95;
   --scale-max: 1.08;
-  background: radial-gradient(
-    ellipse at 48% 58%,
-    rgba(180, 162, 156, 0.08) 0%,
-    rgba(180, 162, 156, 0.05) 38%,
-    transparent 78%
-  );
+  background:
+    radial-gradient(ellipse at 38% 68%, rgba(180, 162, 156, 0.06), transparent 58%),
+    radial-gradient(ellipse at 72% 28%, rgba(180, 162, 156, 0.04), transparent 62%),
+    linear-gradient(152deg, rgba(180, 162, 156, 0.02), rgba(180, 162, 156, 0.05) 50%, rgba(180, 162, 156, 0.025));
   animation: sky-gradient-three-drift 18s ease-in-out infinite alternate;
   animation-delay: var(--gradient-delay, 0s);
 }
 
 :root.dark .sky-gradient-one {
-  background: radial-gradient(
-    ellipse at 42% 46%,
-    rgba(214, 168, 174, 0.09) 0%,
-    rgba(214, 168, 174, 0.06) 38%,
-    transparent 76%
-  );
+  background:
+    radial-gradient(ellipse at 28% 36%, rgba(214, 168, 174, 0.07), transparent 58%),
+    radial-gradient(ellipse at 76% 68%, rgba(214, 168, 174, 0.05), transparent 62%),
+    linear-gradient(128deg, rgba(214, 168, 174, 0.025), rgba(214, 168, 174, 0.06) 52%, rgba(214, 168, 174, 0.03));
 }
 
 :root.dark .sky-gradient-two {
-  background: radial-gradient(
-    ellipse at 56% 40%,
-    rgba(104, 134, 166, 0.09) 0%,
-    rgba(104, 134, 166, 0.06) 38%,
-    transparent 78%
-  );
+  background:
+    radial-gradient(ellipse at 68% 32%, rgba(104, 134, 166, 0.07), transparent 58%),
+    radial-gradient(ellipse at 32% 72%, rgba(104, 134, 166, 0.05), transparent 62%),
+    linear-gradient(42deg, rgba(104, 134, 166, 0.025), rgba(104, 134, 166, 0.06) 48%, rgba(104, 134, 166, 0.03));
 }
 
 :root.dark .sky-gradient-three {
-  background: radial-gradient(
-    ellipse at 48% 58%,
-    rgba(226, 214, 206, 0.08) 0%,
-    rgba(226, 214, 206, 0.055) 38%,
-    transparent 78%
-  );
+  background:
+    radial-gradient(ellipse at 38% 68%, rgba(226, 214, 206, 0.065), transparent 58%),
+    radial-gradient(ellipse at 72% 28%, rgba(226, 214, 206, 0.045), transparent 62%),
+    linear-gradient(152deg, rgba(226, 214, 206, 0.025), rgba(226, 214, 206, 0.055) 50%, rgba(226, 214, 206, 0.03));
 }
 
 @keyframes sky-gradient-one-drift {
