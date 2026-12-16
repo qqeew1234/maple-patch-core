@@ -270,6 +270,40 @@
   backdrop-filter: blur(20px);
 }
 
+.ui-toast-card {
+  width: min(340px, calc(100vw - 2rem));
+  min-height: 44px;
+  padding: 0.625rem 1rem;
+  border-radius: 10px;
+  background: var(--surface-strong);
+  border: 1px solid var(--line);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 12px 32px -8px rgba(23, 28, 36, 0.2);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+:root.dark .ui-toast-card {
+  box-shadow:
+    0 16px 36px -8px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(248, 242, 236, 0.04);
+}
+
+.ui-toast-accent {
+  width: 3px;
+  height: 16px;
+  border-radius: 2px;
+  flex-shrink: 0;
+  background: linear-gradient(180deg, #5e758e, #b87b82);
+}
+
+:root.dark .ui-toast-accent {
+  background: linear-gradient(180deg, #d6a4a8, #5e758e);
+  box-shadow: 0 0 8px var(--accent-glow);
+}
+
 .obs-trigger-btn {
   color: var(--ink-secondary);
   background: transparent;
