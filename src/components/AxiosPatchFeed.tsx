@@ -598,7 +598,7 @@ export function AxiosPatchFeed({
     <div
       className={
         showSplitPane
-          ? "flex h-[calc(100vh-var(--site-header-h))] flex-col"
+          ? "flex h-[calc(100vh-var(--site-header-h))] flex-col pb-3"
           : "space-y-6"
       }
     >
@@ -738,6 +738,7 @@ export function AxiosPatchFeed({
                 id="detail-rail-list"
                 ref={railScrollRef}
                 onScroll={syncRailMetrics}
+                data-fade-top={railMetrics.fadeTop ? "true" : "false"}
                 data-fade-bottom={railMetrics.fadeBottom ? "true" : "false"}
                 className="rail-list-fade modal-scroll-hidden min-h-0 flex-1 overflow-y-auto overscroll-contain [scroll-behavior:auto]"
               >
@@ -784,7 +785,7 @@ export function AxiosPatchFeed({
                 data-fade-bottom={detailMetrics.fadeBottom ? "true" : "false"}
                 className="rail-scroll-mask modal-scroll-hidden min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none [scroll-behavior:auto]"
               >
-                <div className="min-w-0 pb-16">
+                <div className="min-w-0 pb-12">
                   <div className="px-5 sm:px-8 pt-5 sm:pt-7 pb-0">
                     {currentSlide.header}
                   </div>

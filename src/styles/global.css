@@ -789,73 +789,58 @@ body::-webkit-scrollbar,
   );
 }
 
-/* Left patch list bottom-only 32px fadeout mask */
-.rail-list-fade[data-fade-bottom="true"] {
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    #000 calc(100% - 32px),
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    #000 calc(100% - 32px),
-    transparent 100%
-  );
-}
-
-.rail-list-fade[data-fade-bottom="false"] {
-  -webkit-mask-image: none;
-  mask-image: none;
-}
-
-/* Right detail dynamic edge fade masks (32px bottom fade matching left list) */
+/* Left patch list masks only the scrollable rows, never its pinned summary header. */
+.rail-list-fade[data-fade-top="true"][data-fade-bottom="true"],
 .rail-scroll-mask[data-fade-top="true"][data-fade-bottom="true"] {
   -webkit-mask-image: linear-gradient(
     to bottom,
     transparent 0%,
-    #000 18px,
-    #000 calc(100% - 32px),
+    #000 28px,
+    #000 calc(100% - 36px),
     transparent 100%
   );
   mask-image: linear-gradient(
     to bottom,
     transparent 0%,
-    #000 18px,
-    #000 calc(100% - 32px),
+    #000 28px,
+    #000 calc(100% - 36px),
     transparent 100%
   );
 }
 
-.rail-scroll-mask[data-fade-top="true"][data-fade-bottom="false"] {
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    transparent 0%,
-    #000 18px,
-    #000 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    transparent 0%,
-    #000 18px,
-    #000 100%
-  );
-}
-
+.rail-list-fade[data-fade-top="false"][data-fade-bottom="true"],
 .rail-scroll-mask[data-fade-top="false"][data-fade-bottom="true"] {
   -webkit-mask-image: linear-gradient(
     to bottom,
     #000 0%,
-    #000 calc(100% - 32px),
+    #000 calc(100% - 36px),
     transparent 100%
   );
   mask-image: linear-gradient(
     to bottom,
     #000 0%,
-    #000 calc(100% - 32px),
+    #000 calc(100% - 36px),
     transparent 100%
   );
 }
 
+.rail-list-fade[data-fade-top="true"][data-fade-bottom="false"],
+.rail-scroll-mask[data-fade-top="true"][data-fade-bottom="false"] {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 28px,
+    #000 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 28px,
+    #000 100%
+  );
+}
+
+.rail-list-fade[data-fade-top="false"][data-fade-bottom="false"],
 .rail-scroll-mask[data-fade-top="false"][data-fade-bottom="false"] {
   -webkit-mask-image: none;
   mask-image: none;
