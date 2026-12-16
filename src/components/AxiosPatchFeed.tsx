@@ -12,7 +12,8 @@ import {
   resolveItemRevisionMap,
   resolvePatchUpdatedAt,
 } from "@/algorithms/revisions";
-import type { FocusMetrics, PatchSummary } from "@/lib/schema";
+import type { PatchLifecycleInfo } from "@/lib/patchCycle";
+import type { FocusMetrics, PatchIndexEntry, PatchSummary } from "@/lib/schema";
 import { closeHeaderMenus } from "@/scripts/headerMenus";
 import { AxiosStoryItem } from "./AxiosStoryItem";
 import {
@@ -30,9 +31,15 @@ type FeedItem = PatchSummary["items"][number];
 
 interface AxiosPatchFeedProps {
   patch: PatchSummary;
+  lifecycle?: PatchLifecycleInfo;
+  activeTestPatch?: PatchIndexEntry | null;
 }
 
-export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
+export function AxiosPatchFeed({
+  patch,
+  lifecycle,
+  activeTestPatch,
+}: AxiosPatchFeedProps) {
   const [category, setCategory] = useState<CategoryFilter>("all");
   const [query, setQuery] = useState("");
   const hasQuery = tokenizeSearchQuery(query).length > 0;
@@ -372,6 +379,7 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
           sortedAll,
           handleSelectFromOverview,
           revisionMap,
+          lifecycle,
         );
       }
       const item = itemMap.get(slide.id);
@@ -379,7 +387,7 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
         ? buildPatchDetailSlide(item, revisionMap.get(item.id) ?? null)
         : null;
     },
-    [slides, patch, sortedAll, handleSelectFromOverview, itemMap, revisionMap],
+    [slides, patch, sortedAll, handleSelectFromOverview, itemMap, revisionMap, lifecycle],
   );
 
   const currentSlide = useMemo(
@@ -793,6 +801,8 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
             <PatchOverviewCard
               patch={patch}
               fallbackYear={fallbackYear}
+              lifecycle={lifecycle}
+              activeTestPatch={activeTestPatch}
               isFocused={overviewOpen || activeItemId === "__overview__"}
               onHoverChange={(hovered) => {
                 if (hovered) {

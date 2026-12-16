@@ -333,6 +333,23 @@ export interface TestworldNoticeLink {
   version: string;
 }
 
+const TESTWORLD_NON_PATCH_RE =
+  /감사|테스터\s*보상|보상\s*지급|당첨|선정|설문|점검\s*안내|오픈\s*안내|종료\s*안내/;
+const TESTWORLD_PATCH_KEYWORD_RE = /릴리즈|업데이트|패치|마이너/;
+const TESTWORLD_VERSION_RE = /\d+\.\d+\.\d+(?:\(\d+\))?/;
+
+/**
+ * 테스트월드 게시판 공지 중 실제 패치/릴리즈/마이너 공지만 선별합니다.
+ * 감사 인사, 테스터 보상 지급, 당첨자 발표, 단순 점검 안내 등 잡공지는 제외합니다.
+ */
+export function isTestworldPatchNoticeTitle(title: string): boolean {
+  const trimmed = title.trim();
+  if (!trimmed) return false;
+  if (!TESTWORLD_VERSION_RE.test(trimmed)) return false;
+  if (TESTWORLD_NON_PATCH_RE.test(trimmed)) return false;
+  return TESTWORLD_PATCH_KEYWORD_RE.test(trimmed);
+}
+
 /** 테스트월드 메인에 나열된 같은 클라이언트 버전의 공지 링크를 찾습니다. */
 export async function listLatestTestworldNotices(
   fetchImpl: typeof fetch = fetch,
@@ -356,7 +373,8 @@ export async function listLatestTestworldNotices(
     if (!/^https:\/\/maplestory\.nexon\.com\/testworld\/news\/all\/\d+\/?$/i.test(url)) {
       return;
     }
-    const version = title.match(/\d+\.\d+\.\d+(?:\(\d+\))?/)?.[0];
+    if (!isTestworldPatchNoticeTitle(title)) return;
+    const version = title.match(TESTWORLD_VERSION_RE)?.[0];
     if (version) notices.push({ url, title, version });
   });
 
@@ -388,7 +406,8 @@ export async function fetchLatestTestworldNotice(
     for (const prev of preserved) {
       const normalizedUrl = prev.url.replace(/\/+$/, "");
       if (seenUrls.has(normalizedUrl)) continue;
-      const prevVersion = prev.title.match(/\d+\.\d+\.\d+(?:\(\d+\))?/)?.[0];
+      if (!isTestworldPatchNoticeTitle(prev.title)) continue;
+      const prevVersion = prev.title.match(TESTWORLD_VERSION_RE)?.[0];
       if (prevVersion && prevVersion !== latestVersion) continue;
       seenUrls.add(normalizedUrl);
       notices.push({

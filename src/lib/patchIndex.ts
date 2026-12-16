@@ -1,5 +1,6 @@
 import { readdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { comparePatchRecency } from "./patchCycle";
 import {
   PatchIndexSchema,
   PatchSummarySchema,
@@ -26,11 +27,7 @@ export function toPatchIndexEntry(patch: PatchSummary): PatchIndexEntry {
 export function sortPatchIndexEntries(
   entries: PatchIndexEntry[],
 ): PatchIndexEntry[] {
-  return [...entries].sort(
-    (a, b) =>
-      b.publishedAt.localeCompare(a.publishedAt) ||
-      a.id.localeCompare(b.id),
-  );
+  return [...entries].sort(comparePatchRecency);
 }
 
 export function buildPatchIndexEntries(

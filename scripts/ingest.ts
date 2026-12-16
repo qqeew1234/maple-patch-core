@@ -17,6 +17,8 @@ import {
 import { extractVersionFromTitle } from "@/pipeline/nexonApi";
 import { analyzePatch } from "@/pipeline/analyzer";
 import { rebuildPatchIndexFile } from "@/lib/patchIndex";
+import { shouldPauseLiveSyncDuringTestWeek } from "@/lib/patchCycle";
+import { PatchIndexSchema, type PatchIndexEntry } from "@/lib/schema";
 
 interface CliArgs {
   url?: string;
@@ -316,6 +318,42 @@ async function main() {
   console.log(
     `[ingest] 수집 완료: ${patchId} (source=${fetched.source ?? "unknown"}, publishedAt=${publishedAt}, updatedAt=${updatedAt})`,
   );
+
+  // 테섭 메인 패치 주간이 진행 중일 때는 이전 본섭 패치의 자동 갱신을 정지합니다.
+  // (새 본섭 정식 패치가 올라오거나 --force / --url / --file 지정 시에는 정상 진행)
+  if (args.server === "live" && !args.file && !args.url) {
+    let existingEntries: PatchIndexEntry[] = [];
+    const indexRaw = await readIfExists(path.join(patchesDir, "index.json"));
+    if (indexRaw) {
+      try {
+        existingEntries = PatchIndexSchema.parse(JSON.parse(indexRaw));
+      } catch {
+        existingEntries = [];
+      }
+    }
+    const pauseCheck = shouldPauseLiveSyncDuringTestWeek({
+      fetchedLivePatchId: patchId,
+      fetchedLivePublishedAt: publishedAt,
+      existingEntries,
+      force: args.force,
+    });
+    if (pauseCheck.paused) {
+      console.log(`[ingest] ${pauseCheck.reason}`);
+      await appendStepSummary(
+        formatSummaryTable([
+          ["상태", "본섭 자동 갱신 정지 (테섭 메인 패치 주간 · 비용 0원)"],
+          ["대상 패치", `\`${patchId}\` (${publishedAt})`],
+          [
+            "진행 중 테섭",
+            pauseCheck.activeTestPatch
+              ? `\`${pauseCheck.activeTestPatch.id}\` (${pauseCheck.activeTestPatch.publishedAt})`
+              : "-",
+          ],
+        ]),
+      );
+      return;
+    }
+  }
   const existingSha256 = existingMeta?.sha256 ?? null;
   const existingRevisionNotes = Array.isArray(existingMeta?.revisionNotes)
     ? existingMeta.revisionNotes

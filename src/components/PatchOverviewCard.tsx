@@ -4,11 +4,14 @@ import {
   revisionToneClass,
 } from "@/lib/labels";
 import { resolveDiffMeta } from "@/algorithms/revisions";
-import type { PatchSummary } from "@/lib/schema";
+import type { PatchLifecycleInfo } from "@/lib/patchCycle";
+import type { PatchIndexEntry, PatchSummary } from "@/lib/schema";
 
 interface PatchOverviewCardProps {
   patch: PatchSummary;
   fallbackYear: string;
+  lifecycle?: PatchLifecycleInfo;
+  activeTestPatch?: PatchIndexEntry | null;
   isFocused: boolean;
   onHoverChange: (hovered: boolean) => void;
   onOpen: () => void;
@@ -17,10 +20,18 @@ interface PatchOverviewCardProps {
 export function PatchOverviewCard({
   patch,
   fallbackYear,
+  lifecycle,
+  activeTestPatch,
   isFocused,
   onHoverChange,
   onOpen,
 }: PatchOverviewCardProps) {
+  const statusToneClass =
+    lifecycle?.status === "active"
+      ? "text-[var(--tone-positive)]"
+      : lifecycle?.status === "live_standing"
+        ? "text-[var(--accent)]"
+        : "ui-ink-muted";
   return (
     <article
       data-focused={isFocused ? "true" : "false"}
@@ -45,10 +56,32 @@ export function PatchOverviewCard({
       aria-label="패치 전체 요약 자세히 보기"
       className="axios-article group rounded-2xl p-5 sm:p-6 cursor-pointer text-left"
     >
-      <div className="pb-3 border-b ui-divider flex items-center justify-between gap-2">
-        <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs font-semibold tracking-[-0.01em] text-[var(--accent)]">
-          패치 전체 요약
-        </span>
+      <div className="pb-3 border-b ui-divider flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs font-semibold tracking-[-0.01em] text-[var(--accent)]">
+            패치 전체 요약
+          </span>
+          {lifecycle && (
+            <span className="inline-flex items-center gap-1.5 text-xs tabular-nums">
+              <span className={`font-semibold ${statusToneClass}`}>
+                {lifecycle.badgeLabel}
+              </span>
+              <span className="ui-ink-muted" aria-hidden="true">
+                ·
+              </span>
+              <span className="ui-ink-muted">{lifecycle.periodLabel}</span>
+            </span>
+          )}
+          {activeTestPatch && patch.server === "live" && (
+            <a
+              href={`/patches/${activeTestPatch.id}`}
+              onClick={(e) => e.stopPropagation()}
+              className="inline-flex items-center px-2 py-0.5 rounded-md bg-[var(--pill-bg)] hover:bg-[var(--pill-hover)] text-xs font-semibold text-[var(--tone-positive)] transition-colors"
+            >
+              v{activeTestPatch.version} 테섭 주간 보기 →
+            </a>
+          )}
+        </div>
         <span
           aria-hidden="true"
           className="inline-flex shrink-0 items-center text-xs font-medium ui-ink-muted transition-colors group-hover:text-[var(--accent)]"

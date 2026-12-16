@@ -1,6 +1,7 @@
 ---
 import "@/styles/global.css";
 import { BUILD_ID } from "@/lib/buildVersion";
+import { resolvePatchLifecycle } from "@/lib/patchCycle";
 import type { PatchIndexEntry } from "@/lib/schema";
 
 interface Props {
@@ -227,27 +228,39 @@ const websiteJsonLdJson = websiteJsonLd
                   >
                     {patches.map((p) => {
                       const active = p.id === currentPatchId;
+                      const lifecycle = resolvePatchLifecycle(p, patches);
+                      const statusClass =
+                        lifecycle.status === "active"
+                          ? "text-[var(--tone-positive)]"
+                          : lifecycle.status === "live_standing"
+                            ? "text-[var(--accent)]"
+                            : "ui-ink-muted";
                       return (
                         <a
                           href={`/patches/${p.id}`}
                           role="menuitem"
                           aria-current={active ? "true" : undefined}
-                          class={`flex items-center justify-between gap-3 py-2.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)] ${
+                          class={`flex flex-col gap-0.5 py-2.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)] ${
                             active
                               ? "text-[var(--accent)] font-semibold"
                               : "ui-ink-sub hover:ui-ink"
                           }`}
                         >
-                          <span class="inline-flex items-center gap-1.5 tabular-nums">
-                            {active && (
-                              <span class="w-1.5 h-1.5 rounded-full bg-[var(--accent)] shrink-0" />
-                            )}
-                            <span>
-                              v{p.version} · {p.server === "live" ? "본섭" : "테섭"}
+                          <span class="flex items-center justify-between gap-3">
+                            <span class="inline-flex items-center gap-1.5 tabular-nums">
+                              {active && (
+                                <span class="w-1.5 h-1.5 rounded-full bg-[var(--accent)] shrink-0" />
+                              )}
+                              <span>
+                                v{p.version} · {p.server === "live" ? "본섭" : "테섭"}
+                              </span>
+                            </span>
+                            <span class={`text-[10px] font-semibold shrink-0 ${statusClass}`}>
+                              {lifecycle.badgeLabel}
                             </span>
                           </span>
                           <span class="tabular-nums text-[11px] ui-ink-muted">
-                            {p.publishedAt}
+                            {lifecycle.periodLabel}
                           </span>
                         </a>
                       );

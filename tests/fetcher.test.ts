@@ -5,6 +5,7 @@ import {
   extractRevisionNotes,
   fetchLatestTestworldNotice,
   fetchLivePatchNoticeWithFallback,
+  isTestworldPatchNoticeTitle,
   listLatestTestworldNotices,
   parsePatchHtml,
 } from "@/pipeline/fetcher";
@@ -302,5 +303,44 @@ describe("testworld automatic discovery", () => {
     expect(notice.bodyText).not.toContain("본문 208");
     expect(notice.publishedAt).toBe("2026-12-12");
     expect(notice.latestRevisionDate).toBe("2026-12-15");
+  });
+
+  it("filters out non-patch testworld notices (thank-you, tester rewards, maintenance)", async () => {
+    expect(
+      isTestworldPatchNoticeTitle("클라이언트 1.2.209 릴리즈(메카닉 리마스터)"),
+    ).toBe(true);
+    expect(
+      isTestworldPatchNoticeTitle(
+        "[패치완료] 12/15(화) ver1.2.209 마이너(2) 패치 (15:40 적용)",
+      ),
+    ).toBe(true);
+    expect(
+      isTestworldPatchNoticeTitle("클라이언트 1.2.209 테스트월드 감사 인사"),
+    ).toBe(false);
+    expect(
+      isTestworldPatchNoticeTitle("1.2.209 테스터 보상 지급 안내"),
+    ).toBe(false);
+    expect(
+      isTestworldPatchNoticeTitle("ver1.2.209 테스트월드 점검 안내"),
+    ).toBe(false);
+
+    const mixedHtml = `
+      <div class="test_world_list01">
+        <ul>
+          <li><a href="/testworld/news/all/215">1.2.209 테스터 보상 지급 안내</a></li>
+          <li><a href="/testworld/news/all/214">클라이언트 1.2.209 테스트월드 감사 안내</a></li>
+          <li><a href="/testworld/news/all/213">[패치완료] 12/15(화) ver1.2.209 마이너(2) 패치</a></li>
+          <li><a href="/testworld/news/all/211">수정 클라이언트 1.2.209 릴리즈(이벤트)</a></li>
+        </ul>
+      </div>
+    `;
+    const mockFetch = vi.fn<typeof fetch>(
+      async () => new Response(mixedHtml, { status: 200 }),
+    );
+    const notices = await listLatestTestworldNotices(mockFetch);
+    expect(notices.map((n) => n.url)).toEqual([
+      "https://maplestory.nexon.com/testworld/news/all/213",
+      "https://maplestory.nexon.com/testworld/news/all/211",
+    ]);
   });
 });

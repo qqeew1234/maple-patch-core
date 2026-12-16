@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { comparePatchRecency } from "./patchCycle";
 import { isSafeId } from "./safeId";
 import {
   PatchIndexSchema,
@@ -38,7 +39,7 @@ export class FilePatchRepository implements PatchRepository {
         const indexPath = path.join(this.baseDir, "index.json");
         const raw = await readFile(indexPath, "utf-8");
         const parsed = PatchIndexSchema.parse(JSON.parse(raw));
-        return parsed.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+        return parsed.sort(comparePatchRecency);
       })();
     }
     // 호출자 변조로부터 캐시를 보호하기 위해 배열 복사본을 반환합니다.

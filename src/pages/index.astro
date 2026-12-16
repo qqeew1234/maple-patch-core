@@ -3,9 +3,16 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
 import { AxiosPatchFeed } from "@/components/AxiosPatchFeed";
 import { patchRepository } from "@/lib/repository";
 import { resolvePatchUpdatedAt } from "@/algorithms/revisions";
+import {
+  findActiveTestworldPatch,
+  resolvePatchLifecycle,
+} from "@/lib/patchCycle";
 
 const patches = await patchRepository.listPatches();
 const latest = await patchRepository.getLatestPatch();
+const latestLifecycle = latest ? resolvePatchLifecycle(latest, patches) : undefined;
+const activeTestPatch =
+  latest && latest.server === "live" ? findActiveTestworldPatch(patches) : null;
 ---
 
 {
@@ -18,7 +25,12 @@ const latest = await patchRepository.getLatestPatch();
       currentPatchId={latest.id}
       updatedAt={resolvePatchUpdatedAt(latest)}
     >
-      <AxiosPatchFeed client:load patch={latest} />
+      <AxiosPatchFeed
+        client:load
+        patch={latest}
+        lifecycle={latestLifecycle}
+        activeTestPatch={activeTestPatch}
+      />
     </BaseLayout>
   ) : (
     <BaseLayout title="멮패치핵심" patches={patches} noindex ogType="website">

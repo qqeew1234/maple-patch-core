@@ -3,6 +3,10 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
 import { AxiosPatchFeed } from "@/components/AxiosPatchFeed";
 import { patchRepository } from "@/lib/repository";
 import { resolvePatchUpdatedAt } from "@/algorithms/revisions";
+import {
+  findActiveTestworldPatch,
+  resolvePatchLifecycle,
+} from "@/lib/patchCycle";
 
 export async function getStaticPaths() {
   const patches = await patchRepository.listPatches();
@@ -18,6 +22,10 @@ const patch = id ? await patchRepository.getPatchById(id) : null;
 if (!patch) {
   return Astro.redirect("/404");
 }
+
+const lifecycle = resolvePatchLifecycle(patch, patches);
+const activeTestPatch =
+  patch.server === "live" ? findActiveTestworldPatch(patches) : null;
 ---
 
 <BaseLayout
@@ -27,5 +35,10 @@ if (!patch) {
   currentPatchId={patch.id}
   updatedAt={resolvePatchUpdatedAt(patch)}
 >
-  <AxiosPatchFeed client:load patch={patch} />
+  <AxiosPatchFeed
+    client:load
+    patch={patch}
+    lifecycle={lifecycle}
+    activeTestPatch={activeTestPatch}
+  />
 </BaseLayout>

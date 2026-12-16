@@ -8,6 +8,7 @@ import {
   resolvePatchUpdatedAt,
   type ResolvedItemRevision,
 } from "@/algorithms/revisions";
+import type { PatchLifecycleInfo } from "@/lib/patchCycle";
 import type { PatchItem, PatchSummary } from "@/lib/schema";
 import type { ModalSlideData } from "./ModalDialogShell";
 
@@ -16,6 +17,7 @@ export function buildPatchOverviewSlide(
   items: PatchItem[],
   onSelectItem: (itemId: string) => void,
   revisionMap?: Map<string, ResolvedItemRevision>,
+  lifecycle?: PatchLifecycleInfo,
 ): ModalSlideData {
   const displayUpdatedAt = resolvePatchUpdatedAt(patch);
   const fallbackYear = patch.publishedAt.slice(0, 4);
@@ -30,7 +32,27 @@ export function buildPatchOverviewSlide(
           /
         </span>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span className="whitespace-nowrap">적용일 {patch.publishedAt}</span>
+          {lifecycle ? (
+            <>
+              <span
+                className={`font-semibold whitespace-nowrap ${
+                  lifecycle.status === "active"
+                    ? "text-[var(--tone-positive)]"
+                    : lifecycle.status === "live_standing"
+                      ? "text-[var(--accent)]"
+                      : "ui-ink-muted"
+                }`}
+              >
+                {lifecycle.badgeLabel}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="whitespace-nowrap">
+                기간 {lifecycle.periodLabel}
+              </span>
+            </>
+          ) : (
+            <span className="whitespace-nowrap">적용일 {patch.publishedAt}</span>
+          )}
           {displayUpdatedAt !== patch.publishedAt && (
             <>
               <span aria-hidden="true">·</span>
