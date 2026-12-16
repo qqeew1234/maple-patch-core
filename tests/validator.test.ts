@@ -49,7 +49,7 @@ const basePatch = {
 };
 
 describe("validateAndNormalizePatch", () => {
-  it("corrects mismatched BM milestone total, deduplicates warnings, and boosts critical bugfix baseScore", () => {
+  it("corrects mismatched BM milestone total and deduplicates warnings without keyword-forcing bugfix score", () => {
     const { patch, notes } = validateAndNormalizePatch(basePatch);
 
     const bm = patch.items.find((i) => i.id === "bm-test")!;
@@ -57,11 +57,12 @@ describe("validateAndNormalizePatch", () => {
     expect(bm.bm_cost_breakdown?.max_milestone_total).toBe(148500);
     expect(bm.warnings).toEqual(["메포 불가", "염색 불가"]);
 
+    // 키워드 강제 승격이 제거되어 LLM 점수와 카테고리가 그대로 유지됩니다.
     const bugfix = patch.items.find((i) => i.id === "bugfix-hidden")!;
-    expect(bugfix.baseScore).toBe(75);
-    expect(bugfix.categories).toEqual(["bugfix_impact"]);
+    expect(bugfix.baseScore).toBe(20);
+    expect(bugfix.categories).toEqual(["archive"]);
 
-    expect(notes.length).toBe(2);
+    expect(notes.length).toBe(1);
   });
 
   it("strips verbose detail parentheticals from title and moves price parentheticals to subtitle", () => {
@@ -152,15 +153,15 @@ describe("validateAndNormalizePatch", () => {
     expect(item.baseScore).toBe(70);
   });
 
-  it("promotes freezing/crash/deathcount bugfixes and enforces archive cap & economy nerf floor", () => {
+  it("respects LLM S~D scores without forcing archive/economy/bugfix overrides", () => {
     const { patch } = validateAndNormalizePatch({
       ...basePatch,
       items: [
         {
           id: "bugfix-freeze",
-          baseScore: 40,
+          baseScore: 65,
           metrics: { focusSeconds: 0, focusViews: 0 },
-          categories: ["archive"] as const,
+          categories: ["bugfix_impact"] as const,
           title: "보스전 클라이언트 프리징 현상 수정",
           summary: "파티원 이탈 시 강제 종료 및 데스카운트 손실 오류 수정",
           details: [],
@@ -169,24 +170,26 @@ describe("validateAndNormalizePatch", () => {
           diff_from_prev: null,
         },
         {
-          id: "archive-overrated",
-          baseScore: 68,
+          id: "minor-potion-nerf",
+          baseScore: 52,
           metrics: { focusSeconds: 0, focusViews: 0 },
-          categories: ["archive"] as const,
-          title: "차원의 도서관 신규 스토리 추가",
-          summary: "사도 스토리 열람 기능이 추가되었습니다.",
+          categories: ["meso", "economy"] as const,
+          title: "일반 몬스터 드롭 물약 상점가 1메소 하향",
+          summary: "드롭 물약 상점 판매가가 하향되었습니다.",
           details: [],
-          persona_impacts: [],
+          persona_impacts: [
+            { group: "all" as const, impact: "nerf" as const, reason: "경미한 감소" },
+          ],
           warnings: [],
           diff_from_prev: null,
         },
         {
-          id: "economy-undervalued",
-          baseScore: 55,
+          id: "winter-burning",
+          baseScore: 84,
           metrics: { focusSeconds: 0, focusViews: 0 },
-          categories: ["meso", "economy"] as const,
-          title: "유니온 메소박스 판매 종료",
-          summary: "유니온 코인샵 메소박스 판매가 종료되었습니다.",
+          categories: ["reward", "event_routine"] as const,
+          title: "챌린저스 월드 시즌5 및 HEXA 버닝",
+          summary: "시즌 핵심 성장 지원 이벤트",
           details: [],
           persona_impacts: [],
           warnings: [],
@@ -195,17 +198,14 @@ describe("validateAndNormalizePatch", () => {
       ],
     });
 
-    // Sorted descending by baseScore: economy(78) -> bugfix(75) -> archive(34)
     expect(patch.items.map((i) => i.id)).toEqual([
-      "economy-undervalued",
+      "winter-burning",
       "bugfix-freeze",
-      "archive-overrated",
+      "minor-potion-nerf",
     ]);
-    expect(patch.items[0].baseScore).toBe(78);
-    expect(patch.items[0].categories).toEqual(["economy", "meso"]);
-    expect(patch.items[1].baseScore).toBe(75);
-    expect(patch.items[1].categories).toEqual(["bugfix_impact"]);
-    expect(patch.items[2].baseScore).toBe(34);
+    expect(patch.items[0].baseScore).toBe(84);
+    expect(patch.items[1].baseScore).toBe(65);
+    expect(patch.items[2].baseScore).toBe(52);
   });
 
   it("syncs structured fields to categories, strips archive when mixed, sorts categories, removes redundant BM subtitle, and handles free-model fallbacks", () => {
@@ -452,59 +452,59 @@ describe("validateAndNormalizePatch", () => {
     expect(patch.diff_from_prev[0].updatedAt).toBe("2026-12-03");
   });
 
-  it("promotes drop-rate/probability bugfixes, excludes event-end economyNerf false positives, and stratifies broad vs single-job baseScores", () => {
+  it("applies bundle max-multiplier normalization and caps single-job local balance at 75 while exempting remasters/new jobs", () => {
     const { patch } = validateAndNormalizePatch({
       ...basePatch,
       items: [
         {
-          id: "drop-bug",
-          baseScore: 55,
+          id: "bundle-minor-bugs",
+          baseScore: 75,
           metrics: { focusSeconds: 0, focusViews: 0 },
           categories: ["archive"] as const,
-          title: "아이템 드롭률 및 크리티컬 확률 적용 오류 수정",
-          summary: "특정 상황에서 드롭률이 낮게 적용되던 현상을 수정합니다.",
+          title: "길라잡이·치장·사운드 잡다한 오류 수정",
+          summary: "경미한 표시 오류 30건 수정",
           details: [],
           persona_impacts: [],
           warnings: [],
+          bundle_max_score: 10,
+          bundle_count: 30,
           diff_from_prev: null,
         },
         {
-          id: "event-end",
-          baseScore: 50,
+          id: "bundle-boss-crash",
+          baseScore: 85,
           metrics: { focusSeconds: 0, focusViews: 0 },
-          categories: ["economy", "event_routine"] as const,
-          title: "블루 아카이브 이벤트 기간 종료 안내",
-          summary: "판매 기간 종료 및 구매 횟수 제한 안내",
+          categories: ["bugfix_impact"] as const,
+          title: "보스 튕김 외 기타 오류 수정",
+          summary: "보스전 튕김 1건 및 경미한 오류 1건 수정",
           details: [],
           persona_impacts: [],
           warnings: [],
+          bundle_max_score: 60,
+          bundle_count: 2,
           diff_from_prev: null,
         },
         {
-          id: "broad-nerf",
-          baseScore: 76,
+          id: "bundle-high-clamped",
+          baseScore: 100,
           metrics: { focusSeconds: 0, focusViews: 0 },
-          categories: ["economy", "meso"] as const,
-          title: "아즈모스 협곡 및 메이플 주화 삭제",
-          summary: "메소 수급처 삭제 및 결정석 개편",
+          categories: ["economy"] as const,
+          title: "대형 시스템 개편 묶음",
+          summary: "핵심 변경 다수",
           details: [],
-          persona_impacts: [
-            {
-              group: "multi_world_boss" as const,
-              impact: "nerf" as const,
-              reason: "주간 수익 감소",
-            },
-          ],
+          persona_impacts: [],
           warnings: [],
+          bundle_max_score: 90,
+          bundle_count: 10,
           diff_from_prev: null,
         },
         {
-          id: "single-job-fix",
+          id: "single-job-local",
           baseScore: 90,
           metrics: { focusSeconds: 0, focusViews: 0 },
           categories: ["balance"] as const,
-          title: "특정 직업 단일 스킬 쿨타임 조정",
-          summary: "단일 직업 스킬 수치 조정",
+          title: "아델 일부 스킬 쿨타임 조정",
+          summary: "단일 직업 스킬 수치 소폭 조정",
           details: [],
           persona_impacts: [
             {
@@ -515,22 +515,67 @@ describe("validateAndNormalizePatch", () => {
             },
           ],
           warnings: [],
+          bundle_max_score: 50,
+          diff_from_prev: null,
+        },
+        {
+          id: "single-job-remaster",
+          baseScore: 92,
+          metrics: { focusSeconds: 0, focusViews: 0 },
+          categories: ["balance"] as const,
+          title: "메카닉 리마스터 및 스킬 구조 전면 개편",
+          summary: "메카닉 전 차수 스킬 리마스터",
+          details: [],
+          persona_impacts: [
+            {
+              group: "job_specific" as const,
+              job: "메카닉",
+              impact: "buff" as const,
+              reason: "리마스터",
+            },
+          ],
+          warnings: [],
+          diff_from_prev: null,
+        },
+        {
+          id: "new-job-tag",
+          baseScore: 94,
+          metrics: { focusSeconds: 0, focusViews: 0 },
+          categories: ["balance"] as const,
+          title: "신규 캐릭터 렌 출시",
+          summary: "신규 캐릭터 스킬 구성 안내",
+          details: [],
+          persona_impacts: [
+            {
+              group: "job_specific" as const,
+              job: "렌",
+              impact: "buff" as const,
+              reason: "신규 직업",
+            },
+          ],
+          warnings: [],
+          balance_analysis: {
+            job: "렌",
+            skill: "전반",
+            theoretical_damage_delta_pct: null,
+            structural_tags: ["신규_직업"],
+            verdict: "신규 직업 추가",
+          },
           diff_from_prev: null,
         },
       ],
     });
 
-    const dropBug = patch.items.find((i) => i.id === "drop-bug")!;
-    expect(dropBug.baseScore).toBeGreaterThanOrEqual(75);
-    expect(dropBug.categories).toContain("bugfix_impact");
+    expect(patch.items.find((i) => i.id === "bundle-minor-bugs")!.baseScore).toBe(12);
+    expect(patch.items.find((i) => i.id === "bundle-boss-crash")!.baseScore).toBe(66);
+    expect(patch.items.find((i) => i.id === "bundle-high-clamped")!.baseScore).toBe(96);
 
-    const eventEnd = patch.items.find((i) => i.id === "event-end")!;
-    expect(eventEnd.baseScore).toBe(50);
+    const localJob = patch.items.find((i) => i.id === "single-job-local")!;
+    expect(localJob.baseScore).toBe(75);
+    expect(localJob.bundle_max_score).toBeUndefined();
+    expect(localJob.bundle_count).toBeUndefined();
 
-    const broadNerf = patch.items.find((i) => i.id === "broad-nerf")!;
-    expect(broadNerf.baseScore).toBeGreaterThanOrEqual(86);
-
-    const singleJob = patch.items.find((i) => i.id === "single-job-fix")!;
-    expect(singleJob.baseScore).toBeLessThanOrEqual(83);
+    expect(patch.items.find((i) => i.id === "single-job-remaster")!.baseScore).toBe(92);
+    expect(patch.items.find((i) => i.id === "new-job-tag")!.baseScore).toBe(94);
   });
 });

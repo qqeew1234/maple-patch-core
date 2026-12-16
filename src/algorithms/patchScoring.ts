@@ -73,7 +73,6 @@ export interface CategoryClassificationRule {
   label: string;
   criteria: string;
   coexistRule: string;
-  scoreRange: string;
 }
 
 export const CATEGORY_CLASSIFICATION_RULES: readonly CategoryClassificationRule[] = [
@@ -83,22 +82,19 @@ export const CATEGORY_CLASSIFICATION_RULES: readonly CategoryClassificationRule[
     criteria: "경매장(옥션)·거래·시세·할인·마일리지 등 인게임 경제 시스템 변경",
     coexistRule:
       "메소 직접 수급·소모 변경 시 meso 동반, 캐시 결제·마일리지 관련 시 cash 동반, 옥션 환불 오류 시 bugfix_impact 동반",
-    scoreRange: "70~95",
   },
   {
     category: "meso",
     label: "메소",
     criteria: "결정석·필드 드롭·유니온 메소박스·메소샵 등 메소 직접 수급·소모·차감 변경",
     coexistRule: "인게임 경제 파급이 있으면 economy 동반",
-    scoreRange: "75~95",
   },
   {
     category: "balance",
     label: "밸런스",
-    criteria: "직업 스킬 퍼뎀·타수·쿨타임·선후딜·구조 개선 등 전투 밸런스 조정",
+    criteria: "직업 리마스터·신규 직업·스킬 퍼뎀·타수·쿨타임·선후딜·구조 개선 등 전투 밸런스 조정",
     coexistRule:
       "밸런스 후속 초기화 스크롤 등 지원 보상은 qol·reward 동반 가능, 단순 밸런스 패치는 bugfix_impact와 혼용 금지",
-    scoreRange: "65~90",
   },
   {
     category: "bugfix_impact",
@@ -106,63 +102,54 @@ export const CATEGORY_CLASSIFICATION_RULES: readonly CategoryClassificationRule[
     criteria: "전투 수치·생존·클라이언트 튕김/프리징·보스 패턴·메소/옥션 환불에 영향 주는 치명적 오류 수정",
     coexistRule:
       "메소·옥션 환불 오류는 economy/meso 동반, 수치·생존 영향 없는 오타·툴팁·이펙트 오류는 archive로 분리",
-    scoreRange: "75~90",
   },
   {
     category: "qol",
     label: "편의성",
     criteria: "UI·동선·시간 단축·프리셋·전투분석·파티 모집 등 플레이 편의 개선",
     coexistRule: "밸런스 연계 지원·보상과 결합된 경우 관련 태그 동반 가능",
-    scoreRange: "50~78",
   },
   {
     category: "reward",
     label: "보상",
     criteria: "솔 에르다·조각·상급 EXP·큐브·성장의 비약 등 1티어 성장 재화 지급",
     coexistRule: "출석·미션 기반 이벤트면 event_routine 동반, PC방 접속 보상이면 pcbang 동반",
-    scoreRange: "55~78",
   },
   {
     category: "cash",
     label: "캐시",
     criteria: "넥슨캐시·캐시샵·마일리지 결제·기능성 캐시 아이템(확성기 등) 변경",
     coexistRule: "유료 패스·확률형 상자는 bm 동반, 외형·치장 상품은 cosmetic 동반",
-    scoreRange: "45~75",
   },
   {
     category: "bm",
     label: "BM",
     criteria: "유료 패스·확률형 상자·누적 결제 천장·마일스톤 등 과금 비즈니스 모델 구조",
     coexistRule: "반드시 cash 동반, 외형·코디 중심 과금 상품이면 cosmetic 동반",
-    scoreRange: "60~78",
   },
   {
     category: "event_routine",
     label: "이벤트",
-    criteria: "출석·사냥 미션·코인샵·미니게임·콜라보 진행 등 기간 한정 이벤트",
+    criteria: "챌린저스 월드·버닝·출석·사냥 미션·코인샵·미니게임·콜라보 진행 등 기간 한정 이벤트",
     coexistRule: "1티어 성장 재화 지급이 핵심이면 reward 동반",
-    scoreRange: "40~72",
   },
   {
     category: "cosmetic",
     label: "코디",
     criteria: "로얄 스타일·헤어/성형·외형 세트·치장·염색·교환 가능 여부 중심 항목",
     coexistRule: "캐시 판매 상품이면 cash 동반, 확률형/누적 천장 구조면 bm 추가 동반",
-    scoreRange: "40~70",
   },
   {
     category: "pcbang",
     label: "PC방",
     criteria: "프리미엄 PC방 접속 시간·누적 보상 전용 항목",
     coexistRule: "1티어 성장 재화 포함 시 reward 동반 가능",
-    scoreRange: "45~65",
   },
   {
     category: "archive",
     label: "기타",
     criteria: "수치·메커니즘 변화 없는 스토리(차원의 도서관), 오디오/엔진, 단순 이펙트·툴팁·경미한 오류 수정 묶음",
     coexistRule: "단독 사용 전용 — 다른 실질 카테고리가 1개라도 있으면 archive를 함께 넣지 않음",
-    scoreRange: "10~34",
   },
 ] as const;
 
@@ -174,147 +161,80 @@ export interface ImportanceTierRule {
 
 export const IMPORTANCE_TIERS: readonly ImportanceTierRule[] = [
   {
-    range: "80~95",
-    label: "최상위 핵심",
+    range: "88~96",
+    label: "S · 패치 헤드라인",
     description:
-      "메소·재화 수급처 축소 및 삭제, 대규모 메소 소모처·거래소 확장, 기존 할인/마일리지 폐지, 신규 상위 보스·신규 6차 코어·장비/강화 시스템 신설 및 사양 변경, 전투 수치·확률·드롭률·생존·프리징·환불에 직결되는 오류 수정, 주요 직업 밸런스 조정",
+      "신규 보스, 단일 직업 리마스터·신규 직업, 6차 HEXA 신규 코어·스펙업/강화 시스템, 만렙 확장·신규 지역, 전 유저 경제 대격변(옥션 통합·결정석·마일리지 폐지 등)",
   },
   {
-    range: "60~79",
-    label: "주요 변화",
+    range: "76~87",
+    label: "A · 시즌·메타 핵심",
     description:
-      "1티어 성장 재화(솔 에르다/조각, 상급 EXP, 큐브), 실전 구조 개선 밸패, 보스·UI 핵심 편의성, 유료 BM·패스 천장 비용",
+      "챌린저스 월드, 하이퍼/HEXA/아이템 버닝, 다수 직업 밸런스 패치, 보스·UI 대형 편의성 개편, 아티팩트·보조무기 전승·직변권 등 핵심 스펙·메타 변화",
   },
   {
-    range: "35~59",
-    label: "일반 업데이트",
-    description: "일반 이벤트 동선·코인샵, 코디·로얄·헤어/성형, PC방 보상, 소규모 기능성 캐시·편의 개선",
+    range: "58~75",
+    label: "B · 주요 변화·BM",
+    description:
+      "단일 직업 국소 밸런스 조정(수치·쿨타임·구조 일부 수정), 유료 패스·확률형 상자·콜라보 BM, 1티어 성장 재화 이벤트, 소규모 경제·드롭 조정, 치명적 전투·보스·튕김 오류 수정",
+  },
+  {
+    range: "38~57",
+    label: "C · 일반 업데이트",
+    description:
+      "일반 이벤트·출석·코인샵, 코디·로얄·헤어/성형, PC방 접속 보상, 일반 오류 수정 묶음",
   },
   {
     range: "10~34",
-    label: "단순 참고",
-    description: "수치·메커니즘 변화 없는 이펙트 수정, 툴팁 정리, 스토리 콘텐츠, 오디오·엔진 안내 (archive 단독)",
+    label: "D · 단순 참고",
+    description:
+      "수치·메커니즘 변화 없는 스토리 콘텐츠, 오디오·엔진, 단순 이펙트·툴팁·오타 수정 (archive 단독)",
   },
 ] as const;
-
-export const BUGFIX_PROMOTION = {
-  minBaseScore: 75,
-  targetCategory: "bugfix_impact" as const,
-  /** 단독 등장만으로도 치명적 오류 승격을 확정하는 고신뢰 키워드 */
-  hardKeywords: [
-    "드롭률",
-    "드랍률",
-    "확률",
-    "잠재능력",
-    "잠재옵션",
-    "에픽빔",
-    "솔 에르다",
-    "조각",
-    "결정석",
-    "클라이언트 종료",
-    "강제 종료",
-    "비정상 종료",
-    "프리징",
-    "오차감",
-    "소실",
-    "데스카운트",
-    "튕김",
-  ] as const,
-  /** 이상 신호(contextualFaultSignals)와 결합될 때 승격하는 전투·재화 도메인 키워드 */
-  contextualDomainKeywords: [
-    "타수",
-    "최종 데미지",
-    "크리티컬 확률",
-    "스킬 해제",
-    "부활",
-    "보스 패턴",
-    "메소",
-    "옥션",
-    "환불",
-    "사망",
-    "무적",
-    "쿨타임",
-    "경험치",
-    "보상",
-  ] as const,
-  /** contextualDomainKeywords와 결합해 치명적 오류임을 판별하는 이상 신호 */
-  contextualFaultSignals: [
-    "미적용",
-    "오류",
-    "누락",
-    "비정상",
-    "초기화",
-    "발동되지 않",
-    "미발동",
-    "감소",
-    "차감",
-    "오작동",
-    "불가",
-  ] as const,
-  /** 프롬프트 안내용 대표 키워드 통합 목록 */
-  keywords: [
-    "드롭률",
-    "드랍률",
-    "확률",
-    "잠재옵션",
-    "에픽빔",
-    "솔 에르다",
-    "조각",
-    "결정석",
-    "타수",
-    "크리티컬 확률",
-    "최종 데미지",
-    "스킬 해제",
-    "부활",
-    "클라이언트 종료",
-    "튕김",
-    "보스 패턴",
-    "메소",
-    "옥션",
-    "환불",
-    "오차감",
-    "비정상 종료",
-    "프리징",
-    "강제 종료",
-    "데스카운트",
-    "사망",
-    "무적",
-    "미적용",
-    "초기화",
-    "소실",
-    "쿨타임",
-  ] as const,
-} as const;
 
 export const SCORE_GUARDRAILS = {
   minScore: 0,
   maxScore: 100,
-  archiveMaxBaseScore: 34,
-  economyNerfMinBaseScore: 78,
-  /** 전 유저 파급 경제·메소 너프 최소 보장 점수 */
-  economyAllUserNerfMinBaseScore: 86,
-  /** 단일 직업 국소 조정/오류 상한 (전 유저 경제·시스템 패치와의 변별력 확보) */
-  singleJobMaxBaseScore: 83,
-  economyNerfKeywords: [
-    "종료",
-    "삭제",
-    "소멸",
-    "축소",
-    "페널티",
-    "제한",
-    "하향",
-    "차감",
-  ] as const,
-  /** 기간 한정 이벤트/판매 종료나 단순 구매 횟수 제한 문구의 경제 너프 오탐 차단 */
-  economyNerfExcludePatterns: [
-    /이벤트\s*기간\s*종료/g,
-    /판매\s*기간\s*종료/g,
-    /구매\s*횟수\s*제한/g,
-    /참여\s*횟수\s*제한/g,
-  ] as const,
+  /** 단일 직업 국소 밸런스 조정 상한 (리마스터·신규 직업 제외) */
+  singleJobLocalBalanceMaxBaseScore: 75,
+  /** 묶음 카드 배수 보정 및 최대 상한 */
+  bundleBaseMultiplier: 1.1,
+  bundleMaxMultiplier: 1.2,
+  bundleStepPerExtraItem: 0.01,
+  bundleMaxScore: 96,
 } as const;
 
+/**
+ * 저점수 묶음 카드가 단순 합산으로 과대평가되지 않도록
+ * `묶음 내 최고 점수(max) × 1.1` (항목 증가 시 최대 1.2배, 최종 상한 96점)로 보정합니다.
+ */
+export function computeBundleBaseScore(maxScore: number, count: number): number {
+  const safeMax = Math.min(
+    SCORE_GUARDRAILS.maxScore,
+    Math.max(
+      SCORE_GUARDRAILS.minScore,
+      Number.isFinite(maxScore) ? maxScore : 0,
+    ),
+  );
+  const safeCount = Number.isFinite(count) ? Math.max(1, Math.floor(count)) : 1;
+  if (safeCount < 2) {
+    return Math.min(SCORE_GUARDRAILS.bundleMaxScore, Math.round(safeMax));
+  }
+  const extraCount = Math.max(0, safeCount - 2);
+  const multiplier = Math.min(
+    SCORE_GUARDRAILS.bundleMaxMultiplier,
+    SCORE_GUARDRAILS.bundleBaseMultiplier +
+      extraCount * SCORE_GUARDRAILS.bundleStepPerExtraItem,
+  );
+  return Math.min(
+    SCORE_GUARDRAILS.bundleMaxScore,
+    Math.round(safeMax * multiplier),
+  );
+}
+
 export const BALANCE_STRUCTURAL_TAG_GUIDE: readonly string[] = [
+  "리마스터",
+  "신규_직업",
   "수치_상향",
   "수치_하향",
   "선후딜_단축",
@@ -336,8 +256,8 @@ export const BALANCE_STRUCTURAL_TAG_GUIDE: readonly string[] = [
 ] as const;
 
 export const EXTRACTION_RULES: readonly string[] = [
-  `[밸런스 이중 판정]: 단발 퍼뎀×타수 이론 총합 변화율(theoretical_damage_delta_pct)과 별개로 시전/생성 시간 단축, 선후딜, 즉발화, 사출기 발동 보전 여부를 structural_tags에 추출하세요(가급적 표준 태그 사용: ${BALANCE_STRUCTURAL_TAG_GUIDE.join(", ")}).`,
-  `[오류 수정 필터]: 오류 수정 섹션에 '${BUGFIX_PROMOTION.keywords.join(", ")}'이 포함되면 categories에 "${BUGFIX_PROMOTION.targetCategory}"를 포함시키고 baseScore를 ${BUGFIX_PROMOTION.minBaseScore} 이상으로 부여하세요. 단, 일반 스킬 밸런스 조정은 "balance"로만 분류하고 "bugfix_impact"와 혼용하지 마세요.`,
+  `[밸런스 이중 판정 및 리마스터 구분]: 단발 퍼뎀×타수 이론 총합 변화율(theoretical_damage_delta_pct)과 별개로 시전/생성 시간 단축, 선후딜, 즉발화, 사출기 발동 보전 여부를 structural_tags에 추출하세요(가급적 표준 태그 사용: ${BALANCE_STRUCTURAL_TAG_GUIDE.join(", ")}). 단일 직업이라도 리마스터·신규 직업은 S티어(88~96점)로 채점하고 structural_tags에 "리마스터" 또는 "신규_직업"을 포함하세요. 반면 단일 직업 국소 수치·쿨타임·구조 일부 조정은 B티어(최대 ${SCORE_GUARDRAILS.singleJobLocalBalanceMaxBaseScore}점)로 채점하세요.`,
+  `[묶음 카드 채점 (bundle_max_score / bundle_count)]: 여러 자잘한 오류 수정·일반 편의성·참고 항목을 하나의 묶음 카드로 합칠 때는 개별 점수를 합산하지 마세요. 묶음 내 가장 중요한 단일 항목의 S~D 티어 점수를 bundle_max_score(0~100), 묶인 항목 개수를 bundle_count(2 이상 정수)에 기입하고, baseScore는 bundle_max_score × 1.1(최대 1.2배, 상한 ${SCORE_GUARDRAILS.bundleMaxScore}점) 기준으로 산정하세요. 단일 주제 카드는 bundle_max_score와 bundle_count를 모두 null로 두세요. 또한 일반 스킬 밸런스 조정은 "balance"로만 분류하고 "bugfix_impact"와 혼용하지 마세요.`,
   `[제약 조건 분리]: 괄호·각주의 '메포 불가, 마일리지 불가, 교환 불가, 카르마, 기간제, 염색 불가, 추경 미적용, 당일 완료 버튼 클릭 필수' 등을 warnings[]에 분리하세요. 공지의 '넥슨캐시로만 구매 가능'은 '메포 불가'로, '마일리지 사용 불가'는 '마일리지 불가'로, '창고/월드 내 이동 불가'는 '교환 불가'로 표준화해 카드 1줄 요약(line-clamp-1)에서 잘리지 않도록 각 항목을 15자 이내 명사형 제약 키워드로 작성하고, 가장 치명적인 제약을 맨 앞(0번 인덱스)에 배치하세요.`,
   `[BM 총비용 산출 & subtitle 상호배타]: 고정가 유료 패스(max_milestone_count: 1 포함)와 확률형 상자(최대 누적 천장 횟수 기준) 모두 bm_cost_breakdown에 단가·최대 횟수·총액(unit_price × max_milestone_count = max_milestone_total)을 기재하세요. 단가가 서로 다른 상품(예: 코디 컬렉션 vs 굿즈 컬렉션)은 반드시 별도 카드로 분리하고, 본품+애드온 연계 BM(예: 직업 변경권 + 체인지 스크롤, 제네시스 패스 / PLUS)은 details 0번 불릿에 합산 최대 총비용을 병기하세요. bm_cost_breakdown을 기재한 항목은 subtitle을 반드시 null로 두고, bm_cost_breakdown을 채울 수 없는 단순 캐시 가격 안내만 subtitle에 1줄 개조식 태그(예: '1,500캐시 · 메포 불가 · 1회 교환', 서술형 종결어미 금지)로 작성하세요.`,
   `[코디 메타 추출]: categories에 "cosmetic"이 포함되는 항목(코디 컬렉션, 로얄 스타일, 헤어/성형, 콜라보 치장 등)은 cosmetic_meta(dyeable, tradable, shared_scope, image_urls: 원문 URL이 없으면 [])를 필수 작성하세요.`,

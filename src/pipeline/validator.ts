@@ -1,8 +1,8 @@
 import {
-  BUGFIX_PROMOTION,
   CATEGORY_ALIASES,
   CATEGORY_PRIORITY_ORDER,
   SCORE_GUARDRAILS,
+  computeBundleBaseScore,
   sortPatchItemsByBaseScore,
 } from "../algorithms/patchScoring";
 import {
@@ -18,8 +18,6 @@ import {
   type PatchSummary,
   type RevisionKind,
 } from "@/lib/schema";
-
-export const BUGFIX_PROMOTION_KEYWORDS = BUGFIX_PROMOTION.keywords;
 
 export interface ValidationResult {
   patch: PatchSummary;
@@ -430,6 +428,32 @@ function preNormalizeRawPatch(raw: unknown, notes: string[]): unknown {
         }
       }
 
+      // bundle_max_score / bundle_count 정규화 (둘 다 유효할 때만 유지)
+      const rawBundleMax =
+        typeof item.bundle_max_score === "string"
+          ? Number(item.bundle_max_score.trim())
+          : item.bundle_max_score;
+      const rawBundleCount =
+        typeof item.bundle_count === "string"
+          ? Number(item.bundle_count.trim())
+          : item.bundle_count;
+      if (
+        typeof rawBundleMax === "number" &&
+        Number.isFinite(rawBundleMax) &&
+        typeof rawBundleCount === "number" &&
+        Number.isFinite(rawBundleCount) &&
+        Math.floor(rawBundleCount) >= 2
+      ) {
+        item.bundle_max_score = Math.min(
+          SCORE_GUARDRAILS.maxScore,
+          Math.max(SCORE_GUARDRAILS.minScore, Math.round(rawBundleMax)),
+        );
+        item.bundle_count = Math.min(200, Math.floor(rawBundleCount));
+      } else {
+        delete item.bundle_max_score;
+        delete item.bundle_count;
+      }
+
       // details / warnings 누락·단일 문자열 보정
       if (!Array.isArray(item.details)) {
         item.details = coerceStringArray(item.details);
@@ -613,61 +637,15 @@ function preNormalizeRawPatch(raw: unknown, notes: string[]): unknown {
   return root;
 }
 
-const BUGFIX_CONTEXT_RE = /오류|버그|비정상|프리징|튕김|현상\s*(?:수정|해결)/;
-const STRICT_BUGFIX_RE = /오류|버그|비정상|프리징|튕김/;
+const MAJOR_JOB_OVERHAUL_RE = /리마스터|신규\s*직업|직업\s*신설/;
 
-function itemHaystack(item: PatchItem): string {
-  return `${item.title} ${item.summary} ${item.details.join(" ")}`;
-}
-
-function isBugfixCandidate(item: PatchItem): boolean {
-  if (item.categories.includes("bugfix_impact")) {
-    return true;
-  }
-  const haystack = itemHaystack(item);
-  // 일반 스킬 밸런스 패치("스킬 수정" + "타수/최종 데미지")가 bugfix_impact로 오탐 승격되지 않도록 차단
-  if (item.categories.includes("balance")) {
-    return STRICT_BUGFIX_RE.test(haystack);
-  }
-  return BUGFIX_CONTEXT_RE.test(haystack);
-}
-
-function hasBugfixImpactKeyword(item: PatchItem): boolean {
-  const haystack = itemHaystack(item);
-  if (BUGFIX_PROMOTION.hardKeywords.some((kw) => haystack.includes(kw))) {
-    return true;
-  }
-  const hasDomain = BUGFIX_PROMOTION.contextualDomainKeywords.some((kw) =>
-    haystack.includes(kw),
-  );
-  const hasFault = BUGFIX_PROMOTION.contextualFaultSignals.some((sig) =>
-    haystack.includes(sig),
-  );
-  return hasDomain && hasFault;
-}
-
-function hasEconomyNerfKeyword(item: PatchItem): boolean {
-  let haystack = itemHaystack(item);
-  for (const excludeRe of SCORE_GUARDRAILS.economyNerfExcludePatterns) {
-    haystack = haystack.replace(excludeRe, " ");
-  }
-  return SCORE_GUARDRAILS.economyNerfKeywords.some((kw) =>
-    haystack.includes(kw),
-  );
-}
-
-const BROAD_USER_PERSONA_GROUPS = new Set([
-  "all",
-  "single_world",
-  "multi_world_boss",
-  "mid_spec",
-  "high_spec",
-]);
-
-function isBroadUserImpact(item: PatchItem): boolean {
-  return (
-    item.persona_impacts.length >= 2 ||
-    item.persona_impacts.some((p) => BROAD_USER_PERSONA_GROUPS.has(p.group))
+function isMajorJobOverhaul(item: PatchItem): boolean {
+  const head = `${item.title} ${item.summary}`;
+  if (MAJOR_JOB_OVERHAUL_RE.test(head)) return true;
+  return Boolean(
+    item.balance_analysis?.structural_tags.some(
+      (tag) => tag === "리마스터" || tag === "신규_직업",
+    ),
   );
 }
 
@@ -844,61 +822,35 @@ export function validateAndNormalizePatch(raw: unknown): ValidationResult {
       }
     }
 
-    // 치명적 오류 수정 기본점수 승격 (밸런스 패치 오탐 방지 포함)
+    // 1) 묶음 카드 보정: max(개별 점수) × 1.1 (최대 1.2배, 상한 96점)
     if (
-      next.baseScore < BUGFIX_PROMOTION.minBaseScore &&
-      isBugfixCandidate(next) &&
-      hasBugfixImpactKeyword(next)
+      next.bundle_max_score !== undefined &&
+      next.bundle_count !== undefined &&
+      next.bundle_count >= 2
     ) {
-      notes.push(
-        `[오류수정 기본점수 보정] ${next.id}: baseScore ${next.baseScore} → ${BUGFIX_PROMOTION.minBaseScore}`,
+      const expectedBundleScore = computeBundleBaseScore(
+        next.bundle_max_score,
+        next.bundle_count,
       );
-      next.baseScore = BUGFIX_PROMOTION.minBaseScore;
-      next.categories = normalizeCategories([
-        BUGFIX_PROMOTION.targetCategory,
-        ...next.categories.filter((c) => c !== "archive"),
-      ]);
-    }
-
-    // archive 단독 항목 상한 가드레일 (<= 34)
-    if (
-      next.categories.length === 1 &&
-      next.categories[0] === "archive" &&
-      next.baseScore > SCORE_GUARDRAILS.archiveMaxBaseScore
-    ) {
-      notes.push(
-        `[기타 상한 점수 보정] ${next.id}: baseScore ${next.baseScore} → ${SCORE_GUARDRAILS.archiveMaxBaseScore}`,
-      );
-      next.baseScore = SCORE_GUARDRAILS.archiveMaxBaseScore;
-    }
-
-    // 경제·메소 축소/종료 핵심 항목 하한 가드레일 (일반 >= 78, 전 유저 파급 >= 86)
-    if (
-      (next.categories.includes("economy") || next.categories.includes("meso")) &&
-      hasEconomyNerfKeyword(next)
-    ) {
-      const floor = isBroadUserImpact(next)
-        ? SCORE_GUARDRAILS.economyAllUserNerfMinBaseScore
-        : SCORE_GUARDRAILS.economyNerfMinBaseScore;
-      if (next.baseScore < floor) {
+      if (next.baseScore !== expectedBundleScore) {
         notes.push(
-          `[경제 하향 기본점수 보정] ${next.id}: baseScore ${next.baseScore} → ${floor}`,
+          `[묶음 카드 점수 보정] ${next.id}: baseScore ${next.baseScore} → ${expectedBundleScore} (max=${next.bundle_max_score}, count=${next.bundle_count})`,
         );
-        next.baseScore = floor;
+        next.baseScore = expectedBundleScore;
       }
     }
 
-    // 단일 직업 국소 조정/오류는 전 유저 경제·시스템 패치보다 하단에 위치하도록 상한 83 적용
+    // 2) 단일 직업 국소 밸런스 조정 상한 (<= 75, 리마스터·신규 직업 제외)
     if (
       isSingleJobOnlyImpact(next) &&
-      !next.categories.includes("economy") &&
-      !next.categories.includes("meso") &&
-      next.baseScore > SCORE_GUARDRAILS.singleJobMaxBaseScore
+      next.categories.includes("balance") &&
+      !isMajorJobOverhaul(next) &&
+      next.baseScore > SCORE_GUARDRAILS.singleJobLocalBalanceMaxBaseScore
     ) {
       notes.push(
-        `[단일 직업 상한 점수 보정] ${next.id}: baseScore ${next.baseScore} → ${SCORE_GUARDRAILS.singleJobMaxBaseScore}`,
+        `[단일 직업 국소 밸런스 상한 보정] ${next.id}: baseScore ${next.baseScore} → ${SCORE_GUARDRAILS.singleJobLocalBalanceMaxBaseScore}`,
       );
-      next.baseScore = SCORE_GUARDRAILS.singleJobMaxBaseScore;
+      next.baseScore = SCORE_GUARDRAILS.singleJobLocalBalanceMaxBaseScore;
     }
 
     return next;

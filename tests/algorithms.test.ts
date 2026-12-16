@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   BALANCE_STRUCTURAL_TAG_GUIDE,
-  BUGFIX_PROMOTION,
   CATEGORY_CLASSIFICATION_RULES,
   CATEGORY_PRIORITY_ORDER,
   IMPORTANCE_TIERS,
   SCORE_GUARDRAILS,
+  computeBundleBaseScore,
   sortPatchItemsByBaseScore,
 } from "@/algorithms/patchScoring";
 import { VIEWERSHIP_CONFIG } from "@/algorithms/viewership";
@@ -48,29 +48,38 @@ describe("Algorithm single-source-of-truth configs", () => {
     expect(SYSTEM_PROMPT).toContain("다중 태그");
     for (const tier of IMPORTANCE_TIERS) {
       expect(SYSTEM_PROMPT).toContain(tier.range);
+      expect(SYSTEM_PROMPT).toContain(tier.label);
     }
-    expect(SYSTEM_PROMPT).toContain(String(BUGFIX_PROMOTION.minBaseScore));
-    for (const kw of BUGFIX_PROMOTION.keywords) {
-      expect(SYSTEM_PROMPT).toContain(kw);
-    }
+    expect(SYSTEM_PROMPT).toContain("bundle_max_score");
+    expect(SYSTEM_PROMPT).toContain("bundle_count");
     for (const tag of BALANCE_STRUCTURAL_TAG_GUIDE) {
       expect(SYSTEM_PROMPT).toContain(tag);
     }
   });
 
-  it("aligns CATEGORY_PRIORITY_ORDER 1:1 with site CATEGORY_FILTER_ORDER and has gapless score tiers", () => {
+  it("aligns CATEGORY_PRIORITY_ORDER 1:1 with site CATEGORY_FILTER_ORDER and defines S~D tiers", () => {
     const uiCategories = CATEGORY_FILTER_ORDER.filter((c) => c.id !== "all").map(
       (c) => c.id,
     );
     expect(CATEGORY_PRIORITY_ORDER).toEqual(uiCategories);
     expect(IMPORTANCE_TIERS.map((t) => t.range)).toEqual([
-      "80~95",
-      "60~79",
-      "35~59",
+      "88~96",
+      "76~87",
+      "58~75",
+      "38~57",
       "10~34",
     ]);
-    expect(SCORE_GUARDRAILS.archiveMaxBaseScore).toBe(34);
-    expect(SCORE_GUARDRAILS.economyNerfMinBaseScore).toBeGreaterThanOrEqual(75);
+    expect(SCORE_GUARDRAILS.singleJobLocalBalanceMaxBaseScore).toBe(75);
+    expect(SCORE_GUARDRAILS.bundleMaxScore).toBe(96);
+  });
+
+  it("computes bundle card scores via max × multiplier (1.1x~1.2x) clamped at 96", () => {
+    expect(computeBundleBaseScore(10, 2)).toBe(11);
+    expect(computeBundleBaseScore(10, 30)).toBe(12);
+    expect(computeBundleBaseScore(60, 2)).toBe(66);
+    expect(computeBundleBaseScore(60, 15)).toBe(72);
+    expect(computeBundleBaseScore(90, 10)).toBe(96);
+    expect(computeBundleBaseScore(120, 5)).toBe(96);
   });
 
   it("sorts patch items strictly by baseScore without mutating input", () => {

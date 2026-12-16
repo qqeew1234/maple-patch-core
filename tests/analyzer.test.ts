@@ -60,6 +60,8 @@ function makeValidOpenRouterPatchJson() {
         balance_analysis: null,
         bm_cost_breakdown: null,
         cosmetic_meta: null,
+        bundle_max_score: null,
+        bundle_count: null,
         changeType: null,
         diff_from_prev: null,
       },

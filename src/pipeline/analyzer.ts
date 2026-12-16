@@ -552,6 +552,8 @@ function stripNullOptionalFields(raw: unknown): unknown {
         "balance_analysis",
         "bm_cost_breakdown",
         "cosmetic_meta",
+        "bundle_max_score",
+        "bundle_count",
         "changeType",
       ] as const;
 

@@ -97,6 +97,8 @@ export const PatchItemSchema = z.object({
   balance_analysis: BalanceAnalysisSchema.optional(),
   bm_cost_breakdown: BmCostBreakdownSchema.optional(),
   cosmetic_meta: CosmeticMetaSchema.optional(),
+  bundle_max_score: z.number().min(0).max(100).optional(),
+  bundle_count: z.number().int().min(2).max(200).optional(),
   changeType: RevisionKindSchema.optional(),
   diff_from_prev: z.string().nullable(),
 });
