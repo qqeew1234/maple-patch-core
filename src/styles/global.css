@@ -115,35 +115,14 @@
   }
 }
 
-/* One-shot low-resolution procedural background plus a fine grain overlay. */
+/* Static per-load radial tint, behind the isolated page content. */
 .sky-backdrop {
   position: fixed;
   inset: 0;
   z-index: -1;
-  overflow: hidden;
   pointer-events: none;
-  background: transparent;
-}
-
-.sky-canvas {
-  position: absolute;
-  inset: -10%;
-  display: block;
-  width: 120%;
-  height: 120%;
-  filter: blur(64px);
-  transform: scale(1.15);
-  transform-origin: center;
-  image-rendering: auto;
-}
-
-.sky-grain {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0.03;
-  mix-blend-mode: overlay;
+  background-color: transparent;
+  background-image: none;
 }
 
 .ui-ink {
