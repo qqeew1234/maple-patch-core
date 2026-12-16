@@ -115,42 +115,67 @@
   }
 }
 
-/* Static per-load radial tint, behind the isolated page content. */
+/* Moon Ash — slate arc over warm ash cream, behind the isolated page content. */
 .sky-backdrop {
   position: fixed;
-  inset: 0;
+  inset: -12%;
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
-  background-color: transparent;
-  background-image: none;
-}
-
-.sky-gradient {
-  position: absolute;
-  display: block;
-  pointer-events: none;
   background-repeat: no-repeat;
+  background-image:
+    radial-gradient(
+      ellipse 120vw 90vh at 102% -10%,
+      rgba(57, 63, 86, 0.72) 0%,
+      rgba(115, 120, 146, 0.48) 34%,
+      rgba(173, 169, 181, 0.22) 52%,
+      transparent 68%
+    ),
+    radial-gradient(
+      ellipse 105vw 80vh at -10% 108%,
+      rgba(248, 234, 219, 0.95) 0%,
+      rgba(220, 205, 195, 0.6) 42%,
+      transparent 68%
+    ),
+    radial-gradient(
+      ellipse 90vw 70vh at 68% 108%,
+      rgba(173, 169, 181, 0.28) 0%,
+      transparent 62%
+    );
   will-change: transform;
-  animation: ambient-gradient-wander var(--wander-duration, 32s) ease-in-out infinite;
+  animation: ambient-ash-drift var(--ash-duration, 44s) ease-in-out infinite;
 }
 
-@keyframes ambient-gradient-wander {
+:root.dark .sky-backdrop {
+  background-image:
+    radial-gradient(
+      ellipse 120vw 90vh at 102% -10%,
+      rgba(57, 63, 86, 0.95) 0%,
+      rgba(115, 120, 146, 0.58) 34%,
+      rgba(173, 169, 181, 0.26) 52%,
+      transparent 68%
+    ),
+    radial-gradient(
+      ellipse 105vw 80vh at -10% 108%,
+      rgba(220, 205, 195, 0.2) 0%,
+      rgba(220, 205, 195, 0.08) 42%,
+      transparent 68%
+    ),
+    radial-gradient(
+      ellipse 90vw 70vh at 68% 108%,
+      rgba(115, 120, 146, 0.18) 0%,
+      transparent 62%
+    );
+}
+
+@keyframes ambient-ash-drift {
   0%,
   100% {
     transform: translate3d(0, 0, 0) scale(1);
   }
-  25% {
-    transform: translate3d(var(--wander-x), var(--wander-y-neg), 0)
-      scale(var(--wander-scale-a));
-  }
   50% {
-    transform: translate3d(var(--wander-x-neg), var(--wander-y), 0)
-      scale(var(--wander-scale-b));
-  }
-  75% {
-    transform: translate3d(var(--wander-x-half), var(--wander-y-half), 0)
-      scale(1.02);
+    transform: translate3d(var(--ash-drift-x, 80px), var(--ash-drift-y, -60px), 0)
+      scale(var(--ash-scale, 1.04));
   }
 }
 
@@ -950,8 +975,8 @@ body::-webkit-scrollbar,
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
   }
-  .sky-gradient {
-    animation-duration: 55s !important;
+  .sky-backdrop {
+    animation-duration: 80s !important;
     animation-iteration-count: infinite !important;
   }
 }
