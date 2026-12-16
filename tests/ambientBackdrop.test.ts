@@ -10,26 +10,28 @@ function createSeededRandom(seed: number): () => number {
 }
 
 describe("ambient backdrop radial gradients", () => {
-  it("creates three or four low-opacity gradients with varied positions and sizes", () => {
+  it("creates four low-opacity gradients with coverage across all quadrants", () => {
     const layers = createAmbientGradientLayers(createSeededRandom(42));
     const sameLayers = createAmbientGradientLayers(createSeededRandom(42));
 
     expect(layers).toEqual(sameLayers);
-    expect(layers.length).toBeGreaterThanOrEqual(3);
-    expect(layers.length).toBeLessThanOrEqual(4);
+    expect(layers).toHaveLength(4);
+    expect(layers[0].x).toBeLessThan(40);
+    expect(layers[1].x).toBeGreaterThan(60);
+    expect(layers[2].y).toBeGreaterThan(60);
+    expect(layers[3].y).toBeGreaterThan(60);
 
     for (const layer of layers) {
-      expect(layer.x).toBeGreaterThanOrEqual(-15);
-      expect(layer.x).toBeLessThanOrEqual(115);
-      expect(layer.y).toBeGreaterThanOrEqual(-15);
-      expect(layer.y).toBeLessThanOrEqual(115);
-      expect(layer.width).toBeGreaterThanOrEqual(28);
-      expect(layer.width).toBeLessThanOrEqual(72);
-      expect(layer.height).toBeGreaterThanOrEqual(22);
-      expect(layer.height).toBeLessThanOrEqual(56);
-      expect(layer.alpha).toBeGreaterThanOrEqual(0.03);
-      expect(layer.alpha).toBeLessThanOrEqual(0.06);
-      expect(layer.stop).toBeGreaterThanOrEqual(55);
+      expect(layer.x).toBeGreaterThanOrEqual(12);
+      expect(layer.x).toBeLessThanOrEqual(92);
+      expect(layer.y).toBeGreaterThanOrEqual(12);
+      expect(layer.y).toBeLessThanOrEqual(90);
+      expect(layer.width).toBeGreaterThanOrEqual(64);
+      expect(layer.width).toBeLessThanOrEqual(80);
+      expect(layer.height).toBeGreaterThanOrEqual(44);
+      expect(layer.height).toBeLessThanOrEqual(60);
+      expect(layer.alpha).toBe(0.06);
+      expect(layer.stop).toBeGreaterThanOrEqual(62);
       expect(layer.stop).toBeLessThanOrEqual(65);
     }
   });
