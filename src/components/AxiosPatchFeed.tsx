@@ -648,12 +648,12 @@ export function AxiosPatchFeed({
           Otherwise: full-width Patch Overview + story grid; the mobile
           deck modal below remains the detail surface under `lg`. */}
       {isDesktopDetailOpen && currentSlide ? (
-        <div className="modal-shell flex min-h-0 flex-1 overflow-hidden rounded-2xl">
+        <div className="flex min-h-0 flex-1 gap-3 overflow-hidden">
           <aside
             aria-label="패치 항목 목록"
-            className="modal-scroll-hidden w-[330px] shrink-0 overflow-y-auto overscroll-contain border-r border-[var(--line-inner)] bg-[var(--bg-inset)] [scroll-behavior:auto]"
+            className="modal-scroll-hidden w-[330px] shrink-0 overflow-y-auto overscroll-contain rounded-2xl border border-[var(--line)] bg-[var(--bg-inset)] [scroll-behavior:auto]"
           >
-            <div className="space-y-2 p-2.5 pb-6">
+            <div className="space-y-2 p-2.5 pb-4">
               {slides.map((slide, idx) => {
                 if (slide.type === "overview") {
                   return (
@@ -663,17 +663,19 @@ export function AxiosPatchFeed({
                       ref={(el) => registerSlimElement("__overview__", el)}
                       aria-current={overviewOpen || undefined}
                       onClick={() => goToSlide(idx)}
-                      className={`group w-full cursor-pointer rounded-xl px-4 py-3 text-left transition-colors ${
+                      className={`group flex h-[124px] w-full cursor-pointer flex-col overflow-hidden rounded-[10px] px-3.5 py-3 text-left transition-colors ${
                         overviewOpen
                           ? "bg-[var(--pill-hover)] ring-1 ring-inset ring-[var(--accent)]/60"
                           : "bg-[var(--bg-surface)]/45 ring-1 ring-inset ring-[var(--line-inner)] hover:bg-[var(--pill-bg)] hover:ring-[var(--line)]"
                       }`}
                     >
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs font-semibold tracking-[-0.01em] text-[var(--accent)]">
-                        패치 전체 요약
-                      </span>
+                      <div className="flex h-5 shrink-0 items-center">
+                        <span className="inline-flex shrink-0 whitespace-nowrap items-center px-2.5 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs font-semibold tracking-[-0.01em] text-[var(--accent)]">
+                          패치 전체 요약
+                        </span>
+                      </div>
                       <span
-                        className={`mt-2 block line-clamp-2 text-[1rem] font-bold leading-[1.4] tracking-[-0.02em] ko-heading ${
+                        className={`mt-1.5 block h-[44px] shrink-0 line-clamp-2 text-[0.9375rem] font-bold leading-[1.45] tracking-[-0.02em] ko-heading ${
                           overviewOpen
                             ? "ui-ink"
                             : "ui-ink-sub group-hover:ui-ink"
@@ -681,7 +683,7 @@ export function AxiosPatchFeed({
                       >
                         {patch.title}
                       </span>
-                      <span className="mt-1.5 block text-xs tabular-nums ui-ink-muted">
+                      <span className="mt-auto flex h-5 shrink-0 items-center truncate text-xs tabular-nums ui-ink-muted">
                         v{patch.version} · 항목 {sortedAll.length}개
                       </span>
                     </button>
@@ -711,7 +713,7 @@ export function AxiosPatchFeed({
           </aside>
 
           <section
-            className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+            className="modal-shell flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-[var(--line)]"
             aria-labelledby={currentSlide.labelledBy}
           >
             <div className="modal-dock-top flex shrink-0 items-start justify-between gap-3 px-5 sm:px-8 pt-5 pb-4 sm:pt-6 sm:pb-5">
