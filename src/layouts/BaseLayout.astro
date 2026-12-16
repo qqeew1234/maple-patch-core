@@ -139,68 +139,10 @@ const websiteJsonLdJson = websiteJsonLd
       본문 바로가기
     </a>
 
-    <!-- 저불투명도 SVG 물결 리본 배경 -->
+    <!-- Silver Noir — low-contrast diagonal light sweeps -->
     <div id="ambient-backdrop" class="sky-backdrop" aria-hidden="true">
-      <svg class="ash-ribbon" viewBox="0 0 1600 600" preserveAspectRatio="none">
-        <defs>
-          <linearGradient id="ash-ribbon-teal" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stop-color="#287d79" stop-opacity="0" />
-            <stop offset="32%" stop-color="#287d79" stop-opacity="0.07" />
-            <stop offset="53%" stop-color="#3eaaa2" stop-opacity="0.11" />
-            <stop offset="76%" stop-color="#287d79" stop-opacity="0.06" />
-            <stop offset="100%" stop-color="#287d79" stop-opacity="0" />
-          </linearGradient>
-        </defs>
-        <path
-          fill="url(#ash-ribbon-teal)"
-          d="M-80 270 C190 170 360 230 610 320 S980 470 1210 330 S1500 190 1680 275 L1680 365 C1450 285 1300 395 1200 420 S900 555 610 405 S180 270 -80 375 Z"
-        />
-      </svg>
-      <svg class="ash-ribbon" viewBox="0 0 1600 600" preserveAspectRatio="none">
-        <defs>
-          <linearGradient id="ash-ribbon-indigo" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stop-color="#596b96" stop-opacity="0" />
-            <stop offset="27%" stop-color="#596b96" stop-opacity="0.08" />
-            <stop offset="48%" stop-color="#8290b5" stop-opacity="0.12" />
-            <stop offset="72%" stop-color="#596b96" stop-opacity="0.07" />
-            <stop offset="100%" stop-color="#596b96" stop-opacity="0" />
-          </linearGradient>
-        </defs>
-        <path
-          fill="url(#ash-ribbon-indigo)"
-          d="M-90 355 C180 430 370 340 590 275 S980 150 1200 300 S1480 450 1690 325 L1690 415 C1480 525 1300 405 1190 375 S880 240 590 360 S170 500 -90 445 Z"
-        />
-      </svg>
-      <svg class="ash-ribbon" viewBox="0 0 1600 600" preserveAspectRatio="none">
-        <defs>
-          <linearGradient id="ash-ribbon-violet" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stop-color="#62477f" stop-opacity="0" />
-            <stop offset="30%" stop-color="#62477f" stop-opacity="0.07" />
-            <stop offset="54%" stop-color="#8a6aa4" stop-opacity="0.1" />
-            <stop offset="78%" stop-color="#62477f" stop-opacity="0.06" />
-            <stop offset="100%" stop-color="#62477f" stop-opacity="0" />
-          </linearGradient>
-        </defs>
-        <path
-          fill="url(#ash-ribbon-violet)"
-          d="M-80 235 C170 300 350 440 590 355 S960 125 1200 255 S1480 420 1680 300 L1680 390 C1460 495 1300 360 1190 335 S870 240 590 445 S180 390 -80 325 Z"
-        />
-      </svg>
-      <svg class="ash-ribbon" viewBox="0 0 1600 600" preserveAspectRatio="none">
-        <defs>
-          <linearGradient id="ash-ribbon-slate" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stop-color="#456f84" stop-opacity="0" />
-            <stop offset="28%" stop-color="#456f84" stop-opacity="0.07" />
-            <stop offset="52%" stop-color="#6e91a3" stop-opacity="0.13" />
-            <stop offset="74%" stop-color="#456f84" stop-opacity="0.06" />
-            <stop offset="100%" stop-color="#456f84" stop-opacity="0" />
-          </linearGradient>
-        </defs>
-        <path
-          fill="url(#ash-ribbon-slate)"
-          d="M-100 390 C170 275 390 185 610 285 S940 490 1200 370 S1480 195 1700 255 L1700 345 C1470 305 1300 460 1190 445 S880 385 610 375 S170 365 -100 470 Z"
-        />
-      </svg>
+      <div class="silver-sweep silver-sweep--main"></div>
+      <div class="silver-sweep silver-sweep--afterglow"></div>
     </div>
 
     <div class="relative z-[1] min-h-screen w-full flex flex-col justify-between">

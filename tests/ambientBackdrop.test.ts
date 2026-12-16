@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createAmbientRibbonMotions } from "@/scripts/ambientBackdrop";
+import { createSilverSweepMotions } from "@/scripts/ambientBackdrop";
 
 function createSeededRandom(seed: number): () => number {
   let value = seed;
@@ -9,39 +9,38 @@ function createSeededRandom(seed: number): () => number {
   };
 }
 
-describe("diagonal ambient SVG ribbons", () => {
-  it("creates four independently timed ribbons on a diagonal path", () => {
-    const motions = createAmbientRibbonMotions(createSeededRandom(42));
-    const sameMotions = createAmbientRibbonMotions(createSeededRandom(42));
+describe("Silver Noir light sweeps", () => {
+  it("creates independently phased primary and afterglow sweeps", () => {
+    const sweeps = createSilverSweepMotions(createSeededRandom(42));
+    const sameSweeps = createSilverSweepMotions(createSeededRandom(42));
 
-    expect(motions).toEqual(sameMotions);
-    expect(motions).toHaveLength(4);
+    expect(sweeps).toEqual(sameSweeps);
+    expect(sweeps).toHaveLength(2);
 
-    for (const motion of motions) {
-      expect(motion.left).toBeGreaterThanOrEqual(-36);
-      expect(motion.left).toBeLessThanOrEqual(-18);
-      expect(motion.top).toBeGreaterThanOrEqual(-8);
-      expect(motion.top).toBeLessThanOrEqual(24);
-      expect(motion.angle).toBeGreaterThanOrEqual(-35);
-      expect(motion.angle).toBeLessThanOrEqual(-25);
-      expect(motion.startX).toBeLessThanOrEqual(-52);
-      expect(motion.startX).toBeGreaterThanOrEqual(-82);
-      expect(motion.startY).toBeGreaterThanOrEqual(48);
-      expect(motion.startY).toBeLessThanOrEqual(78);
-      expect(motion.endX).toBeGreaterThanOrEqual(52);
-      expect(motion.endX).toBeLessThanOrEqual(82);
-      expect(motion.endY).toBeLessThanOrEqual(-48);
-      expect(motion.endY).toBeGreaterThanOrEqual(-78);
-      expect(motion.duration).toBeGreaterThanOrEqual(26);
-      expect(motion.duration).toBeLessThanOrEqual(50);
-      expect(motion.delay).toBeLessThanOrEqual(0);
-      expect(motion.delay).toBeGreaterThanOrEqual(-motion.duration);
+    for (const sweep of sweeps) {
+      expect(sweep.angle).toBeGreaterThanOrEqual(-43);
+      expect(sweep.angle).toBeLessThanOrEqual(-34);
+      expect(sweep.startX).toBeLessThanOrEqual(-58);
+      expect(sweep.startX).toBeGreaterThanOrEqual(-82);
+      expect(sweep.startY).toBeGreaterThanOrEqual(46);
+      expect(sweep.startY).toBeLessThanOrEqual(68);
+      expect(sweep.endX).toBeGreaterThanOrEqual(58);
+      expect(sweep.endX).toBeLessThanOrEqual(82);
+      expect(sweep.endY).toBeLessThanOrEqual(-46);
+      expect(sweep.endY).toBeGreaterThanOrEqual(-68);
+      expect(sweep.delay).toBeLessThanOrEqual(-4);
+      expect(sweep.delay).toBeGreaterThanOrEqual(-sweep.duration);
     }
+
+    expect(sweeps[0].duration).toBeGreaterThanOrEqual(22);
+    expect(sweeps[0].duration).toBeLessThanOrEqual(27);
+    expect(sweeps[1].duration).toBeGreaterThanOrEqual(34);
+    expect(sweeps[1].duration).toBeLessThanOrEqual(41);
   });
 
-  it("randomizes each page-load pattern", () => {
-    expect(createAmbientRibbonMotions(createSeededRandom(42))).not.toEqual(
-      createAmbientRibbonMotions(createSeededRandom(43)),
+  it("randomizes the initial angles and phase on each page load", () => {
+    expect(createSilverSweepMotions(createSeededRandom(42))).not.toEqual(
+      createSilverSweepMotions(createSeededRandom(43)),
     );
   });
 });

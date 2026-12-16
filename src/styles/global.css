@@ -115,7 +115,7 @@
   }
 }
 
-/* Deep base with narrow, softly blurred SVG ribbons behind the page content. */
+/* Silver Noir sweeps: silver light on the original obsidian base. */
 .sky-backdrop {
   position: fixed;
   inset: 0;
@@ -124,48 +124,78 @@
   pointer-events: none;
 }
 
-.ash-ribbon {
+.silver-sweep {
   position: absolute;
-  display: block;
-  width: 160vw;
-  height: 100vh;
-  pointer-events: none;
-  overflow: visible;
-  filter: blur(56px);
+  left: -50vmax;
+  top: -50vmax;
+  width: 200vmax;
+  height: 200vmax;
+  background: linear-gradient(
+    135deg,
+    transparent 0%,
+    transparent 47%,
+    rgba(90, 92, 96, 0.018) 48.5%,
+    rgba(196, 197, 193, 0.04) 49.3%,
+    rgba(245, 245, 243, 0.075) 50%,
+    rgba(196, 197, 193, 0.042) 50.8%,
+    rgba(90, 92, 96, 0.025) 52%,
+    transparent 54%,
+    transparent 100%
+  );
+  filter: blur(52px);
   opacity: 0;
   will-change: transform, opacity;
   transform-origin: center;
-  animation: ash-ribbon-crossing var(--ribbon-duration, 38s) linear infinite;
+  animation: silver-light-sweep var(--sweep-duration, 25s) ease-in-out infinite;
 }
 
-@keyframes ash-ribbon-crossing {
+.silver-sweep--afterglow {
+  background: linear-gradient(
+    135deg,
+    transparent 0%,
+    transparent 47.5%,
+    rgba(90, 92, 96, 0.012) 49%,
+    rgba(196, 197, 193, 0.024) 49.7%,
+    rgba(245, 245, 243, 0.05) 50.3%,
+    rgba(196, 197, 193, 0.02) 51%,
+    transparent 53.5%,
+    transparent 100%
+  );
+  filter: blur(60px);
+}
+
+@keyframes silver-light-sweep {
   0% {
     opacity: 0;
     transform:
-      translate3d(var(--ribbon-start-x), var(--ribbon-start-y), 0)
-      rotate(var(--ribbon-angle));
+      translate3d(var(--sweep-start-x), var(--sweep-start-y), 0)
+      rotate(var(--sweep-angle));
   }
   20% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) rotate(var(--ribbon-angle));
+    transform: translate3d(-20vw, 20vh, 0) rotate(var(--sweep-angle));
   }
   70% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) rotate(var(--ribbon-angle));
+    transform: translate3d(20vw, -20vh, 0) rotate(var(--sweep-angle));
   }
   100% {
     opacity: 0;
     transform:
-      translate3d(var(--ribbon-end-x), var(--ribbon-end-y), 0)
-      rotate(var(--ribbon-angle));
+      translate3d(var(--sweep-end-x), var(--sweep-end-y), 0)
+      rotate(var(--sweep-angle));
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ash-ribbon {
+  .silver-sweep {
     animation: none !important;
     opacity: 1;
-    transform: rotate(var(--ribbon-angle));
+    transform: rotate(var(--sweep-angle));
+  }
+
+  .silver-sweep--afterglow {
+    opacity: 0.6;
   }
 }
 
@@ -964,9 +994,5 @@ body::-webkit-scrollbar,
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
-  }
-  .sky-backdrop {
-    animation-duration: 80s !important;
-    animation-iteration-count: infinite !important;
   }
 }

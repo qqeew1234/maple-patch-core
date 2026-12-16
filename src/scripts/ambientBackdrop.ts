@@ -1,55 +1,55 @@
-export interface AmbientRibbonMotion {
-  left: number;
-  top: number;
+export interface SilverSweepMotion {
   angle: number;
+  duration: number;
+  delay: number;
   startX: number;
   startY: number;
   endX: number;
   endY: number;
-  duration: number;
-  delay: number;
 }
 
 let ambientBackdropInitialized = false;
 
-export function createAmbientRibbonMotions(
+export function createSilverSweepMotions(
   random: () => number = Math.random,
-): AmbientRibbonMotion[] {
+): SilverSweepMotion[] {
   const between = (min: number, max: number) => min + random() * (max - min);
+  const definitions = [
+    { duration: [22, 27], angle: [-43, -35] },
+    { duration: [34, 41], angle: [-42, -34] },
+  ] as const;
 
-  return Array.from({ length: 4 }, () => {
-    const duration = between(26, 50);
+  return definitions.map((definition) => {
+    const [durationMin, durationMax] = definition.duration;
+    const [angleMin, angleMax] = definition.angle;
+    const duration = between(durationMin, durationMax);
     return {
-      left: between(-36, -18),
-      top: between(-8, 24),
-      angle: between(-35, -25),
-      startX: -between(52, 82),
-      startY: between(48, 78),
-      endX: between(52, 82),
-      endY: -between(48, 78),
+      angle: between(angleMin, angleMax),
       duration,
-      delay: -between(0, duration),
+      delay: -between(4, duration - 1),
+      startX: -between(58, 82),
+      startY: between(46, 68),
+      endX: between(58, 82),
+      endY: -between(46, 68),
     };
   });
 }
 
 function renderAmbientBackdrop(): void {
-  const ribbons = document.querySelectorAll<HTMLElement>(".ash-ribbon");
-  const motions = createAmbientRibbonMotions();
+  const sweeps = document.querySelectorAll<HTMLElement>(".silver-sweep");
+  const motions = createSilverSweepMotions();
 
-  ribbons.forEach((ribbon, index) => {
+  sweeps.forEach((sweep, index) => {
     const motion = motions[index];
     if (!motion) return;
 
-    ribbon.style.left = `${motion.left}vw`;
-    ribbon.style.top = `${motion.top}vh`;
-    ribbon.style.setProperty("--ribbon-angle", `${motion.angle.toFixed(2)}deg`);
-    ribbon.style.setProperty("--ribbon-start-x", `${motion.startX.toFixed(1)}vw`);
-    ribbon.style.setProperty("--ribbon-start-y", `${motion.startY.toFixed(1)}vh`);
-    ribbon.style.setProperty("--ribbon-end-x", `${motion.endX.toFixed(1)}vw`);
-    ribbon.style.setProperty("--ribbon-end-y", `${motion.endY.toFixed(1)}vh`);
-    ribbon.style.setProperty("--ribbon-duration", `${motion.duration.toFixed(2)}s`);
-    ribbon.style.animationDelay = `${motion.delay.toFixed(2)}s`;
+    sweep.style.setProperty("--sweep-angle", `${motion.angle.toFixed(2)}deg`);
+    sweep.style.setProperty("--sweep-duration", `${motion.duration.toFixed(2)}s`);
+    sweep.style.setProperty("--sweep-start-x", `${motion.startX.toFixed(1)}vw`);
+    sweep.style.setProperty("--sweep-start-y", `${motion.startY.toFixed(1)}vh`);
+    sweep.style.setProperty("--sweep-end-x", `${motion.endX.toFixed(1)}vw`);
+    sweep.style.setProperty("--sweep-end-y", `${motion.endY.toFixed(1)}vh`);
+    sweep.style.animationDelay = `${motion.delay.toFixed(2)}s`;
   });
 }
 
