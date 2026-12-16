@@ -49,6 +49,7 @@ export const DEFAULT_MAIN_MODEL = "gemini-4-hydrogen";
 export const DEFAULT_GEMINI_FALLBACK_MODELS = [
   "gemini-3.8-flash",
   "gemini-3.6-flash",
+  "gemini-3.5-flash-lite",
 ] as const;
 export const DEFAULT_GEMINI_REQUEST_TIMEOUT_MS = 600_000;
 export const DEFAULT_GEMINI_REFINEMENT_TIMEOUT_MS = 300_000;
@@ -199,7 +200,7 @@ export function selectGeminiModel(
       model: mainModel,
       models: fullChain,
       tier: "main",
-      reason: "이전 버전 Diff 비교 포함 — 상위 3단계 폴백 체인",
+      reason: "이전 버전 Diff 비교 포함 — 통합 4단계 폴백 체인",
       charCount,
       threshold: 0,
     };

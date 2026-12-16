@@ -70,7 +70,7 @@ function makeValidOpenRouterPatchJson() {
 describe("selectGeminiModel", () => {
   const fullChain = [DEFAULT_MAIN_MODEL, ...DEFAULT_GEMINI_FALLBACK_MODELS];
 
-  it("routes short, long, and diff notices identically to the unified 3-model chain", () => {
+  it("routes short, long, and diff notices identically to the unified 4-model chain", () => {
     const shortRes = selectGeminiModel({
       rawText: "가".repeat(3_500),
       env: {},
@@ -93,7 +93,7 @@ describe("selectGeminiModel", () => {
     }
   });
 
-  it("respects explicit modelOverride and custom env vars without appending flash-lite", () => {
+  it("respects explicit modelOverride and custom env vars", () => {
     const overridden = selectGeminiModel({
       rawText: "짧은 공지",
       modelOverride: "gemini-3.8-flash",
@@ -104,6 +104,7 @@ describe("selectGeminiModel", () => {
       "gemini-3.8-flash",
       DEFAULT_MAIN_MODEL,
       "gemini-3.6-flash",
+      "gemini-3.5-flash-lite",
     ]);
     expect(overridden.tier).toBe("override");
 
