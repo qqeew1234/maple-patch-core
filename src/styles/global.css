@@ -118,86 +118,107 @@
 /* Moon Ash — slate arc over warm ash cream, behind the isolated page content. */
 .sky-backdrop {
   position: fixed;
-  inset: -12%;
+  inset: 0;
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
   translate: 0 var(--ash-scroll-y, 0px);
   transition: translate 220ms ease-out;
   background: transparent;
-  will-change: transform;
-  animation: ambient-ash-drift var(--ash-duration, 44s) ease-in-out infinite;
 }
 
-.sky-backdrop::before,
-.sky-backdrop::after {
-  content: "";
+.ash-form {
   position: absolute;
   display: block;
   pointer-events: none;
-}
-
-/* A broken lunar rim: one broad slate crescent, not a stack of soft blobs. */
-.sky-backdrop::before {
-  width: 118vw;
-  height: 104vh;
-  top: -64vh;
-  right: -43vw;
-  border-radius: 50%;
-  rotate: -13deg;
   background: linear-gradient(
-    142deg,
-    #393f56 7%,
-    #737892 38%,
-    #ada9b5 57%,
-    #dccdc3 69%,
-    transparent 78%
+    90deg,
+    transparent 0%,
+    var(--form-color) 22%,
+    var(--form-color) 76%,
+    transparent 100%
   );
-  opacity: 0.46;
-  clip-path: ellipse(65% 58% at 68% 38%);
+  clip-path: polygon(
+    0 42%,
+    6% 35%,
+    12% 31%,
+    18% 33%,
+    24% 41%,
+    30% 50%,
+    36% 56%,
+    42% 57%,
+    48% 52%,
+    54% 43%,
+    60% 35%,
+    66% 31%,
+    72% 34%,
+    78% 42%,
+    84% 50%,
+    90% 55%,
+    96% 54%,
+    100% 50%,
+    100% 70%,
+    96% 74%,
+    90% 75%,
+    84% 70%,
+    78% 63%,
+    72% 57%,
+    66% 55%,
+    60% 59%,
+    54% 67%,
+    48% 74%,
+    42% 78%,
+    36% 76%,
+    30% 70%,
+    24% 63%,
+    18% 58%,
+    12% 57%,
+    6% 61%,
+    0 68%
+  );
+  filter: blur(66px);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: ash-form-crossing var(--form-duration, 60s) linear infinite;
 }
 
-/* Warm ash light catches only the opposite edge of the arc. */
-.sky-backdrop::after {
-  width: 92vw;
-  height: 48vh;
-  left: -22vw;
-  bottom: -32vh;
-  border-radius: 50%;
-  rotate: -18deg;
-  background: linear-gradient(105deg, #f8eadb 8%, #dccdc3 48%, transparent 82%);
-  opacity: 0.52;
-  filter: blur(34px);
-}
-
-:root.dark .sky-backdrop {
-  background: transparent;
-}
-
-:root.dark .sky-backdrop::before {
-  opacity: 0.64;
-}
-
-:root.dark .sky-backdrop::after {
-  opacity: 0.13;
-}
-
-@keyframes ambient-ash-drift {
+@keyframes ash-form-crossing {
   0% {
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0) scale(0.86);
+    opacity: 0;
   }
-  25% {
-    transform: translate3d(var(--ash-drift-x, 100px), 0, 0) scale(1.02);
+  12% {
+    opacity: var(--form-opacity, 0.16);
   }
-  50% {
-    transform: translate3d(var(--ash-drift-x, 80px), var(--ash-drift-y, -60px), 0)
-      scale(var(--ash-scale, 1.04));
-  }
-  75% {
-    transform: translate3d(0, var(--ash-drift-y, -60px), 0) scale(1.02);
+  82% {
+    opacity: var(--form-opacity, 0.16);
   }
   100% {
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(var(--form-x, 60vw), var(--form-y, 30vh), 0)
+      scale(1.12);
+    opacity: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .ash-form {
+    filter: blur(42px);
+  }
+}
+
+/* Keep the travel legible without becoming a foreground effect. */
+.ash-form:nth-child(2) {
+  animation-direction: reverse;
+}
+
+.ash-form:nth-child(4) {
+  animation-direction: reverse;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ash-form {
+    animation: none !important;
+    opacity: var(--form-opacity, 0.12);
   }
 }
 

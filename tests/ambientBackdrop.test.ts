@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createAmbientDrift, getScrollOffset } from "@/scripts/ambientBackdrop";
+import { createAmbientForms, getScrollOffset } from "@/scripts/ambientBackdrop";
 
 function createSeededRandom(seed: number): () => number {
   let value = seed;
@@ -9,7 +9,7 @@ function createSeededRandom(seed: number): () => number {
   };
 }
 
-describe("Moon Ash ambient drift", () => {
+describe("Moon Ash ambient forms", () => {
   it("maps scroll position to a smooth, bounded background offset", () => {
     expect(getScrollOffset(0)).toBe(0);
     expect(getScrollOffset(500)).toBe(60);
@@ -18,26 +18,39 @@ describe("Moon Ash ambient drift", () => {
     expect(getScrollOffset(-10_000)).toBe(-180);
   });
 
-  it("creates a repeatable signed drift within the intended ranges", () => {
-    const drift = createAmbientDrift(createSeededRandom(42));
-    const sameDrift = createAmbientDrift(createSeededRandom(42));
+  it("creates independently positioned, timed, blurred color forms", () => {
+    const forms = createAmbientForms(createSeededRandom(42));
+    const sameForms = createAmbientForms(createSeededRandom(42));
 
-    expect(drift).toEqual(sameDrift);
-    expect(Math.abs(drift.x)).toBeGreaterThanOrEqual(82);
-    expect(Math.abs(drift.x)).toBeLessThanOrEqual(132);
-    expect(Math.abs(drift.y)).toBeGreaterThanOrEqual(58);
-    expect(Math.abs(drift.y)).toBeLessThanOrEqual(104);
-    expect(drift.scale).toBeGreaterThanOrEqual(1.02);
-    expect(drift.scale).toBeLessThanOrEqual(1.045);
-    expect(drift.duration).toBeGreaterThanOrEqual(48);
-    expect(drift.duration).toBeLessThanOrEqual(68);
-    expect(drift.delay).toBeLessThanOrEqual(0);
-    expect(drift.delay).toBeGreaterThanOrEqual(-68);
+    expect(forms).toEqual(sameForms);
+    expect(forms).toHaveLength(4);
+
+    for (const form of forms) {
+      expect(form.x).toBeGreaterThanOrEqual(-48);
+      expect(form.x).toBeLessThanOrEqual(12);
+      expect(form.y).toBeGreaterThanOrEqual(-18);
+      expect(form.y).toBeLessThanOrEqual(108);
+      expect(form.width).toBeGreaterThanOrEqual(132);
+      expect(form.width).toBeLessThanOrEqual(176);
+      expect(form.height).toBeGreaterThanOrEqual(24);
+      expect(form.height).toBeLessThanOrEqual(42);
+      expect(Math.abs(form.moveX)).toBeGreaterThanOrEqual(28);
+      expect(Math.abs(form.moveX)).toBeLessThanOrEqual(58);
+      expect(Math.abs(form.moveY)).toBeGreaterThanOrEqual(8);
+      expect(Math.abs(form.moveY)).toBeLessThanOrEqual(24);
+      expect(form.duration).toBeGreaterThanOrEqual(42);
+      expect(form.duration).toBeLessThanOrEqual(86);
+      expect(form.delay).toBeLessThanOrEqual(0);
+      expect(form.delay).toBeGreaterThanOrEqual(-86);
+      expect(form.opacity).toBeGreaterThan(0);
+      expect(form.opacity).toBeLessThanOrEqual(0.24);
+    }
   });
 
-  it("produces a different drift path for a new page load", () => {
-    expect(createAmbientDrift(createSeededRandom(42))).not.toEqual(
-      createAmbientDrift(createSeededRandom(43)),
-    );
+  it("gives forms theme-aware opacity and randomized paths on each load", () => {
+    const darkForms = createAmbientForms(createSeededRandom(42), true);
+    const lightForms = createAmbientForms(createSeededRandom(42), false);
+    expect(darkForms).not.toEqual(createAmbientForms(createSeededRandom(43)));
+    expect(darkForms[0].opacity).toBeGreaterThan(lightForms[0].opacity);
   });
 });
