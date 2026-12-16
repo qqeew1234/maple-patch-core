@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createAmbientDrift } from "@/scripts/ambientBackdrop";
+import { createAmbientDrift, getScrollOffset } from "@/scripts/ambientBackdrop";
 
 function createSeededRandom(seed: number): () => number {
   let value = seed;
@@ -10,6 +10,14 @@ function createSeededRandom(seed: number): () => number {
 }
 
 describe("Moon Ash ambient drift", () => {
+  it("maps scroll position to a smooth, bounded background offset", () => {
+    expect(getScrollOffset(0)).toBe(0);
+    expect(getScrollOffset(500)).toBe(60);
+    expect(getScrollOffset(-500)).toBe(-60);
+    expect(getScrollOffset(10_000)).toBe(180);
+    expect(getScrollOffset(-10_000)).toBe(-180);
+  });
+
   it("creates a repeatable signed drift within the intended ranges", () => {
     const drift = createAmbientDrift(createSeededRandom(42));
     const sameDrift = createAmbientDrift(createSeededRandom(42));

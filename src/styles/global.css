@@ -123,6 +123,8 @@
   overflow: hidden;
   pointer-events: none;
   background-repeat: no-repeat;
+  translate: 0 var(--ash-scroll-y, 0px);
+  transition: translate 220ms ease-out;
   background-image:
     radial-gradient(
       ellipse 120vw 90vh at 102% -10%,

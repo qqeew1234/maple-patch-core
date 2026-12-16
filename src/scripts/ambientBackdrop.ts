@@ -6,6 +6,10 @@ export interface AmbientDrift {
   delay: number;
 }
 
+export function getScrollOffset(scrollY: number): number {
+  return Math.max(-180, Math.min(180, scrollY * 0.12));
+}
+
 export function createAmbientDrift(
   random: () => number = Math.random,
 ): AmbientDrift {
@@ -49,7 +53,21 @@ function renderAmbientBackdrop(): void {
 export function initAmbientBackdrop(): void {
   const initialUrl = window.location.href;
   let firstPageLoadHandled = false;
+  let scrollFrame = 0;
 
+  const updateScrollOffset = () => {
+    if (scrollFrame) return;
+    scrollFrame = window.requestAnimationFrame(() => {
+      scrollFrame = 0;
+      const backdrop = document.getElementById("ambient-backdrop");
+      backdrop?.style.setProperty(
+        "--ash-scroll-y",
+        `${getScrollOffset(window.scrollY).toFixed(1)}px`,
+      );
+    });
+  };
+
+  window.addEventListener("scroll", updateScrollOffset, { passive: true });
   document.addEventListener("astro:page-load", () => {
     const isInitialPageLoad = window.location.href === initialUrl;
     if (!firstPageLoadHandled) {
@@ -60,4 +78,5 @@ export function initAmbientBackdrop(): void {
   });
 
   renderAmbientBackdrop();
+  updateScrollOffset();
 }
