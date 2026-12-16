@@ -245,4 +245,58 @@ describe("testworld automatic discovery", () => {
     ]);
     expect(mockFetch).toHaveBeenCalledTimes(4);
   });
+
+  it("preserves earlier same-version notices that scrolled off /testworld/main", async () => {
+    const minorListHtml = `
+      <div class="test_world_list01">
+        <ul>
+          <li><a href="/testworld/news/all/213">[패치완료] 12/15(화) ver1.2.209 마이너(2) 패치</a></li>
+          <li><a href="/testworld/news/all/211">수정 클라이언트 1.2.209 릴리즈(이벤트)</a></li>
+        </ul>
+      </div>
+    `;
+    const mockFetch = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/testworld/main")) {
+        return new Response(minorListHtml, { status: 200 });
+      }
+      const id = url.split("/").at(-1);
+      return new Response(
+        `<div class="new_board_con"><h1>클라이언트 1.2.209</h1><p>본문 ${id}</p></div>`,
+        { status: 200 },
+      );
+    });
+
+    const notice = await fetchLatestTestworldNotice(mockFetch, {
+      loadPreservedNotices: async () => [
+        {
+          title: "수정 클라이언트 1.2.209 릴리즈(이벤트)",
+          url: "https://maplestory.nexon.com/testworld/news/all/211",
+        },
+        {
+          title: "클라이언트 1.2.209 릴리즈(컨텐츠, 개선사항)",
+          url: "https://maplestory.nexon.com/testworld/news/all/210",
+        },
+        {
+          title: "클라이언트 1.2.209 릴리즈(메카닉 리마스터)",
+          url: "https://maplestory.nexon.com/testworld/news/all/209",
+        },
+        {
+          title: "클라이언트 1.2.208 릴리즈",
+          url: "https://maplestory.nexon.com/testworld/news/all/208",
+        },
+      ],
+    });
+
+    expect(notice.sourceNotices?.map((n) => n.url)).toEqual([
+      "https://maplestory.nexon.com/testworld/news/all/213",
+      "https://maplestory.nexon.com/testworld/news/all/211",
+      "https://maplestory.nexon.com/testworld/news/all/210",
+      "https://maplestory.nexon.com/testworld/news/all/209",
+    ]);
+    expect(notice.bodyText).toContain("본문 213");
+    expect(notice.bodyText).toContain("본문 210");
+    expect(notice.bodyText).toContain("본문 209");
+    expect(notice.bodyText).not.toContain("본문 208");
+  });
 });

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { parseArgs, validateNoticeUrlForServer } from "../scripts/ingest";
+import {
+  assertNoItemCountRegression,
+  parseArgs,
+  validateNoticeUrlForServer,
+} from "../scripts/ingest";
 
 describe("ingest CLI argument validation", () => {
   it("accepts well-formed version/prev/date arguments", () => {
@@ -60,5 +64,14 @@ describe("ingest CLI argument validation", () => {
     expect(() =>
       validateNoticeUrlForServer("https://example.com/news/update/816", "live"),
     ).toThrow(/maplestory\.nexon\.com/);
+  });
+
+  it("blocks severe item count regressions unless --force is set", () => {
+    expect(() => assertNoItemCountRegression(34, 5, false)).toThrow(
+      /항목 수 급감 감지/,
+    );
+    expect(() => assertNoItemCountRegression(34, 5, true)).not.toThrow();
+    expect(() => assertNoItemCountRegression(34, 20, false)).not.toThrow();
+    expect(() => assertNoItemCountRegression(6, 2, false)).not.toThrow();
   });
 });

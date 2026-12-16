@@ -360,11 +360,37 @@ export async function listLatestTestworldNotices(
   return notices.filter((notice) => notice.version === latest.version);
 }
 
+export interface FetchLatestTestworldOptions {
+  /** 기존 메타에 저장된 동일 버전 공지 목록을 불러와 메인 위젯에서 밀려난 공지를 보존합니다. */
+  loadPreservedNotices?: (
+    version: string,
+  ) => Promise<Array<{ title: string; url: string }>>;
+}
+
 /** 최신 테스트월드 클라이언트 버전의 분리 공지(이벤트/컨텐츠/직업 등)를 합쳐 가져옵니다. */
 export async function fetchLatestTestworldNotice(
   fetchImpl: typeof fetch = fetch,
+  options: FetchLatestTestworldOptions = {},
 ): Promise<FetchedPatchNotice> {
   const notices = await listLatestTestworldNotices(fetchImpl);
+  const latestVersion = notices[0].version;
+  const seenUrls = new Set(notices.map((n) => n.url.replace(/\/+$/, "")));
+
+  if (options.loadPreservedNotices) {
+    const preserved = await options.loadPreservedNotices(latestVersion);
+    for (const prev of preserved) {
+      const normalizedUrl = prev.url.replace(/\/+$/, "");
+      if (seenUrls.has(normalizedUrl)) continue;
+      const prevVersion = prev.title.match(/\d+\.\d+\.\d+(?:\(\d+\))?/)?.[0];
+      if (prevVersion && prevVersion !== latestVersion) continue;
+      seenUrls.add(normalizedUrl);
+      notices.push({
+        url: prev.url,
+        title: prev.title,
+        version: latestVersion,
+      });
+    }
+  }
   const fetched = await Promise.all(
     notices.map(async ({ url, title }) => {
       const res = await fetchImpl(url, {

@@ -161,6 +161,21 @@ export function validateNoticeUrlForServer(
   }
 }
 
+/** 기존 패치보다 항목 수가 비정상적으로 급감(50% 미만)하면 덮어쓰기를 차단합니다. */
+export function assertNoItemCountRegression(
+  existingItemCount: number,
+  nextItemCount: number,
+  force = false,
+): void {
+  if (force || existingItemCount < 10) return;
+  const minExpected = Math.ceil(existingItemCount * 0.5);
+  if (nextItemCount < minExpected) {
+    throw new Error(
+      `항목 수 급감 감지: 기존 ${existingItemCount}개 → 새 결과 ${nextItemCount}개 (최소 ${minExpected}개 필요). 저성능 폴백 모델 또는 공지 누락 가능성이 있어 덮어쓰기를 중단합니다 (--force로 강제 가능).`,
+    );
+  }
+}
+
 async function readIfExists(filePath: string): Promise<string | null> {
   try {
     return await readFile(filePath, "utf-8");
@@ -235,7 +250,24 @@ async function main() {
     ? await loadRawNotice(args.file, args.url)
     : args.server === "test"
       ? args.latest
-        ? await fetchLatestTestworldNotice()
+        ? await fetchLatestTestworldNotice(fetch, {
+            loadPreservedNotices: async (detectedVersion) => {
+              const prevMetaRaw = await readIfExists(
+                path.join(rawDir, `${detectedVersion}-test.meta.json`),
+              );
+              if (!prevMetaRaw) return [];
+              try {
+                const parsed = JSON.parse(prevMetaRaw) as {
+                  sourceNotices?: Array<{ title: string; url: string }>;
+                };
+                return Array.isArray(parsed.sourceNotices)
+                  ? parsed.sourceNotices
+                  : [];
+              } catch {
+                return [];
+              }
+            },
+          })
         : await fetchPatchNotice(args.url!)
       : await fetchLivePatchNoticeWithFallback({
           url: args.url,
@@ -277,7 +309,19 @@ async function main() {
   let reanalysisWarning: string | null = null;
 
   const patchJsonPath = path.join(patchesDir, `${patchId}.json`);
-  const patchJsonExists = (await readIfExists(patchJsonPath)) !== null;
+  const existingPatchRaw = await readIfExists(patchJsonPath);
+  const patchJsonExists = existingPatchRaw !== null;
+  let existingItemCount = 0;
+  if (existingPatchRaw) {
+    try {
+      const parsedPatch = JSON.parse(existingPatchRaw) as { items?: unknown[] };
+      existingItemCount = Array.isArray(parsedPatch.items)
+        ? parsedPatch.items.length
+        : 0;
+    } catch {
+      existingItemCount = 0;
+    }
+  }
 
   if (existingMetaRaw && !args.force) {
     if (existingSha256 === fetched.sha256 && patchJsonExists) {
@@ -404,6 +448,8 @@ async function main() {
   for (const note of notes) {
     console.log(`  ${note}`);
   }
+
+  assertNoItemCountRegression(existingItemCount, patch.items.length, args.force);
 
   // 패치 JSON과 인덱스를 먼저 기록하고, 원본 해시 메타는 마지막에 기록합니다.
   // (중간 중단 시 재실행이 "변경 없음"으로 오판해 낡은 패치를 남기지 않기 위함)
