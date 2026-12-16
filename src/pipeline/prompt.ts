@@ -40,6 +40,102 @@ ${STRUCTURAL_TAG_LINE}
 ## 핵심 사실 추출 및 UI 계약 규칙
 ${EXTRACTION_RULE_LINES}`;
 
+export const DEFAULT_PREV_DIFF_MAX_CHARS = 24_000;
+
+/**
+ * 이전 원문 전체를 그대로 붙이면(20만 자 + 20만 자) 250K TPM 한도를 초과하므로,
+ * 추가/삭제된 줄과 주변 문맥(±2줄)만 추출한 컴팩트 Diff를 생성합니다.
+ */
+export function buildCompactPrevDiff(
+  prevRawText: string,
+  nextRawText: string,
+  maxChars = DEFAULT_PREV_DIFF_MAX_CHARS,
+): string {
+  const prevLines = prevRawText.replace(/\r\n/g, "\n").split("\n");
+  const nextLines = nextRawText.replace(/\r\n/g, "\n").split("\n");
+
+  const prevCounts = new Map<string, number>();
+  for (const line of prevLines) {
+    const key = line.trim();
+    if (!key) continue;
+    prevCounts.set(key, (prevCounts.get(key) ?? 0) + 1);
+  }
+
+  const nextCounts = new Map<string, number>();
+  for (const line of nextLines) {
+    const key = line.trim();
+    if (!key) continue;
+    nextCounts.set(key, (nextCounts.get(key) ?? 0) + 1);
+  }
+
+  const collectHunks = (
+    lines: string[],
+    otherCounts: Map<string, number>,
+    prefix: "+" | "-",
+  ): string[] => {
+    const remaining = new Map(otherCounts);
+    const changed = new Array<boolean>(lines.length).fill(false);
+
+    for (let i = 0; i < lines.length; i++) {
+      const key = lines[i].trim();
+      if (!key) continue;
+      const count = remaining.get(key) ?? 0;
+      if (count > 0) {
+        remaining.set(key, count - 1);
+      } else {
+        changed[i] = true;
+      }
+    }
+
+    const included = new Set<number>();
+    for (let i = 0; i < lines.length; i++) {
+      if (!changed[i]) continue;
+      for (
+        let ctx = Math.max(0, i - 2);
+        ctx <= Math.min(lines.length - 1, i + 2);
+        ctx++
+      ) {
+        included.add(ctx);
+      }
+    }
+
+    const sortedIdx = [...included].sort((a, b) => a - b);
+    const out: string[] = [];
+    let prevIdx = -2;
+    for (const idx of sortedIdx) {
+      if (prevIdx >= 0 && idx > prevIdx + 1) {
+        out.push("...");
+      }
+      const line = lines[idx];
+      if (line.trim() || changed[idx]) {
+        out.push(`${changed[idx] ? prefix : " "} ${line}`);
+      }
+      prevIdx = idx;
+    }
+    return out;
+  };
+
+  const addedHunks = collectHunks(nextLines, prevCounts, "+");
+  const removedHunks = collectHunks(prevLines, nextCounts, "-");
+
+  if (addedHunks.length === 0 && removedHunks.length === 0) {
+    return "";
+  }
+
+  const sections: string[] = [];
+  if (addedHunks.length > 0) {
+    sections.push("[추가·변경된 내용 (+)]", ...addedHunks);
+  }
+  if (removedHunks.length > 0) {
+    if (sections.length > 0) sections.push("");
+    sections.push("[이전 원문에서 제거·변경된 내용 (-)]", ...removedHunks);
+  }
+
+  const joined = sections.join("\n").trim();
+  if (joined.length <= maxChars) return joined;
+  return `${joined.slice(0, maxChars)}\n... (이하 Diff 생략: 총 ${joined.length.toLocaleString("en-US")}자 중 ${maxChars.toLocaleString("en-US")}자 표시)`;
+}
+
 export function buildUserPrompt(params: {
   rawText: string;
   version: string;
@@ -82,11 +178,17 @@ export function buildUserPrompt(params: {
   );
 
   if (params.prevRawText) {
-    parts.push(
-      ``,
-      `[이전 버전 원문 — 변경점을 diff_from_prev에 추출]`,
+    const compactDiff = buildCompactPrevDiff(
       params.prevRawText,
+      params.rawText,
     );
+    if (compactDiff) {
+      parts.push(
+        ``,
+        `[이전 스냅샷 대비 변경된 원문(Diff) — 변경점을 diff_from_prev에 추출]`,
+        compactDiff,
+      );
+    }
   }
 
   return parts.join("\n");

@@ -155,8 +155,15 @@ export function parsePatchHtml(
 ): FetchedPatchNotice {
   const $ = cheerio.load(html);
   $("script, style, noscript, iframe").remove();
-  // 게시판 헤더(조회수·작성일·바로가기)는 열람할 때마다 바뀌므로 본문에서 구조적으로 제외합니다.
+  // 게시판 헤더(조회수·작성일·바로가기)를 본문에서 제거하기 전에 작성일(YYYY.MM.DD)을 먼저 추출합니다.
   // 실측 DOM: .contents_wrap > .qs_title + .qs_info_wrap(조회수/날짜) + .qs_text > .new_board_con
+  const infoDateMatch = $(".qs_info_wrap")
+    .text()
+    .match(/(\d{4})\.(\d{2})\.(\d{2})/);
+  const extractedPublishedAt = infoDateMatch
+    ? `${infoDateMatch[1]}-${infoDateMatch[2]}-${infoDateMatch[3]}`
+    : undefined;
+  const publishedAt = options.publishedAt ?? extractedPublishedAt;
   $(".qs_info_wrap").remove();
 
   // 제목도 문서 순서가 아니라 우선순위 순으로 찾습니다 (.qs_title이 h1보다 뒤에 있어도 제목이 우선).
@@ -227,7 +234,7 @@ export function parsePatchHtml(
   const revisionNotes = extractRevisionNotes(rawText);
   const latestRevisionDate = extractLatestRevisionDate(
     revisionNotes,
-    options.publishedAt?.slice(0, 4),
+    publishedAt?.slice(0, 4),
   );
 
   return {
@@ -238,7 +245,7 @@ export function parsePatchHtml(
     imageUrls,
     sha256: computeSha256(rawText),
     fetchedAt: new Date().toISOString(),
-    ...(options.publishedAt ? { publishedAt: options.publishedAt } : {}),
+    ...(publishedAt ? { publishedAt } : {}),
     ...(latestRevisionDate ? { latestRevisionDate } : {}),
     ...(options.noticeId !== undefined ? { noticeId: options.noticeId } : {}),
     source: options.source ?? "html-crawl",
@@ -410,8 +417,15 @@ export async function fetchLatestTestworldNotice(
     .join("\n\n");
   const imageUrls = [...new Set(fetched.flatMap((notice) => notice.imageUrls))];
   const revisionNotes = [...new Set(fetched.flatMap((notice) => notice.revisionNotes))];
-  const latestRevisionDate = fetched
-    .map((notice) => notice.latestRevisionDate)
+  const publishedDates = fetched
+    .map((notice) => notice.publishedAt)
+    .filter((date): date is string => Boolean(date))
+    .sort();
+  const earliestPublishedAt = publishedDates[0];
+  const latestRevisionDate = [
+    ...fetched.map((notice) => notice.latestRevisionDate),
+    ...publishedDates,
+  ]
     .filter((date): date is string => Boolean(date))
     .sort()
     .at(-1);
@@ -427,6 +441,7 @@ export async function fetchLatestTestworldNotice(
       title,
       url: sourceUrl,
     })),
+    ...(earliestPublishedAt ? { publishedAt: earliestPublishedAt } : {}),
     ...(latestRevisionDate ? { latestRevisionDate } : {}),
   };
 }

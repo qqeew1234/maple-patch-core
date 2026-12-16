@@ -215,6 +215,44 @@ function formatSummaryTable(rows: Array<[string, string]>): string {
   return lines.join("\n");
 }
 
+/**
+ * 수집 계층만 서버(본섭 API / 테섭 크롤링 / 로컬 파일)별로 분기하고,
+ * 이후 본문·해시·Diff·분석·회귀 가드·저장 로직은 본섭/테섭 동일하게 처리합니다.
+ */
+async function fetchNoticeForServer(args: CliArgs, rawDir: string) {
+  if (args.file) {
+    return loadRawNotice(args.file, args.url);
+  }
+  if (args.server === "test") {
+    return args.latest
+      ? fetchLatestTestworldNotice(fetch, {
+          loadPreservedNotices: async (detectedVersion) => {
+            const prevMetaRaw = await readIfExists(
+              path.join(rawDir, `${detectedVersion}-test.meta.json`),
+            );
+            if (!prevMetaRaw) return [];
+            try {
+              const parsed = JSON.parse(prevMetaRaw) as {
+                sourceNotices?: Array<{ title: string; url: string }>;
+              };
+              return Array.isArray(parsed.sourceNotices)
+                ? parsed.sourceNotices
+                : [];
+            } catch {
+              return [];
+            }
+          },
+        })
+      : fetchPatchNotice(args.url!);
+  }
+  return fetchLivePatchNoticeWithFallback({
+    url: args.url,
+    noticeId: args.noticeId,
+    latest: args.latest,
+    preferCrawl: args.crawl,
+  });
+}
+
 async function main() {
   try {
     process.loadEnvFile?.(".env");
@@ -246,35 +284,7 @@ async function main() {
   await mkdir(patchesDir, { recursive: true });
 
   console.log(`[ingest] 패치 원문 수집 시작 (server=${args.server})`);
-  const fetched = args.file
-    ? await loadRawNotice(args.file, args.url)
-    : args.server === "test"
-      ? args.latest
-        ? await fetchLatestTestworldNotice(fetch, {
-            loadPreservedNotices: async (detectedVersion) => {
-              const prevMetaRaw = await readIfExists(
-                path.join(rawDir, `${detectedVersion}-test.meta.json`),
-              );
-              if (!prevMetaRaw) return [];
-              try {
-                const parsed = JSON.parse(prevMetaRaw) as {
-                  sourceNotices?: Array<{ title: string; url: string }>;
-                };
-                return Array.isArray(parsed.sourceNotices)
-                  ? parsed.sourceNotices
-                  : [];
-              } catch {
-                return [];
-              }
-            },
-          })
-        : await fetchPatchNotice(args.url!)
-      : await fetchLivePatchNoticeWithFallback({
-          url: args.url,
-          noticeId: args.noticeId,
-          latest: args.latest,
-          preferCrawl: args.crawl,
-        });
+  const fetched = await fetchNoticeForServer(args, rawDir);
 
   const version = args.version ?? extractVersionFromTitle(fetched.title) ?? undefined;
   if (!version) {
@@ -284,24 +294,28 @@ async function main() {
   }
 
   const patchId = `${version}-${args.server}`;
-  const publishedAt = args.dateExplicit
-    ? args.publishedAt
-    : (fetched.publishedAt ?? args.publishedAt);
-  const updatedAt = fetched.latestRevisionDate ?? publishedAt;
-
-  console.log(
-    `[ingest] 수집 완료: ${patchId} (source=${fetched.source ?? "unknown"}, publishedAt=${publishedAt})`,
-  );
-
   const metaPath = path.join(rawDir, `${patchId}.meta.json`);
   const rawPath = path.join(rawDir, `${patchId}.txt`);
   const existingMetaRaw = await readIfExists(metaPath);
   const existingMeta = existingMetaRaw
     ? (JSON.parse(existingMetaRaw) as {
         sha256?: string;
+        publishedAt?: string;
         revisionNotes?: string[];
       })
     : null;
+  const publishedAt = args.dateExplicit
+    ? args.publishedAt
+    : (existingMeta?.publishedAt ?? fetched.publishedAt ?? args.publishedAt);
+  const updatedAt =
+    [fetched.latestRevisionDate, fetched.publishedAt, publishedAt]
+      .filter((d): d is string => Boolean(d))
+      .sort()
+      .at(-1) ?? publishedAt;
+
+  console.log(
+    `[ingest] 수집 완료: ${patchId} (source=${fetched.source ?? "unknown"}, publishedAt=${publishedAt}, updatedAt=${updatedAt})`,
+  );
   const existingSha256 = existingMeta?.sha256 ?? null;
   const existingRevisionNotes = Array.isArray(existingMeta?.revisionNotes)
     ? existingMeta.revisionNotes

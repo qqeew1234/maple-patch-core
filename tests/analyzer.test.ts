@@ -5,19 +5,19 @@ import type {
 } from "@/pipeline/analyzer";
 import {
   DEFAULT_GEMINI_FALLBACK_MODELS,
-  DEFAULT_LITE_MODEL,
   DEFAULT_MAIN_MODEL,
   DEFAULT_OPENROUTER_FALLBACK_MODELS,
   DEFAULT_OPENROUTER_MODEL,
   DEFAULT_OPENROUTER_REFINEMENT_TIMEOUT_MS,
   DEFAULT_OPENROUTER_REQUEST_TIMEOUT_MS,
-  DEFAULT_SHORT_NOTICE_MAX_CHARS,
+  GeminiModelRateLimiter,
   OPENROUTER_API_URL,
   analyzePatch,
   analyzePatchWithGemini,
   analyzePatchWithOpenRouter,
   classifyGeminiError,
   computeGeminiOverloadRetryDelayMs,
+  estimateGeminiTokens,
   extractGeminiRetryDelayMs,
   isOpenRouterFreeModel,
   parseJsonObjectFromLlmText,
@@ -25,6 +25,7 @@ import {
   selectGeminiModel,
   selectOpenRouterModel,
 } from "@/pipeline/analyzer";
+import { buildCompactPrevDiff } from "@/pipeline/prompt";
 
 function makeValidOpenRouterPatchJson() {
   return {
@@ -67,56 +68,32 @@ function makeValidOpenRouterPatchJson() {
 }
 
 describe("selectGeminiModel", () => {
-  const smallEntryModel =
-    DEFAULT_GEMINI_FALLBACK_MODELS[DEFAULT_GEMINI_FALLBACK_MODELS.length - 1];
-  const fullChain = [
-    DEFAULT_MAIN_MODEL,
-    ...DEFAULT_GEMINI_FALLBACK_MODELS,
-    DEFAULT_LITE_MODEL,
-  ];
+  const fullChain = [DEFAULT_MAIN_MODEL, ...DEFAULT_GEMINI_FALLBACK_MODELS];
 
-  it("routes short notices (<= 12,000 chars) without diff to the lower Flash entry with Lite last", () => {
-    const res = selectGeminiModel({
+  it("routes short, long, and diff notices identically to the unified 3-model chain", () => {
+    const shortRes = selectGeminiModel({
       rawText: "가".repeat(3_500),
       env: {},
     });
-
-    expect(res.model).toBe(smallEntryModel);
-    expect(res.models).toEqual([smallEntryModel, DEFAULT_LITE_MODEL]);
-    expect(res.tier).toBe("lite");
-    expect(res.threshold).toBe(DEFAULT_SHORT_NOTICE_MAX_CHARS);
-  });
-
-  it("handles exact boundary (12,000 -> small entry, 12,001 -> main chain head)", () => {
-    const atBoundary = selectGeminiModel({
-      rawText: "a".repeat(12_000),
+    const longRes = selectGeminiModel({
+      rawText: "a".repeat(200_000),
       env: {},
     });
-    const overBoundary = selectGeminiModel({
-      rawText: "a".repeat(12_001),
-      env: {},
-    });
-
-    expect(atBoundary.model).toBe(smallEntryModel);
-    expect(atBoundary.tier).toBe("lite");
-    expect(overBoundary.model).toBe(DEFAULT_MAIN_MODEL);
-    expect(overBoundary.models).toEqual(fullChain);
-    expect(overBoundary.tier).toBe("main");
-  });
-
-  it("uses main chain head when prevRawText diff is present", () => {
-    const res = selectGeminiModel({
+    const diffRes = selectGeminiModel({
       rawText: "짧은 수정 공지",
       prevRawText: "이전 버전 원문",
       env: {},
     });
 
-    expect(res.model).toBe(DEFAULT_MAIN_MODEL);
-    expect(res.models).toEqual(fullChain);
-    expect(res.tier).toBe("main");
+    for (const res of [shortRes, longRes, diffRes]) {
+      expect(res.model).toBe(DEFAULT_MAIN_MODEL);
+      expect(res.models).toEqual(fullChain);
+      expect(res.tier).toBe("main");
+      expect(res.threshold).toBe(0);
+    }
   });
 
-  it("respects explicit modelOverride, custom fallback env, and custom env vars", () => {
+  it("respects explicit modelOverride and custom env vars without appending flash-lite", () => {
     const overridden = selectGeminiModel({
       rawText: "짧은 공지",
       modelOverride: "gemini-3.8-flash",
@@ -127,7 +104,6 @@ describe("selectGeminiModel", () => {
       "gemini-3.8-flash",
       DEFAULT_MAIN_MODEL,
       "gemini-3.6-flash",
-      DEFAULT_LITE_MODEL,
     ]);
     expect(overridden.tier).toBe("override");
 
@@ -139,22 +115,65 @@ describe("selectGeminiModel", () => {
       DEFAULT_MAIN_MODEL,
       "fb-1",
       "fb-2",
-      DEFAULT_LITE_MODEL,
     ]);
 
     const customEnv = selectGeminiModel({
       rawText: "a".repeat(5_001),
-      env: {
-        GEMINI_MODEL: "custom-main",
-        GEMINI_LITE_MODEL: "custom-lite",
-        GEMINI_SHORT_NOTICE_MAX_CHARS: "5000",
-      },
+      env: { GEMINI_MODEL: "custom-main" },
     });
     expect(customEnv.model).toBe("custom-main");
-    expect(customEnv.threshold).toBe(5000);
-    expect(customEnv.models?.[customEnv.models.length - 1]).toBe(
-      "custom-lite",
-    );
+    expect(customEnv.models).toEqual([
+      "custom-main",
+      ...DEFAULT_GEMINI_FALLBACK_MODELS,
+    ]);
+  });
+});
+
+describe("GeminiModelRateLimiter & buildCompactPrevDiff", () => {
+  it("enforces 5 RPM and 250K TPM rolling window per model", async () => {
+    let clock = 1_000;
+    const sleeps: number[] = [];
+    const limiter = new GeminiModelRateLimiter({
+      minIntervalMs: 13_000,
+      maxRequestsPerWindow: 5,
+      maxTokensPerWindow: 240_000,
+      windowMs: 62_000,
+      now: () => clock,
+      sleepImpl: async (ms) => {
+        sleeps.push(ms);
+        clock += ms;
+      },
+    });
+
+    const lease1 = await limiter.waitTurn("gemini-4-hydrogen", 150_000);
+    expect(sleeps).toEqual([]);
+    lease1.updateTokens(210_000);
+
+    // 210K + 50K > 240K → 13초 간격이 아니라 62초 윈도우 만료까지 대기해야 함
+    await limiter.waitTurn("gemini-4-hydrogen", 50_000);
+    expect(sleeps).toEqual([62_000]);
+
+    // 다른 모델은 독립 윈도우라 즉시 실행 가능
+    await limiter.waitTurn("gemini-3.8-flash", 200_000);
+    expect(sleeps).toEqual([62_000]);
+
+    expect(estimateGeminiTokens("메이플스토리 패치 1.2.209")).toBeGreaterThan(5);
+  });
+
+  it("produces compact prev diff omitting unchanged lines and capping size", () => {
+    const unchanged = Array.from(
+      { length: 500 },
+      (_, i) => `기존 동일 항목 라인 ${i}: 수치 변화 없음`,
+    ).join("\n");
+    const prev = `${unchanged}\n스킬 데미지 100%`;
+    const next = `${unchanged}\n스킬 데미지 120%\n신규 마이너 패치 안내 추가`;
+
+    const diff = buildCompactPrevDiff(prev, next, 5_000);
+    expect(diff).toContain("+ 스킬 데미지 120%");
+    expect(diff).toContain("+ 신규 마이너 패치 안내 추가");
+    expect(diff).toContain("- 스킬 데미지 100%");
+    expect(diff.length).toBeLessThan(1_000);
+    expect(buildCompactPrevDiff(prev, prev)).toBe("");
   });
 });
 

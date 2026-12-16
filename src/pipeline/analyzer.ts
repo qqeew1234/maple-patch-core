@@ -50,20 +50,20 @@ export const DEFAULT_GEMINI_FALLBACK_MODELS = [
   "gemini-3.8-flash",
   "gemini-3.6-flash",
 ] as const;
-export const DEFAULT_LITE_MODEL = "gemini-3.5-flash-lite";
-export const DEFAULT_SHORT_NOTICE_MAX_CHARS = 12_000;
 export const DEFAULT_GEMINI_REQUEST_TIMEOUT_MS = 600_000;
 export const DEFAULT_GEMINI_REFINEMENT_TIMEOUT_MS = 300_000;
 export const DEFAULT_GEMINI_TOTAL_BUDGET_MS = 1_200_000;
 export const DEFAULT_GEMINI_RETRY_DELAY_MS = 3_000;
-export const DEFAULT_GEMINI_BURST_BASE_DELAY_MS = 15_000;
+export const DEFAULT_GEMINI_BURST_BASE_DELAY_MS = 30_000;
 export const DEFAULT_GEMINI_MAX_BURST_RETRIES = 2;
 export const DEFAULT_GEMINI_OVERLOAD_BASE_DELAY_MS = 15_000;
 export const DEFAULT_GEMINI_OVERLOAD_MAX_RETRIES = 3;
 export const DEFAULT_GEMINI_OVERLOAD_MAX_DELAY_MS = 90_000;
 export const DEFAULT_GEMINI_TRANSIENT_ATTEMPTS_PER_MODEL = 2;
+export const DEFAULT_GEMINI_RPM_LIMIT = 5;
+export const DEFAULT_GEMINI_TPM_LIMIT = 240_000;
+export const DEFAULT_GEMINI_RATE_WINDOW_MS = 62_000;
 export const DEFAULT_GEMINI_FLASH_MIN_REQUEST_INTERVAL_MS = 13_000;
-export const DEFAULT_GEMINI_LITE_MIN_REQUEST_INTERVAL_MS = 4_000;
 export const DEFAULT_GEMINI_PASS1_MAX_OUTPUT_TOKENS = 32_768;
 export const DEFAULT_GEMINI_REFINEMENT_MAX_OUTPUT_TOKENS = 16_384;
 
@@ -124,15 +124,12 @@ export interface SelectGeminiModelOptions {
   prevRawText?: string | null;
   modelOverride?: string;
   mainModel?: string;
-  liteModel?: string;
   fallbackModels?: string[];
-  shortNoticeMaxChars?: number;
   env?: Record<string, string | undefined>;
 }
 
 interface GeminiModelConfig {
   mainModel: string;
-  liteModel: string;
   fallbackModels: string[];
   fullChain: string[];
 }
@@ -149,11 +146,6 @@ function dedupePreserveOrder(models: string[]): string[] {
   return result;
 }
 
-function moveModelLast(models: string[], model: string): string[] {
-  if (models.length <= 1 || !models.includes(model)) return models;
-  return [...models.filter((m) => m !== model), model];
-}
-
 function resolveGeminiModelConfig(
   options: SelectGeminiModelOptions,
   env: Record<string, string | undefined>,
@@ -161,9 +153,6 @@ function resolveGeminiModelConfig(
   const mainModel =
     (options.mainModel ?? env.GEMINI_MODEL ?? DEFAULT_MAIN_MODEL).trim() ||
     DEFAULT_MAIN_MODEL;
-  const liteModel =
-    (options.liteModel ?? env.GEMINI_LITE_MODEL ?? DEFAULT_LITE_MODEL).trim() ||
-    DEFAULT_LITE_MODEL;
 
   let fallbackModels: string[];
   if (options.fallbackModels) {
@@ -176,51 +165,32 @@ function resolveGeminiModelConfig(
     fallbackModels = [...DEFAULT_GEMINI_FALLBACK_MODELS];
   }
 
-  const fullChain = dedupePreserveOrder([
-    mainModel,
-    ...fallbackModels,
-    liteModel,
-  ]);
+  const fullChain = dedupePreserveOrder([mainModel, ...fallbackModels]);
 
-  return { mainModel, liteModel, fallbackModels, fullChain };
+  return { mainModel, fallbackModels, fullChain };
 }
 
 export function selectGeminiModel(
   options: SelectGeminiModelOptions,
 ): ModelSelectionResult {
   const env = options.env ?? process.env;
-  const { mainModel, liteModel, fallbackModels, fullChain } =
-    resolveGeminiModelConfig(options, env);
-
-  const envThresholdRaw = env.GEMINI_SHORT_NOTICE_MAX_CHARS;
-  const parsedThreshold =
-    options.shortNoticeMaxChars ??
-    (envThresholdRaw !== undefined && envThresholdRaw.trim() !== ""
-      ? Number(envThresholdRaw)
-      : NaN);
-  const threshold =
-    Number.isFinite(parsedThreshold) && parsedThreshold >= 0
-      ? Math.floor(parsedThreshold)
-      : DEFAULT_SHORT_NOTICE_MAX_CHARS;
+  const { mainModel, fullChain } = resolveGeminiModelConfig(options, env);
 
   const charCount = options.rawText.trim().length;
 
   if (options.modelOverride?.trim()) {
     const override = options.modelOverride.trim();
-    let models = dedupePreserveOrder([
+    const models = dedupePreserveOrder([
       override,
       ...fullChain.filter((m) => m !== override),
     ]);
-    if (override !== liteModel) {
-      models = moveModelLast(models, liteModel);
-    }
     return {
       model: override,
       models,
       tier: "override",
       reason: "CLI/옵션으로 모델 직접 지정",
       charCount,
-      threshold,
+      threshold: 0,
     };
   }
 
@@ -229,25 +199,9 @@ export function selectGeminiModel(
       model: mainModel,
       models: fullChain,
       tier: "main",
-      reason: "이전 버전 Diff 비교 포함",
+      reason: "이전 버전 Diff 비교 포함 — 상위 3단계 폴백 체인",
       charCount,
-      threshold,
-    };
-  }
-
-  if (charCount <= threshold) {
-    const entryModel = fallbackModels[fallbackModels.length - 1] ?? mainModel;
-    const models =
-      entryModel === liteModel
-        ? dedupePreserveOrder([liteModel, mainModel, ...fallbackModels])
-        : dedupePreserveOrder([entryModel, liteModel]);
-    return {
-      model: entryModel,
-      models,
-      tier: "lite",
-      reason: `짧은 공지 (${charCount.toLocaleString("en-US")}자 <= ${threshold.toLocaleString("en-US")}자) — Flash 하위 진입, ${liteModel} 최종 폴백`,
-      charCount,
-      threshold,
+      threshold: 0,
     };
   }
 
@@ -255,9 +209,9 @@ export function selectGeminiModel(
     model: mainModel,
     models: fullChain,
     tier: "main",
-    reason: `일반/대형 공지 (${charCount.toLocaleString("en-US")}자 > ${threshold.toLocaleString("en-US")}자) — 일일 한도 소진 시 체인 폴백, ${liteModel} 최종 폴백`,
+    reason: `통합 상위 폴백 체인 (${fullChain.join(" -> ")})`,
     charCount,
-    threshold,
+    threshold: 0,
   };
 }
 
@@ -2087,24 +2041,154 @@ export function computeGeminiOverloadRetryDelayMs(params: {
   return Math.round(cappedMs * jitterFactor);
 }
 
-class GeminiModelRateLimiter {
-  private readonly nextAllowedAtByModel = new Map<string, number>();
-  private chain: Promise<void> = Promise.resolve();
+/**
+ * 한국어/ASCII 혼합 패치노트의 Gemini 토큰 수를 보수적으로 추정합니다.
+ * (비ASCII 1.15 토큰/자, ASCII 0.35 토큰/자)
+ */
+export function estimateGeminiTokens(text: string): number {
+  if (!text) return 0;
+  let nonAscii = 0;
+  let ascii = 0;
+  for (let i = 0; i < text.length; i++) {
+    if (text.charCodeAt(i) > 0x7f) {
+      nonAscii++;
+    } else {
+      ascii++;
+    }
+  }
+  return Math.ceil(nonAscii * 1.15 + ascii * 0.35);
+}
 
-  constructor(
-    private readonly minIntervalMsForModel: (model: string) => number,
-  ) {}
+export interface GeminiModelRateLimiterOptions {
+  minIntervalMs: number;
+  maxRequestsPerWindow?: number;
+  maxTokensPerWindow?: number;
+  windowMs?: number;
+  now?: () => number;
+  sleepImpl?: (ms: number) => Promise<void>;
+}
 
-  waitTurn(model: string): Promise<void> {
-    const run = async () => {
-      const intervalMs = Math.max(0, this.minIntervalMsForModel(model));
-      const nextAllowedAt = this.nextAllowedAtByModel.get(model) ?? 0;
-      const waitMs = Math.max(0, nextAllowedAt - Date.now());
-      if (waitMs > 0) {
-        await sleep(waitMs);
+export interface GeminiRateLimitLease {
+  updateTokens: (actualTokens: number) => void;
+}
+
+/**
+ * Gemini 모델별 5 RPM + 250K TPM 롤링 윈도우 제한기.
+ * 최소 요청 간격, 분당 요청 수(RPM), 분당 토큰 수(TPM)를 모두 만족할 때까지 대기합니다.
+ */
+export class GeminiModelRateLimiter {
+  private readonly entriesByModel = new Map<
+    string,
+    Array<{ timestamp: number; tokens: number }>
+  >();
+  private readonly lastRequestAtByModel = new Map<string, number>();
+  private chain: Promise<unknown> = Promise.resolve();
+
+  private readonly minIntervalMs: number;
+  private readonly maxRequestsPerWindow: number;
+  private readonly maxTokensPerWindow: number;
+  private readonly windowMs: number;
+  private readonly now: () => number;
+  private readonly sleepImpl: (ms: number) => Promise<void>;
+
+  constructor(options: GeminiModelRateLimiterOptions) {
+    this.minIntervalMs = Math.max(0, Math.floor(options.minIntervalMs));
+    this.maxRequestsPerWindow = Math.max(
+      0,
+      Math.floor(options.maxRequestsPerWindow ?? 0),
+    );
+    this.maxTokensPerWindow = Math.max(
+      0,
+      Math.floor(options.maxTokensPerWindow ?? 0),
+    );
+    this.windowMs = Math.max(
+      1_000,
+      Math.floor(options.windowMs ?? DEFAULT_GEMINI_RATE_WINDOW_MS),
+    );
+    this.now = options.now ?? (() => Date.now());
+    this.sleepImpl = options.sleepImpl ?? sleep;
+  }
+
+  waitTurn(
+    model: string,
+    estimatedTokens = 0,
+  ): Promise<GeminiRateLimitLease> {
+    const safeTokens = Math.max(0, Math.ceil(estimatedTokens));
+    const run = async (): Promise<GeminiRateLimitLease> => {
+      const entries = this.entriesByModel.get(model) ?? [];
+      this.entriesByModel.set(model, entries);
+
+      while (true) {
+        const currentNow = this.now();
+        while (
+          entries.length > 0 &&
+          currentNow - entries[0].timestamp >= this.windowMs
+        ) {
+          entries.shift();
+        }
+
+        const lastRequestAt = this.lastRequestAtByModel.get(model) ?? -Infinity;
+        const intervalWaitMs =
+          this.minIntervalMs > 0 && Number.isFinite(lastRequestAt)
+            ? Math.max(0, lastRequestAt + this.minIntervalMs - currentNow)
+            : 0;
+
+        let rpmWaitMs = 0;
+        if (
+          this.maxRequestsPerWindow > 0 &&
+          entries.length >= this.maxRequestsPerWindow
+        ) {
+          rpmWaitMs = Math.max(
+            0,
+            entries[0].timestamp + this.windowMs - currentNow,
+          );
+        }
+
+        let tpmWaitMs = 0;
+        if (this.maxTokensPerWindow > 0 && entries.length > 0) {
+          let usedTokens = 0;
+          for (const entry of entries) {
+            usedTokens += entry.tokens;
+          }
+          if (usedTokens + safeTokens > this.maxTokensPerWindow) {
+            let remaining = usedTokens;
+            let expireIdx = entries.length - 1;
+            for (let i = 0; i < entries.length; i++) {
+              remaining -= entries[i].tokens;
+              expireIdx = i;
+              if (remaining + safeTokens <= this.maxTokensPerWindow) {
+                break;
+              }
+            }
+            tpmWaitMs = Math.max(
+              0,
+              entries[expireIdx].timestamp + this.windowMs - currentNow,
+            );
+          }
+        }
+
+        const waitMs = Math.max(intervalWaitMs, rpmWaitMs, tpmWaitMs);
+        if (waitMs > 0) {
+          await this.sleepImpl(waitMs);
+          continue;
+        }
+        break;
       }
-      this.nextAllowedAtByModel.set(model, Date.now() + intervalMs);
+
+      const startedAt = this.now();
+      const entry = { timestamp: startedAt, tokens: safeTokens };
+      entries.push(entry);
+      this.lastRequestAtByModel.set(model, startedAt);
+
+      return {
+        updateTokens: (actualTokens: number) => {
+          if (Number.isFinite(actualTokens) && actualTokens > 0) {
+            entry.tokens = Math.ceil(actualTokens);
+          }
+        },
+      };
     };
+
     const next = this.chain.then(run, run);
     this.chain = next.catch(() => {});
     return next;
@@ -2249,6 +2333,9 @@ async function executeGeminiJsonRequest(params: {
   const markFailed = (model: string) => {
     if (!failedModels.includes(model)) failedModels.push(model);
   };
+  const estimatedPromptTokens =
+    estimateGeminiTokens(params.systemPrompt) +
+    estimateGeminiTokens(params.userPrompt);
 
   for (
     let modelIdx = 0;
@@ -2282,13 +2369,23 @@ async function executeGeminiJsonRequest(params: {
       }
 
       totalAttempts++;
-      await params.rateLimiter.waitTurn(activeModel);
+      const lease = await params.rateLimiter.waitTurn(
+        activeModel,
+        estimatedPromptTokens,
+      );
       console.log(
         `[${params.logPrefix}] 모델 ${modelIdx + 1}/${params.models.length} (${activeModel}) 시도 ${totalAttempts} 요청`,
       );
 
       try {
         const outcome = await callWithTimeout(activeModel);
+        const actualTokens =
+          outcome.usageMetadata?.totalTokenCount ??
+          ((outcome.usageMetadata?.promptTokenCount ?? 0) +
+            (outcome.usageMetadata?.candidatesTokenCount ?? 0));
+        if (actualTokens > 0) {
+          lease.updateTokens(actualTokens);
+        }
         const text = (outcome.text ?? "").trim();
         if (!text) {
           transientAttempt++;
@@ -2633,11 +2730,13 @@ export async function analyzePatchWithGemini(
         ),
     ),
   );
-  const rateLimiter = new GeminiModelRateLimiter((model) => {
-    if (instantDelays) return 0;
-    return model === modelConfig.liteModel
-      ? DEFAULT_GEMINI_LITE_MIN_REQUEST_INTERVAL_MS
-      : DEFAULT_GEMINI_FLASH_MIN_REQUEST_INTERVAL_MS;
+  const rateLimiter = new GeminiModelRateLimiter({
+    minIntervalMs: instantDelays
+      ? 0
+      : DEFAULT_GEMINI_FLASH_MIN_REQUEST_INTERVAL_MS,
+    maxRequestsPerWindow: instantDelays ? 0 : DEFAULT_GEMINI_RPM_LIMIT,
+    maxTokensPerWindow: instantDelays ? 0 : DEFAULT_GEMINI_TPM_LIMIT,
+    windowMs: DEFAULT_GEMINI_RATE_WINDOW_MS,
   });
   const requestTimeoutMs = Math.max(
     0,
@@ -2744,7 +2843,7 @@ export async function analyzePatchWithGemini(
 
   if (enableRefinement && authoritativePatch.items.length > 0) {
     const failedSet = new Set(res.failedModels);
-    let pass2Models = dedupePreserveOrder([
+    const pass2Models = dedupePreserveOrder([
       res.requestedModel,
       ...modelConfig.fullChain.filter(
         (m) =>
@@ -2753,9 +2852,6 @@ export async function analyzePatchWithGemini(
           !exhaustedModels.has(m),
       ),
     ]);
-    if (res.requestedModel !== modelConfig.liteModel) {
-      pass2Models = moveModelLast(pass2Models, modelConfig.liteModel);
-    }
 
     const refinementTimeoutMs = Math.max(
       0,

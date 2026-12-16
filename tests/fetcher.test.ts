@@ -80,6 +80,7 @@ describe("parsePatchHtml", () => {
     expect(before.bodyText).toContain("1.챌린저스 월드");
     expect(before.bodyText).toContain("| 최고 레벨 | 300 | 350 |");
     expect(before.title).toContain("1.2.209");
+    expect(before.publishedAt).toBe("2026-12-12");
     expect(before.latestRevisionDate).toBe("2026-12-13");
   });
 
@@ -261,8 +262,9 @@ describe("testworld automatic discovery", () => {
         return new Response(minorListHtml, { status: 200 });
       }
       const id = url.split("/").at(-1);
+      const dateStr = id === "213" ? "2026.12.15" : "2026.12.12";
       return new Response(
-        `<div class="new_board_con"><h1>클라이언트 1.2.209</h1><p>본문 ${id}</p></div>`,
+        `<div class="contents_wrap"><div class="qs_info_wrap"><p class="last">${dateStr}</p></div><div class="new_board_con"><h1>클라이언트 1.2.209</h1><p>본문 ${id}</p></div></div>`,
         { status: 200 },
       );
     });
@@ -298,5 +300,7 @@ describe("testworld automatic discovery", () => {
     expect(notice.bodyText).toContain("본문 210");
     expect(notice.bodyText).toContain("본문 209");
     expect(notice.bodyText).not.toContain("본문 208");
+    expect(notice.publishedAt).toBe("2026-12-12");
+    expect(notice.latestRevisionDate).toBe("2026-12-15");
   });
 });
