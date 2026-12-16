@@ -122,21 +122,27 @@
   }
 }
 
-/* Parisian Dawn mesh gradient backdrops */
+/* Desaturated ambient Parisian Dawn backdrop layer (3–6% subtle glow, GPU translate3d only) */
 .sky-backdrop {
-  background:
-    radial-gradient(62% 50% at 14% 28%, rgba(214, 164, 168, 0.44) 0%, transparent 62%),
-    radial-gradient(56% 48% at 88% 36%, rgba(94, 117, 142, 0.3) 0%, transparent 60%),
-    radial-gradient(64% 52% at 46% 6%, rgba(255, 252, 247, 0.9) 0%, transparent 64%),
-    linear-gradient(155deg, #f8f2ec 0%, #f1e3e0 52%, #dce2ea 100%);
+  position: fixed;
+  inset: -12%;
+  z-index: -1;
+  pointer-events: none;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+  background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(60% 48% at 18% 24%, rgba(202, 168, 171, 0.06) 0%, transparent 64%),
+    radial-gradient(56% 48% at 84% 34%, rgba(102, 120, 140, 0.055) 0%, transparent 62%),
+    radial-gradient(62% 50% at 48% 82%, rgba(186, 174, 168, 0.045) 0%, transparent 66%);
 }
 
 :root.dark .sky-backdrop {
-  background:
-    radial-gradient(58% 46% at 14% 18%, rgba(214, 164, 168, 0.18) 0%, transparent 62%),
-    radial-gradient(54% 48% at 86% 26%, rgba(94, 117, 142, 0.28) 0%, transparent 62%),
-    radial-gradient(60% 50% at 52% 88%, rgba(248, 242, 236, 0.06) 0%, transparent 64%),
-    linear-gradient(150deg, #171c24 0%, #243040 42%, #2b2228 76%, #171c24 100%);
+  background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(58% 46% at 16% 20%, rgba(214, 172, 176, 0.055) 0%, transparent 64%),
+    radial-gradient(54% 48% at 84% 28%, rgba(108, 132, 158, 0.06) 0%, transparent 64%),
+    radial-gradient(60% 50% at 52% 86%, rgba(248, 242, 236, 0.03) 0%, transparent 66%);
 }
 
 .ui-ink {
@@ -952,6 +958,10 @@ body::-webkit-scrollbar,
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+  .sky-backdrop {
+    will-change: auto;
+    transform: none !important;
   }
   *,
   *::before,

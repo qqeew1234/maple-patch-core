@@ -1,3 +1,4 @@
+import { initAmbientBackdrop } from "./ambientBackdrop";
 import { initHeaderMenus } from "./headerMenus";
 import { initScrollProgress } from "./scrollProgress";
 import { initTheme } from "./theme";
@@ -10,4 +11,5 @@ export function initHeader(): void {
   initCopyEmailButtons();
   initUpdatePoller();
   initScrollProgress();
+  initAmbientBackdrop();
 }
