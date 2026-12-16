@@ -46,31 +46,41 @@ export function comparePatchRecency(
 
 /**
  * 현재 진행 중인 테스트월드 메인 패치 주간이 있는지 판별합니다.
- * 최신 테섭 발행일이 최신 본섭 발행일보다 뒤라면 테섭 주간이 활성 상태입니다.
+ * 최신 테섭 발행일이 최신 본섭 발행일보다 뒤이고,
+ * 공식 운영 종료일(periodEnd)이 지나지 않았을 때만 활성 상태로 봅니다.
  */
 export function findActiveTestworldPatch(
   entries: PatchIndexEntry[],
+  referenceDate?: string,
 ): PatchIndexEntry | null {
   const sorted = [...entries].sort(comparePatchRecency);
   const latestTest = sorted.find((e) => e.server === "test") ?? null;
   if (!latestTest) return null;
   const latestLive = sorted.find((e) => e.server === "live") ?? null;
-  if (!latestLive || latestTest.publishedAt > latestLive.publishedAt) {
-    return latestTest;
+  if (latestLive && latestTest.publishedAt <= latestLive.publishedAt) {
+    return null;
   }
-  return null;
+  if (
+    referenceDate &&
+    latestTest.periodEnd &&
+    referenceDate > latestTest.periodEnd
+  ) {
+    return null;
+  }
+  return latestTest;
 }
 
 /**
  * 테섭 메인 패치가 올라온 주간에는 이전 본섭 패치의 자동 갱신을 정지합니다.
- * 단, 새 본섭 정식 패치(publishedAt >= activeTest.publishedAt)가 올라오거나
- * --force가 지정되면 정상 수집을 허용합니다.
+ * 단, 새 본섭 정식 패치(publishedAt >= activeTest.publishedAt)가 올라오거나,
+ * 테섭 공식 운영기간(periodEnd)이 종료되었거나, --force가 지정되면 정상 수집을 허용합니다.
  */
 export function shouldPauseLiveSyncDuringTestWeek(params: {
   fetchedLivePatchId: string;
   fetchedLivePublishedAt: string;
   existingEntries: PatchIndexEntry[];
   force?: boolean;
+  todayIso?: string;
 }): {
   paused: boolean;
   activeTestPatch: PatchIndexEntry | null;
@@ -79,15 +89,19 @@ export function shouldPauseLiveSyncDuringTestWeek(params: {
   if (params.force) {
     return { paused: false, activeTestPatch: null };
   }
-  const activeTest = findActiveTestworldPatch(params.existingEntries);
+  const todayIso = params.todayIso ?? new Date().toISOString().slice(0, 10);
+  const activeTest = findActiveTestworldPatch(params.existingEntries, todayIso);
   if (!activeTest) {
     return { paused: false, activeTestPatch: null };
   }
   if (params.fetchedLivePublishedAt < activeTest.publishedAt) {
+    const periodText = activeTest.periodEnd
+      ? `${activeTest.publishedAt}~${activeTest.periodEnd}`
+      : activeTest.publishedAt;
     return {
       paused: true,
       activeTestPatch: activeTest,
-      reason: `테섭 메인 패치 주간(${activeTest.id}, ${activeTest.publishedAt}) 진행 중이므로 이전 본섭(${params.fetchedLivePatchId}, ${params.fetchedLivePublishedAt}) 자동 갱신을 정지합니다.`,
+      reason: `테섭 메인 패치 주간(${activeTest.id}, ${periodText}) 진행 중이므로 이전 본섭(${params.fetchedLivePatchId}, ${params.fetchedLivePublishedAt}) 자동 갱신을 정지합니다.`,
     };
   }
   return { paused: false, activeTestPatch: activeTest };
@@ -97,8 +111,9 @@ export function shouldPauseLiveSyncDuringTestWeek(params: {
  * 각 패치의 상태(진행 중 / 본섭 적용 중 / 종료)와 진행 기간 문자열을 계산합니다.
  */
 export function resolvePatchLifecycle(
-  patch: Pick<PatchIndexEntry, "id" | "server" | "publishedAt">,
+  patch: Pick<PatchIndexEntry, "id" | "server" | "publishedAt" | "periodEnd">,
   allEntries: PatchIndexEntry[],
+  referenceDate?: string,
 ): PatchLifecycleInfo {
   const sorted = [...allEntries].sort(comparePatchRecency);
   const currentMainId = sorted[0]?.id ?? patch.id;
@@ -115,27 +130,39 @@ export function resolvePatchLifecycle(
       )
       .sort((a, b) => a.publishedAt.localeCompare(b.publishedAt))[0];
 
-    if (nextEntry) {
+    const endedByDate = Boolean(
+      referenceDate && patch.periodEnd && referenceDate > patch.periodEnd,
+    );
+
+    if (nextEntry || endedByDate) {
       const endDate =
-        nextEntry.publishedAt > patch.publishedAt
-          ? subtractOneIsoDay(nextEntry.publishedAt)
-          : nextEntry.publishedAt;
+        patch.periodEnd ??
+        (nextEntry
+          ? nextEntry.publishedAt > patch.publishedAt
+            ? subtractOneIsoDay(nextEntry.publishedAt)
+            : nextEntry.publishedAt
+          : null);
       return {
         status: "ended",
         badgeLabel: "테섭 종료",
         startDate,
         endDate,
-        periodLabel: `${formatDotDate(startDate)} ~ ${formatDotDate(endDate)}`,
+        periodLabel: endDate
+          ? `${formatDotDate(startDate)} ~ ${formatDotDate(endDate)}`
+          : formatDotDate(startDate),
         isCurrentMainWeek,
       };
     }
 
+    const officialEnd = patch.periodEnd ?? null;
     return {
       status: "active",
       badgeLabel: "테섭 진행 중",
       startDate,
-      endDate: null,
-      periodLabel: `${formatDotDate(startDate)} ~ 진행 중`,
+      endDate: officialEnd,
+      periodLabel: officialEnd
+        ? `${formatDotDate(startDate)} ~ ${formatDotDate(officialEnd)}`
+        : `${formatDotDate(startDate)} ~ 진행 중`,
       isCurrentMainWeek,
     };
   }
@@ -160,7 +187,7 @@ export function resolvePatchLifecycle(
     };
   }
 
-  const activeTest = findActiveTestworldPatch(allEntries);
+  const activeTest = findActiveTestworldPatch(allEntries, referenceDate);
   if (activeTest && activeTest.publishedAt > patch.publishedAt) {
     return {
       status: "live_standing",

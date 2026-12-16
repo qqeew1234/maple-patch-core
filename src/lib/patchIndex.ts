@@ -16,6 +16,7 @@ export function toPatchIndexEntry(patch: PatchSummary): PatchIndexEntry {
     title: patch.title,
     publishedAt: patch.publishedAt,
     updatedAt: patch.updatedAt,
+    ...(patch.periodEnd ? { periodEnd: patch.periodEnd } : {}),
     totalItems: patch.items.length,
   };
 }

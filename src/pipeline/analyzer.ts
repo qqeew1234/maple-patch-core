@@ -350,6 +350,7 @@ export interface AnalyzePatchOptions {
   patchId: string;
   publishedAt: string;
   updatedAt?: string;
+  periodEnd?: string;
   prevRawText?: string | null;
   previousVersionId?: string | null;
   revisionNotes?: string[];
@@ -1429,6 +1430,7 @@ function applyRefinementEntries(
       sourceUrl: basePatch.sourceUrl,
       publishedAt: basePatch.publishedAt,
       updatedAt: basePatch.updatedAt,
+      ...(basePatch.periodEnd ? { periodEnd: basePatch.periodEnd } : {}),
       previousVersionId: basePatch.previousVersionId,
     },
     refinedItemCount,
@@ -1459,6 +1461,7 @@ function validatePass1Patch(
             : {}),
           publishedAt: options.publishedAt,
           ...(options.updatedAt ? { updatedAt: options.updatedAt } : {}),
+          ...(options.periodEnd ? { periodEnd: options.periodEnd } : {}),
           previousVersionId: options.previousVersionId ?? null,
         }
       : stripped;

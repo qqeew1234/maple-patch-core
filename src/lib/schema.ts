@@ -110,6 +110,7 @@ export const PatchSummarySchema = z.object({
   title: z.string().max(500),
   publishedAt: SafeDateSchema,
   updatedAt: SafeDateSchema,
+  periodEnd: SafeDateSchema.optional(),
   sourceUrl: z
     .string()
     .refine((v) => /^https?:\/\//i.test(v), "http/https URL only"),
@@ -142,6 +143,7 @@ export const PatchIndexEntrySchema = z.object({
   title: z.string(),
   publishedAt: SafeDateSchema,
   updatedAt: SafeDateSchema,
+  periodEnd: SafeDateSchema.optional(),
   totalItems: z.number().int().nonnegative(),
 });
 

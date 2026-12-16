@@ -303,12 +303,14 @@ async function main() {
     ? (JSON.parse(existingMetaRaw) as {
         sha256?: string;
         publishedAt?: string;
+        periodEnd?: string;
         revisionNotes?: string[];
       })
     : null;
   const publishedAt = args.dateExplicit
     ? args.publishedAt
     : (existingMeta?.publishedAt ?? fetched.publishedAt ?? args.publishedAt);
+  const periodEnd = fetched.periodEnd ?? existingMeta?.periodEnd;
   const updatedAt =
     [fetched.latestRevisionDate, fetched.publishedAt, publishedAt]
       .filter((d): d is string => Boolean(d))
@@ -431,6 +433,7 @@ async function main() {
     sourceNotices: fetched.sourceNotices,
     title: fetched.title,
     publishedAt,
+    ...(periodEnd ? { periodEnd } : {}),
     sha256: fetched.sha256,
     fetchedAt: fetched.fetchedAt,
     revisionNotes: fetched.revisionNotes,
@@ -472,6 +475,7 @@ async function main() {
     patchId,
     publishedAt,
     updatedAt,
+    ...(periodEnd ? { periodEnd } : {}),
     prevRawText,
     previousVersionId: args.prev ?? null,
     revisionNotes: fetched.revisionNotes,

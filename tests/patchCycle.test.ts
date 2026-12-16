@@ -104,4 +104,46 @@ describe("patchCycle weekly lifecycle & live sync pause", () => {
     const sorted = [sameDayTest, sameDayLive].sort(comparePatchRecency);
     expect(sorted.map((e) => e.id)).toEqual(["1.2.422-live", "1.2.209-test"]);
   });
+
+  it("uses official testworld periodEnd for display and automatically resumes live sync once periodEnd passes", () => {
+    const testWithPeriod: PatchIndexEntry = {
+      ...testCurrent,
+      periodEnd: "2026-12-17",
+    };
+    const entries = [liveOld, testWithPeriod];
+
+    // 운영 기간 내(2026-12-16): 공식 종료일 표기 + 본섭 갱신 정지
+    expect(
+      resolvePatchLifecycle(testWithPeriod, entries, "2026-12-16"),
+    ).toMatchObject({
+      status: "active",
+      badgeLabel: "테섭 진행 중",
+      periodLabel: "2026.12.12 ~ 2026.12.17",
+    });
+    expect(
+      shouldPauseLiveSyncDuringTestWeek({
+        fetchedLivePatchId: "1.2.421-live",
+        fetchedLivePublishedAt: "2026-11-19",
+        existingEntries: entries,
+        todayIso: "2026-12-16",
+      }).paused,
+    ).toBe(true);
+
+    // 운영 기간 종료 후(2026-12-18): 테섭 종료 전환 + 본섭 갱신 재개
+    expect(
+      resolvePatchLifecycle(testWithPeriod, entries, "2026-12-18"),
+    ).toMatchObject({
+      status: "ended",
+      badgeLabel: "테섭 종료",
+      periodLabel: "2026.12.12 ~ 2026.12.17",
+    });
+    expect(
+      shouldPauseLiveSyncDuringTestWeek({
+        fetchedLivePatchId: "1.2.421-live",
+        fetchedLivePublishedAt: "2026-11-19",
+        existingEntries: entries,
+        todayIso: "2026-12-18",
+      }).paused,
+    ).toBe(false);
+  });
 });

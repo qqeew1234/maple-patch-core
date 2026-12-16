@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
   extractRevisionNotes,
+  extractTestworldOperationPeriod,
   fetchLatestTestworldNotice,
   fetchLivePatchNoticeWithFallback,
   isTestworldPatchNoticeTitle,
@@ -342,5 +343,50 @@ describe("testworld automatic discovery", () => {
       "https://maplestory.nexon.com/testworld/news/all/213",
       "https://maplestory.nexon.com/testworld/news/all/211",
     ]);
+  });
+
+  it("extracts official testworld operation period from '[오픈] 테스트월드 운영기간 안내' notice without fetching it as patch body", async () => {
+    expect(
+      extractTestworldOperationPeriod(
+        "[오픈] 테스트월드 운영기간 안내(2026.12.12~2026.12.17)",
+      ),
+    ).toEqual({ startDate: "2026-12-12", endDate: "2026-12-17" });
+    expect(
+      extractTestworldOperationPeriod(
+        "[오픈] 테스트월드 운영기간 안내(2026.12.29(화) ~ 01.04(월))",
+      ),
+    ).toEqual({ startDate: "2026-12-29", endDate: "2027-01-04" });
+    expect(
+      extractTestworldOperationPeriod("1.2.209 테스터 보상 지급 안내"),
+    ).toBeNull();
+
+    const listWithPeriod = `
+      <div class="test_world_list01">
+        <ul>
+          <li><a href="/testworld/news/all/216">[오픈] 테스트월드 운영기간 안내(2026.12.12~2026.12.17)</a></li>
+          <li><a href="/testworld/news/all/211">수정 클라이언트 1.2.209 릴리즈(이벤트)</a></li>
+        </ul>
+      </div>
+    `;
+    const fetchedUrls: string[] = [];
+    const mockFetch = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      fetchedUrls.push(url);
+      if (url.endsWith("/testworld/main")) {
+        return new Response(listWithPeriod, { status: 200 });
+      }
+      return new Response(
+        `<div class="contents_wrap"><div class="qs_info_wrap"><p class="last">2026.12.12</p></div><div class="new_board_con"><h1>클라이언트 1.2.209 릴리즈</h1><p>본문</p></div></div>`,
+        { status: 200 },
+      );
+    });
+
+    const notice = await fetchLatestTestworldNotice(mockFetch);
+    expect(notice.periodStart).toBe("2026-12-12");
+    expect(notice.periodEnd).toBe("2026-12-17");
+    expect(notice.publishedAt).toBe("2026-12-12");
+    expect(fetchedUrls).not.toContain(
+      "https://maplestory.nexon.com/testworld/news/all/216",
+    );
   });
 });

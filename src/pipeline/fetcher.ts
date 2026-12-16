@@ -20,6 +20,8 @@ export interface FetchedPatchNotice {
   sha256: string;
   fetchedAt: string;
   publishedAt?: string;
+  periodStart?: string;
+  periodEnd?: string;
   latestRevisionDate?: string;
   noticeId?: number;
   source?: NoticeSource;
@@ -337,6 +339,36 @@ const TESTWORLD_NON_PATCH_RE =
   /감사|테스터\s*보상|보상\s*지급|당첨|선정|설문|점검\s*안내|오픈\s*안내|종료\s*안내/;
 const TESTWORLD_PATCH_KEYWORD_RE = /릴리즈|업데이트|패치|마이너/;
 const TESTWORLD_VERSION_RE = /\d+\.\d+\.\d+(?:\(\d+\))?/;
+const TESTWORLD_PERIOD_TITLE_RE = /운영\s*기간/;
+const TESTWORLD_PERIOD_RANGE_RE =
+  /(20\d{2})[.\-/](\d{1,2})[.\-/](\d{1,2})(?:\([^)]*\))?\s*[~–-]\s*(?:(20\d{2})[.\-/])?(\d{1,2})[.\-/](\d{1,2})/;
+
+/**
+ * `[오픈] 테스트월드 운영기간 안내(2026.12.12~2026.12.17)` 형식의 제목에서
+ * 공식 테스트월드 시작일/종료일(YYYY-MM-DD)을 추출합니다.
+ */
+export function extractTestworldOperationPeriod(
+  title: string,
+): { startDate: string; endDate: string } | null {
+  const trimmed = title.trim();
+  if (!trimmed || !TESTWORLD_PERIOD_TITLE_RE.test(trimmed)) return null;
+  const match = trimmed.match(TESTWORLD_PERIOD_RANGE_RE);
+  if (!match) return null;
+
+  const startYear = Number(match[1]);
+  const startMonth = Number(match[2]);
+  const startDay = Number(match[3]);
+  const endMonth = Number(match[5]);
+  const endDay = Number(match[6]);
+  let endYear = match[4] ? Number(match[4]) : startYear;
+  if (!match[4] && endMonth < startMonth) {
+    endYear = startYear + 1;
+  }
+
+  const startDate = `${startYear}-${String(startMonth).padStart(2, "0")}-${String(startDay).padStart(2, "0")}`;
+  const endDate = `${endYear}-${String(endMonth).padStart(2, "0")}-${String(endDay).padStart(2, "0")}`;
+  return { startDate, endDate };
+}
 
 /**
  * 테스트월드 게시판 공지 중 실제 패치/릴리즈/마이너 공지만 선별합니다.
@@ -348,6 +380,46 @@ export function isTestworldPatchNoticeTitle(title: string): boolean {
   if (!TESTWORLD_VERSION_RE.test(trimmed)) return false;
   if (TESTWORLD_NON_PATCH_RE.test(trimmed)) return false;
   return TESTWORLD_PATCH_KEYWORD_RE.test(trimmed);
+}
+
+function parseTestworldMainHtml(
+  html: string,
+  listUrl: string,
+): {
+  notices: TestworldNoticeLink[];
+  operationPeriod: { startDate: string; endDate: string } | null;
+} {
+  const $ = cheerio.load(html);
+  const notices: TestworldNoticeLink[] = [];
+  let operationPeriod: { startDate: string; endDate: string } | null = null;
+
+  $(".test_world_list01 a[href]").each((_, el) => {
+    const href = $(el).attr("href");
+    const title = $(el).text().replace(/\s+/g, " ").trim();
+    if (!href || !title) return;
+    const url = resolveUrl(href, listUrl);
+    if (!/^https:\/\/maplestory\.nexon\.com\/testworld\/news\/all\/\d+\/?$/i.test(url)) {
+      return;
+    }
+    if (!operationPeriod) {
+      const parsedPeriod = extractTestworldOperationPeriod(title);
+      if (parsedPeriod) {
+        operationPeriod = parsedPeriod;
+      }
+    }
+    if (!isTestworldPatchNoticeTitle(title)) return;
+    const version = title.match(TESTWORLD_VERSION_RE)?.[0];
+    if (version) notices.push({ url, title, version });
+  });
+
+  const latest = notices[0];
+  if (!latest) {
+    throw new Error("테스트월드 메인에서 버전이 포함된 공지를 찾지 못했습니다.");
+  }
+  return {
+    notices: notices.filter((notice) => notice.version === latest.version),
+    operationPeriod,
+  };
 }
 
 /** 테스트월드 메인에 나열된 같은 클라이언트 버전의 공지 링크를 찾습니다. */
@@ -362,27 +434,7 @@ export async function listLatestTestworldNotices(
   if (!res.ok) {
     throw new Error(`테스트월드 목록 페이지 요청 실패 (${res.status}): ${listUrl}`);
   }
-
-  const $ = cheerio.load(await res.text());
-  const notices: TestworldNoticeLink[] = [];
-  $(".test_world_list01 a[href]").each((_, el) => {
-    const href = $(el).attr("href");
-    const title = $(el).text().replace(/\s+/g, " ").trim();
-    if (!href || !title) return;
-    const url = resolveUrl(href, listUrl);
-    if (!/^https:\/\/maplestory\.nexon\.com\/testworld\/news\/all\/\d+\/?$/i.test(url)) {
-      return;
-    }
-    if (!isTestworldPatchNoticeTitle(title)) return;
-    const version = title.match(TESTWORLD_VERSION_RE)?.[0];
-    if (version) notices.push({ url, title, version });
-  });
-
-  const latest = notices[0];
-  if (!latest) {
-    throw new Error("테스트월드 메인에서 버전이 포함된 공지를 찾지 못했습니다.");
-  }
-  return notices.filter((notice) => notice.version === latest.version);
+  return parseTestworldMainHtml(await res.text(), listUrl).notices;
 }
 
 export interface FetchLatestTestworldOptions {
@@ -397,7 +449,18 @@ export async function fetchLatestTestworldNotice(
   fetchImpl: typeof fetch = fetch,
   options: FetchLatestTestworldOptions = {},
 ): Promise<FetchedPatchNotice> {
-  const notices = await listLatestTestworldNotices(fetchImpl);
+  const listUrl = "https://maplestory.nexon.com/testworld/main";
+  const listRes = await fetchImpl(listUrl, {
+    headers: CRAWL_HEADERS,
+    signal: AbortSignal.timeout(DEFAULT_FETCH_TIMEOUT_MS),
+  });
+  if (!listRes.ok) {
+    throw new Error(`테스트월드 목록 페이지 요청 실패 (${listRes.status}): ${listUrl}`);
+  }
+  const { notices, operationPeriod } = parseTestworldMainHtml(
+    await listRes.text(),
+    listUrl,
+  );
   const latestVersion = notices[0].version;
   const seenUrls = new Set(notices.map((n) => n.url.replace(/\/+$/, "")));
 
@@ -440,7 +503,14 @@ export async function fetchLatestTestworldNotice(
     .map((notice) => notice.publishedAt)
     .filter((date): date is string => Boolean(date))
     .sort();
-  const earliestPublishedAt = publishedDates[0];
+  const earliestPublishedAt = publishedDates[0] ?? operationPeriod?.startDate;
+  const periodMatchesRelease =
+    operationPeriod !== null &&
+    (!earliestPublishedAt ||
+      Math.abs(
+        Date.parse(operationPeriod.startDate) - Date.parse(earliestPublishedAt),
+      ) <=
+        14 * 86_400_000);
   const latestRevisionDate = [
     ...fetched.map((notice) => notice.latestRevisionDate),
     ...publishedDates,
@@ -461,6 +531,12 @@ export async function fetchLatestTestworldNotice(
       url: sourceUrl,
     })),
     ...(earliestPublishedAt ? { publishedAt: earliestPublishedAt } : {}),
+    ...(periodMatchesRelease
+      ? {
+          periodStart: operationPeriod.startDate,
+          periodEnd: operationPeriod.endDate,
+        }
+      : {}),
     ...(latestRevisionDate ? { latestRevisionDate } : {}),
   };
 }
