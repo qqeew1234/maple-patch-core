@@ -120,9 +120,38 @@
   position: fixed;
   inset: 0;
   z-index: -1;
+  overflow: hidden;
   pointer-events: none;
   background-color: transparent;
   background-image: none;
+}
+
+.sky-gradient {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  will-change: transform;
+  animation: ambient-gradient-wander var(--wander-duration, 32s) ease-in-out infinite;
+}
+
+@keyframes ambient-gradient-wander {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  25% {
+    transform: translate3d(var(--wander-x), var(--wander-y-neg), 0)
+      scale(var(--wander-scale-a));
+  }
+  50% {
+    transform: translate3d(var(--wander-x-neg), var(--wander-y), 0)
+      scale(var(--wander-scale-b));
+  }
+  75% {
+    transform: translate3d(var(--wander-x-half), var(--wander-y-half), 0)
+      scale(1.02);
+  }
 }
 
 .ui-ink {
@@ -920,5 +949,9 @@ body::-webkit-scrollbar,
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
+  }
+  .sky-gradient {
+    animation-duration: 55s !important;
+    animation-iteration-count: infinite !important;
   }
 }
