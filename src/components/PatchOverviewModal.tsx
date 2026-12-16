@@ -104,8 +104,8 @@ export function buildPatchOverviewSlide(
                 const meta = resolveDiffMeta(d, fallbackYear);
                 const kindTone =
                   meta.kind === "added"
-                    ? "text-emerald-700 dark:text-emerald-300"
-                    : "text-amber-700 dark:text-amber-300";
+                    ? "text-[var(--tone-positive)]"
+                    : "text-[var(--tone-warning)]";
                 return (
                   <div
                     key={idx}
@@ -164,8 +164,8 @@ export function buildPatchOverviewSlide(
                       <span
                         className={`text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--pill-bg)] tabular-nums ${
                           rev.kind === "added"
-                            ? "text-emerald-700 dark:text-emerald-300"
-                            : "text-amber-700 dark:text-amber-300"
+                            ? "text-[var(--tone-positive)]"
+                            : "text-[var(--tone-warning)]"
                         }`}
                       >
                         {revisionKindLabel(rev.kind)}

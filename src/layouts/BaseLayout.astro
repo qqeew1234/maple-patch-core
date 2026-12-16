@@ -79,7 +79,7 @@ const websiteJsonLdJson = websiteJsonLd
     <title>{title}</title>
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex, follow" />}
-    <meta id="meta-theme-color" name="theme-color" content="#13284a" />
+    <meta id="meta-theme-color" name="theme-color" content="#171c24" />
     <link rel="canonical" href={canonicalUrl} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
@@ -125,15 +125,15 @@ const websiteJsonLdJson = websiteJsonLd
             document.documentElement.classList.remove("dark");
           }
           var tc = document.getElementById("meta-theme-color");
-          if (tc) tc.setAttribute("content", isDark ? "#13284a" : "#e6e9f0");
+          if (tc) tc.setAttribute("content", isDark ? "#171c24" : "#f8f2ec");
         } catch (e) {}
       })();
     </script>
   </head>
-  <body class="font-sans antialiased min-h-screen overflow-x-clip transition-colors duration-300 selection:bg-blue-500/25">
+  <body class="font-sans antialiased min-h-screen overflow-x-clip transition-colors duration-300 selection:bg-[#d6a4a8]/30">
     <a
       href="#main-content"
-      class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-blue-600 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+      class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-[#5e758e] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#f8f2ec]"
     >
       본문 바로가기
     </a>
@@ -303,7 +303,7 @@ const websiteJsonLdJson = websiteJsonLd
               >
                 <span
                   id="manual-theme-dot"
-                  class="hidden absolute top-1.5 -right-1.5 w-1.5 h-1.5 rounded-full bg-amber-300"
+                  class="hidden absolute top-1.5 -right-1.5 w-1.5 h-1.5 rounded-full bg-[#d6a4a8]"
                   aria-hidden="true"
                 ></span>
                 <span class="leading-none">테마</span>
@@ -383,7 +383,7 @@ const websiteJsonLdJson = websiteJsonLd
       class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-200 opacity-0 translate-y-2"
     >
       <div class="ui-surface-strong px-4 py-2 rounded-full text-xs font-medium ui-ink flex items-center gap-2 whitespace-nowrap max-w-[calc(100vw-2.5rem)] overflow-hidden">
-        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
+        <span class="w-1.5 h-1.5 rounded-full bg-[var(--accent)] shrink-0"></span>
         <span id="toast-message" class="min-w-0 truncate"></span>
       </div>
     </div>

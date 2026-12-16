@@ -92,8 +92,8 @@ export function AxiosStoryItem({
         isSlim
           ? `group w-full cursor-pointer rounded-xl px-4 py-3 text-left transition-colors ${
               isFocused
-                ? "bg-white/[0.1] ring-1 ring-inset ring-sky-400/50"
-                : "bg-white/[0.025] ring-1 ring-inset ring-white/[0.06] hover:bg-white/[0.05] hover:ring-white/15"
+                ? "bg-[var(--pill-hover)] ring-1 ring-inset ring-[var(--accent)]/60"
+                : "bg-[var(--bg-surface)]/45 ring-1 ring-inset ring-[var(--line-inner)] hover:bg-[var(--pill-bg)] hover:ring-[var(--line)]"
             }`
           : "axios-article group flex flex-col overflow-hidden h-auto md:h-[340px] rounded-2xl p-5 sm:p-6 cursor-pointer text-left"
       }
@@ -144,8 +144,8 @@ export function AxiosStoryItem({
             isSlim
               ? `line-clamp-2 text-[1rem] font-bold leading-[1.4] tracking-[-0.02em] ko-heading ${
                   isFocused
-                    ? "text-white"
-                    : "text-slate-300 group-hover:text-white"
+                    ? "ui-ink"
+                    : "ui-ink-sub group-hover:ui-ink"
                 }`
               : "line-clamp-2 text-[1.125rem] sm:text-[1.25rem] font-bold leading-[1.38] tracking-[-0.02em] ui-ink ko-heading md:line-clamp-1 md:h-[1.725rem]"
           }

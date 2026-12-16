@@ -672,7 +672,7 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
         <div className="modal-shell flex min-h-0 flex-1 overflow-hidden rounded-2xl">
           <aside
             aria-label="패치 항목 목록"
-            className="modal-scroll-hidden w-[330px] shrink-0 overflow-y-auto overscroll-contain border-r border-white/10 bg-black/15 [scroll-behavior:auto]"
+            className="modal-scroll-hidden w-[330px] shrink-0 overflow-y-auto overscroll-contain border-r border-[var(--line-inner)] bg-[var(--bg-inset)] [scroll-behavior:auto]"
           >
             <div className="space-y-2 p-2.5 pb-6">
               {slides.map((slide, idx) => {
@@ -686,8 +686,8 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
                       onClick={() => goToSlide(idx)}
                       className={`group w-full cursor-pointer rounded-xl px-4 py-3 text-left transition-colors ${
                         overviewOpen
-                          ? "bg-white/[0.1] ring-1 ring-inset ring-sky-400/50"
-                          : "bg-white/[0.025] ring-1 ring-inset ring-white/[0.06] hover:bg-white/[0.05] hover:ring-white/15"
+                          ? "bg-[var(--pill-hover)] ring-1 ring-inset ring-[var(--accent)]/60"
+                          : "bg-[var(--bg-surface)]/45 ring-1 ring-inset ring-[var(--line-inner)] hover:bg-[var(--pill-bg)] hover:ring-[var(--line)]"
                       }`}
                     >
                       <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs font-semibold tracking-[-0.01em] text-[var(--accent)]">
@@ -696,8 +696,8 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
                       <span
                         className={`mt-2 block line-clamp-2 text-[1rem] font-bold leading-[1.4] tracking-[-0.02em] ko-heading ${
                           overviewOpen
-                            ? "text-white"
-                            : "text-slate-300 group-hover:text-white"
+                            ? "ui-ink"
+                            : "ui-ink-sub group-hover:ui-ink"
                         }`}
                       >
                         {patch.title}
@@ -752,7 +752,7 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
                   disabled={!handlePrev}
                   aria-label="이전 항목"
                   title="이전 항목 (←)"
-                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-white/5 text-[var(--ink-muted)] transition-colors hover:bg-white/10 hover:text-[var(--ink-primary)] disabled:pointer-events-none disabled:opacity-35"
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[var(--line-inner)] bg-[var(--pill-bg)] text-[var(--ink-muted)] transition-colors hover:bg-[var(--pill-hover)] hover:text-[var(--ink-primary)] disabled:pointer-events-none disabled:opacity-35"
                 >
                   <ChevronLeft className="h-5 w-5" />
                 </button>
@@ -762,7 +762,7 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
                   disabled={!handleNext}
                   aria-label="다음 항목"
                   title="다음 항목 (→)"
-                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-white/5 text-[var(--ink-muted)] transition-colors hover:bg-white/10 hover:text-[var(--ink-primary)] disabled:pointer-events-none disabled:opacity-35"
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[var(--line-inner)] bg-[var(--pill-bg)] text-[var(--ink-muted)] transition-colors hover:bg-[var(--pill-hover)] hover:text-[var(--ink-primary)] disabled:pointer-events-none disabled:opacity-35"
                 >
                   <ChevronRight className="h-5 w-5" />
                 </button>
@@ -772,7 +772,7 @@ export function AxiosPatchFeed({ patch }: AxiosPatchFeedProps) {
                   onClick={handleCloseModal}
                   aria-label="닫기"
                   title="닫기 (Esc)"
-                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-white/5 text-[var(--ink-muted)] transition-colors hover:bg-white/10 hover:text-[var(--ink-primary)]"
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[var(--line-inner)] bg-[var(--pill-bg)] text-[var(--ink-muted)] transition-colors hover:bg-[var(--pill-hover)] hover:text-[var(--ink-primary)]"
                 >
                   <X className="h-5 w-5" />
                 </button>

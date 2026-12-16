@@ -141,8 +141,8 @@ describe("revisions helper", () => {
   it("maps revision kinds to labels and tone classes", () => {
     expect(revisionKindLabel("added")).toBe("추가");
     expect(revisionKindLabel("modified")).toBe("수정");
-    expect(revisionToneClass("added")).toContain("emerald");
-    expect(revisionToneClass("modified")).toContain("amber");
+    expect(revisionToneClass("added")).toContain("--tone-positive");
+    expect(revisionToneClass("modified")).toContain("--tone-warning");
   });
 
   it("avoids fraction and future event-end date false positives and parses short/dot dates with HH:mm", () => {

@@ -40,7 +40,7 @@ export function applyThemeMode(mode: ThemeMode, notify = false): void {
     document.documentElement.classList.remove("dark");
   }
   const tc = document.getElementById("meta-theme-color");
-  if (tc) tc.setAttribute("content", isDark ? "#13284a" : "#e6e9f0");
+  if (tc) tc.setAttribute("content", isDark ? "#171c24" : "#f8f2ec");
 
   document
     .querySelectorAll<HTMLElement>("[data-theme-mode]")

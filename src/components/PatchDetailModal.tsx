@@ -75,7 +75,7 @@ export function buildPatchDetailSlide(
             <strong
               className={`font-semibold ${
                 effectiveRevision.kind === "added"
-                  ? "text-emerald-700 dark:text-emerald-300"
+                  ? "text-[var(--tone-positive)]"
                   : "text-[var(--accent)]"
               }`}
             >

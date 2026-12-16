@@ -48,15 +48,15 @@ export const IMPACT_LABEL: Record<
 > = {
   buff: {
     label: "상향",
-    toneClass: "text-emerald-700 dark:text-emerald-300",
+    toneClass: "text-[var(--tone-positive)]",
   },
   nerf: {
     label: "하향",
-    toneClass: "text-rose-700 dark:text-rose-300",
+    toneClass: "text-[var(--tone-negative)]",
   },
   mixed: {
     label: "복합",
-    toneClass: "text-amber-700 dark:text-amber-300",
+    toneClass: "text-[var(--tone-warning)]",
   },
   neutral: {
     label: "변동없음",
@@ -89,9 +89,9 @@ export function revisionKindLabel(kind: RevisionKind): string {
   return kind === "added" ? "추가" : "수정";
 }
 
-/** 추가(emerald)/수정(amber) 배지 톤 클래스 단일 출처. */
+/** 추가(positive)/수정(warning) 배지 톤 클래스 단일 출처. */
 export function revisionToneClass(kind: RevisionKind): string {
   return kind === "added"
-    ? "text-emerald-700 dark:text-emerald-300"
-    : "text-amber-700 dark:text-amber-300";
+    ? "text-[var(--tone-positive)]"
+    : "text-[var(--tone-warning)]";
 }
