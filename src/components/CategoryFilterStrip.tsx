@@ -5,21 +5,26 @@ export type CategoryFilter = Category | "all" | "revised";
 
 interface CategoryFilterStripProps {
   category: CategoryFilter;
-  revisedCount: number;
+  counts: Record<CategoryFilter, number>;
   onCategoryChange: (category: CategoryFilter) => void;
 }
 
 export function CategoryFilterStrip({
   category,
-  revisedCount,
+  counts,
   onCategoryChange,
 }: CategoryFilterStripProps) {
+  const visibleCategories = CATEGORY_FILTER_ORDER.filter(
+    (c) => c.id === "all" || (counts[c.id] ?? 0) > 0 || category === c.id,
+  );
+  const revisedCount = counts.revised ?? 0;
+
   return (
     <nav
       aria-label="카테고리 필터"
       className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1"
     >
-      {CATEGORY_FILTER_ORDER.map((c) => {
+      {visibleCategories.map((c) => {
         const active = category === c.id;
         return (
           <button
@@ -30,7 +35,12 @@ export function CategoryFilterStrip({
             onClick={() => onCategoryChange(c.id)}
             className="obs-trigger-btn inline-flex flex-col items-center gap-1 text-xs sm:text-[13px] font-semibold tracking-tight whitespace-nowrap cursor-pointer"
           >
-            <span className="leading-none">{c.label}</span>
+            <span className="inline-flex items-baseline gap-1 leading-none">
+              <span>{c.label}</span>
+              <span className="text-[11px] font-medium tabular-nums opacity-65">
+                {counts[c.id] ?? 0}
+              </span>
+            </span>
             <span className="obs-trigger-indicator" aria-hidden="true" />
           </button>
         );
@@ -43,8 +53,11 @@ export function CategoryFilterStrip({
           onClick={() => onCategoryChange("revised")}
           className="obs-trigger-btn inline-flex flex-col items-center gap-1 text-xs sm:text-[13px] font-semibold tracking-tight whitespace-nowrap cursor-pointer"
         >
-          <span className="leading-none tabular-nums">
-            수정·추가 ({revisedCount})
+          <span className="inline-flex items-baseline gap-1 leading-none">
+            <span>사후 수정</span>
+            <span className="text-[11px] font-medium tabular-nums opacity-65">
+              {revisedCount}
+            </span>
           </span>
           <span className="obs-trigger-indicator" aria-hidden="true" />
         </button>

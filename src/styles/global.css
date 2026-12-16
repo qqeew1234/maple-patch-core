@@ -329,7 +329,8 @@
   opacity: 0;
   background: linear-gradient(90deg, #d6a4a8, #5e758e);
   border-radius: 999px;
-  width: 16px;
+  width: 100%;
+  min-width: 16px;
   height: 1.5px;
   transition: opacity var(--motion-duration-base), transform var(--motion-duration-base) var(--motion-ease);
   transform: scaleX(0.35);

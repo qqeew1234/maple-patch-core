@@ -97,6 +97,31 @@ export function AxiosPatchFeed({
   const displayUpdatedAt = useMemo(() => resolvePatchUpdatedAt(patch), [patch]);
   const fallbackYear = patch.publishedAt.slice(0, 4);
 
+  const categoryCounts = useMemo<Record<CategoryFilter, number>>(() => {
+    const counts = {
+      all: sortedAll.length,
+      revised: revisionMap.size,
+      economy: 0,
+      meso: 0,
+      balance: 0,
+      bugfix_impact: 0,
+      qol: 0,
+      reward: 0,
+      cash: 0,
+      bm: 0,
+      event_routine: 0,
+      cosmetic: 0,
+      pcbang: 0,
+      archive: 0,
+    } satisfies Record<CategoryFilter, number>;
+    for (const item of sortedAll) {
+      for (const cat of item.categories) {
+        counts[cat] += 1;
+      }
+    }
+    return counts;
+  }, [sortedAll, revisionMap]);
+
   const searchIndex = useMemo(
     () => buildSearchIndex(patch, revisionMap),
     [patch, revisionMap],
@@ -378,9 +403,13 @@ export function AxiosPatchFeed({
       "revised",
       ...CATEGORY_FILTER_ORDER.map((c) => c.id),
     ]);
-    const validCategory: CategoryFilter = validCategoryIds.has(saved.category)
+    const candidateCategory: CategoryFilter = validCategoryIds.has(saved.category)
       ? (saved.category as CategoryFilter)
       : "all";
+    const validCategory: CategoryFilter =
+      candidateCategory === "all" || (categoryCounts[candidateCategory] ?? 0) > 0
+        ? candidateCategory
+        : "all";
     const restoredQuery = saved.query;
 
     if (
@@ -415,7 +444,7 @@ export function AxiosPatchFeed({
         window.scrollTo({ top: saved.scrollY, behavior: "instant" });
       });
     }
-  }, [patch.id, itemMap, filterByCategory, sortedAll, searchIndex]);
+  }, [patch.id, itemMap, filterByCategory, sortedAll, searchIndex, categoryCounts]);
 
   // Desktop inline pane: reset its own scroll position on slide change.
   useEffect(() => {
@@ -630,7 +659,7 @@ export function AxiosPatchFeed({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <CategoryFilterStrip
             category={category}
-            revisedCount={revisionMap.size}
+            counts={categoryCounts}
             onCategoryChange={handleCategoryChange}
           />
           <div className="ml-auto w-full sm:w-auto">
