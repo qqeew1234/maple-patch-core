@@ -747,6 +747,13 @@ body::-webkit-scrollbar,
   background: var(--bg-accent-soft);
 }
 
+#detail-rail-list .rail-card-active {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  box-shadow: 0 1px 0 var(--line);
+}
+
 :root.dark .rail-card-active {
   border-bottom-color: var(--line);
   background: var(--bg-elevated);

@@ -475,9 +475,12 @@ export function AxiosPatchFeed({
     if (!isDesktopDetailOpen) return;
     const key = overviewOpen ? "__overview__" : expandedItemId;
     if (!key) return;
-    slimRefs.current
-      .get(key)
-      ?.scrollIntoView({ block: "nearest", behavior: "auto" });
+    slimRefs.current.get(key)?.scrollIntoView({
+      block: "start",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
+    });
   }, [isDesktopDetailOpen, overviewOpen, expandedItemId, currentSlideIndex]);
 
   // Desktop inline pane keyboard shortcuts (the mobile deck owns its own).
