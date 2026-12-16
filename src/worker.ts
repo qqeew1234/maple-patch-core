@@ -67,6 +67,18 @@ async function handleWorkerFetch(
       }),
     );
   }
+  // HTML 문서는 배포 직후 최신 패치 내용을 즉시 반영하도록 캐시 금지
+  if ((assetRes.headers.get("Content-Type") ?? "").includes("text/html")) {
+    const headers = new Headers(assetRes.headers);
+    headers.set("Cache-Control", "no-store, no-cache, must-revalidate");
+    return withSecurityHeaders(
+      new Response(assetRes.body, {
+        status: assetRes.status,
+        statusText: assetRes.statusText,
+        headers,
+      }),
+    );
+  }
   return withSecurityHeaders(assetRes);
 }
 

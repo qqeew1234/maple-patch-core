@@ -73,7 +73,7 @@ const websiteJsonLdJson = websiteJsonLd
 ---
 
 <!doctype html>
-<html lang="ko" class="dark">
+<html lang="ko" class="dark" data-build-id={BUILD_ID}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -359,35 +359,6 @@ const websiteJsonLdJson = websiteJsonLd
           </div>
         </div>
       </footer>
-    </div>
-
-    <!-- 사이트 업데이트 감지 리프레쉬 안내 -->
-    <div
-      id="update-banner"
-      data-build-id={BUILD_ID}
-      role="status"
-      aria-live="polite"
-      class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50"
-    >
-      <div class="ui-surface-strong px-4 py-2 rounded-full text-xs font-medium ui-ink flex items-center gap-3 whitespace-nowrap shadow-xl max-w-[calc(100vw-2.5rem)] overflow-hidden">
-        <span class="w-1.5 h-1.5 rounded-full bg-[var(--accent)] shrink-0"></span>
-        <span class="min-w-0 truncate">새 업데이트가 있습니다</span>
-        <button
-          type="button"
-          id="update-reload-btn"
-          class="footer-ghost-btn font-semibold text-[var(--accent)] cursor-pointer"
-        >
-          새로고침
-        </button>
-        <button
-          type="button"
-          id="update-banner-close-btn"
-          class="ui-ink-muted hover:ui-ink cursor-pointer leading-none"
-          aria-label="닫기"
-        >
-          ×
-        </button>
-      </div>
     </div>
 
     <!-- 윤윤 허브 토스트 -->

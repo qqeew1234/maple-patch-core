@@ -45,11 +45,14 @@ describe("Cloudflare Worker (/version.json, asset caching, security headers)", (
     expect(verRes.headers.get("X-Content-Type-Options")).toBe("nosniff");
   });
 
-  it("serves a full CSP (not frame-ancestors only) synced with public/_headers", async () => {
+  it("serves a full CSP (not frame-ancestors only) synced with public/_headers and disables HTML caching", async () => {
     const { env } = createMockEnv();
     const res = await worker.fetch(
       new Request("https://maplepatch.yunyun.page/"),
       env,
+    );
+    expect(res.headers.get("Cache-Control")).toBe(
+      "no-store, no-cache, must-revalidate",
     );
     const csp = res.headers.get("Content-Security-Policy");
     expect(csp).toBe(CONTENT_SECURITY_POLICY);

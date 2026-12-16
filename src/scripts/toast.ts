@@ -1,6 +1,6 @@
 let toastTimer: number | null = null;
 
-export function showToast(msg: string): void {
+export function showToast(msg: string, durationMs = 2200): void {
   const el = document.getElementById("toast");
   const txt = document.getElementById("toast-message");
   if (!el || !txt) return;
@@ -12,7 +12,7 @@ export function showToast(msg: string): void {
     toastTimer = null;
     el.classList.add("opacity-0", "translate-y-2");
     el.classList.remove("opacity-100", "translate-y-0");
-  }, 2200);
+  }, durationMs);
 }
 
 export function copyEmail(email: string): void {

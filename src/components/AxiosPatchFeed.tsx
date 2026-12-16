@@ -12,6 +12,12 @@ import {
   resolvePatchUpdatedAt,
 } from "@/algorithms/revisions";
 import type { PatchLifecycleInfo } from "@/lib/patchCycle";
+import { CATEGORY_FILTER_ORDER } from "@/lib/labels";
+import {
+  BEFORE_UPDATE_RELOAD_EVENT,
+  consumeFeedViewState,
+  saveFeedViewState,
+} from "@/lib/viewStateRestore";
 import type { PatchIndexEntry, PatchSummary } from "@/lib/schema";
 import { closeHeaderMenus } from "@/scripts/headerMenus";
 import { AxiosStoryItem } from "./AxiosStoryItem";
@@ -53,6 +59,21 @@ export function AxiosPatchFeed({
   const suppressScrollRestoreRef = useRef(false);
   const slimRefs = useRef<Map<string, HTMLElement>>(new Map());
   const wasDesktopDetailOpenRef = useRef(false);
+  const pendingDetailScrollTopRef = useRef<number | null>(null);
+  const viewStateRef = useRef({
+    patchId: patch.id,
+    expandedItemId,
+    overviewOpen,
+    category,
+    query,
+  });
+  viewStateRef.current = {
+    patchId: patch.id,
+    expandedItemId,
+    overviewOpen,
+    category,
+    query,
+  };
 
   const registerSlimElement = useCallback(
     (id: string, el: HTMLElement | null) => {
@@ -332,10 +353,79 @@ export function AxiosPatchFeed({
       ? () => goToSlide(currentSlideIndex + 1)
       : undefined;
 
+  // 강제 업데이트 리로드 직전 현재 보고 있던 카드·필터·스크롤 상태 저장
+  useEffect(() => {
+    const handleBeforeReload = () => {
+      saveFeedViewState({
+        ...viewStateRef.current,
+        scrollY: window.scrollY,
+        detailScrollTop: detailScrollRef.current?.scrollTop ?? 0,
+      });
+    };
+    window.addEventListener(BEFORE_UPDATE_RELOAD_EVENT, handleBeforeReload);
+    return () => {
+      window.removeEventListener(BEFORE_UPDATE_RELOAD_EVENT, handleBeforeReload);
+    };
+  }, []);
+
+  // 강제 업데이트 리로드 직후 저장된 카드·필터·스크롤 상태 1회 복원 (SSR 하이드레이션 안전)
+  useEffect(() => {
+    const saved = consumeFeedViewState(patch.id);
+    if (!saved) return;
+
+    const validCategoryIds = new Set<string>([
+      "all",
+      "revised",
+      ...CATEGORY_FILTER_ORDER.map((c) => c.id),
+    ]);
+    const validCategory: CategoryFilter = validCategoryIds.has(saved.category)
+      ? (saved.category as CategoryFilter)
+      : "all";
+    const restoredQuery = saved.query;
+
+    if (
+      saved.overviewOpen &&
+      validCategory === "all" &&
+      tokenizeSearchQuery(restoredQuery).length === 0
+    ) {
+      pendingDetailScrollTopRef.current = saved.detailScrollTop;
+      setOverviewOpen(true);
+      return;
+    }
+
+    if (saved.expandedItemId && itemMap.has(saved.expandedItemId)) {
+      const surviving = searchItems(
+        filterByCategory(validCategory, sortedAll),
+        restoredQuery,
+        searchIndex,
+      );
+      if (surviving.some((item) => item.id === saved.expandedItemId)) {
+        if (validCategory !== "all") setCategory(validCategory);
+        if (restoredQuery) setQuery(restoredQuery);
+      }
+      pendingDetailScrollTopRef.current = saved.detailScrollTop;
+      setExpandedItemId(saved.expandedItemId);
+      return;
+    }
+
+    if (validCategory !== "all") setCategory(validCategory);
+    if (restoredQuery) setQuery(restoredQuery);
+    if (saved.scrollY > 0) {
+      window.requestAnimationFrame(() => {
+        window.scrollTo({ top: saved.scrollY, behavior: "instant" });
+      });
+    }
+  }, [patch.id, itemMap, filterByCategory, sortedAll, searchIndex]);
+
   // Desktop inline pane: reset its own scroll position on slide change.
   useEffect(() => {
     if (isDesktopDetailOpen && detailScrollRef.current) {
-      detailScrollRef.current.scrollTop = 0;
+      if (pendingDetailScrollTopRef.current !== null) {
+        detailScrollRef.current.scrollTop = pendingDetailScrollTopRef.current;
+        pendingDetailScrollTopRef.current = null;
+      } else {
+        detailScrollRef.current.scrollTop = 0;
+      }
     }
   }, [isDesktopDetailOpen, currentSlide?.key]);
 
