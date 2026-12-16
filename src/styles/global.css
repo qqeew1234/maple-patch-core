@@ -99,6 +99,7 @@
 
   body {
     background-color: var(--bg-canvas);
+    isolation: isolate;
     font-family: var(--font-sans);
     color: var(--ink-primary);
     word-break: keep-all;
@@ -114,124 +115,35 @@
   }
 }
 
-/* Random-sized, softly blended gradient fields behind the page content. */
+/* One-shot low-resolution procedural background plus a fine grain overlay. */
 .sky-backdrop {
   position: fixed;
-  inset: -12%;
-  z-index: 0;
+  inset: 0;
+  z-index: -1;
   overflow: hidden;
   pointer-events: none;
-  will-change: transform;
-  transform: translate3d(0, 0, 0);
   background: transparent;
 }
 
-.sky-gradient {
+.sky-canvas {
   position: absolute;
+  inset: -10%;
   display: block;
-  width: var(--gradient-width, 78vw);
-  height: var(--gradient-height, 72vh);
-  left: var(--gradient-left, -12%);
-  top: var(--gradient-top, -18%);
-  clip-path: polygon(
-    50% 2%, 68% 7%, 86% 16%, 98% 34%, 94% 54%, 88% 73%, 70% 91%,
-    51% 98%, 32% 92%, 13% 81%, 3% 60%, 7% 39%, 20% 20%, 35% 8%
-  );
-  filter: blur(56px);
-  will-change: transform;
+  width: 120%;
+  height: 120%;
+  filter: blur(64px);
+  transform: scale(1.15);
+  transform-origin: center;
+  image-rendering: auto;
 }
 
-.sky-gradient-one {
-  --drift-x: 128px;
-  --drift-y: 104px;
-  --scale-min: 0.95;
-  --scale-max: 1.08;
-  background:
-    radial-gradient(ellipse at 28% 36%, rgba(196, 152, 158, 0.065), transparent 58%),
-    radial-gradient(ellipse at 76% 68%, rgba(196, 152, 158, 0.045), transparent 62%),
-    linear-gradient(128deg, rgba(196, 152, 158, 0.02), rgba(196, 152, 158, 0.055) 52%, rgba(196, 152, 158, 0.025));
-  animation: sky-gradient-one-drift 10s ease-in-out infinite alternate;
-  animation-delay: var(--gradient-delay, 0s);
-}
-
-.sky-gradient-two {
-  --drift-x: 148px;
-  --drift-y: 120px;
-  --scale-min: 0.96;
-  --scale-max: 1.07;
-  background:
-    radial-gradient(ellipse at 68% 32%, rgba(96, 118, 142, 0.065), transparent 58%),
-    radial-gradient(ellipse at 32% 72%, rgba(96, 118, 142, 0.045), transparent 62%),
-    linear-gradient(42deg, rgba(96, 118, 142, 0.02), rgba(96, 118, 142, 0.055) 48%, rgba(96, 118, 142, 0.025));
-  animation: sky-gradient-two-drift 14s ease-in-out infinite alternate;
-  animation-delay: var(--gradient-delay, 0s);
-}
-
-.sky-gradient-three {
-  --drift-x: 120px;
-  --drift-y: 136px;
-  --scale-min: 0.95;
-  --scale-max: 1.08;
-  background:
-    radial-gradient(ellipse at 38% 68%, rgba(180, 162, 156, 0.06), transparent 58%),
-    radial-gradient(ellipse at 72% 28%, rgba(180, 162, 156, 0.04), transparent 62%),
-    linear-gradient(152deg, rgba(180, 162, 156, 0.02), rgba(180, 162, 156, 0.05) 50%, rgba(180, 162, 156, 0.025));
-  animation: sky-gradient-three-drift 18s ease-in-out infinite alternate;
-  animation-delay: var(--gradient-delay, 0s);
-}
-
-:root.dark .sky-gradient-one {
-  background:
-    radial-gradient(ellipse at 28% 36%, rgba(214, 168, 174, 0.07), transparent 58%),
-    radial-gradient(ellipse at 76% 68%, rgba(214, 168, 174, 0.05), transparent 62%),
-    linear-gradient(128deg, rgba(214, 168, 174, 0.025), rgba(214, 168, 174, 0.06) 52%, rgba(214, 168, 174, 0.03));
-}
-
-:root.dark .sky-gradient-two {
-  background:
-    radial-gradient(ellipse at 68% 32%, rgba(104, 134, 166, 0.07), transparent 58%),
-    radial-gradient(ellipse at 32% 72%, rgba(104, 134, 166, 0.05), transparent 62%),
-    linear-gradient(42deg, rgba(104, 134, 166, 0.025), rgba(104, 134, 166, 0.06) 48%, rgba(104, 134, 166, 0.03));
-}
-
-:root.dark .sky-gradient-three {
-  background:
-    radial-gradient(ellipse at 38% 68%, rgba(226, 214, 206, 0.065), transparent 58%),
-    radial-gradient(ellipse at 72% 28%, rgba(226, 214, 206, 0.045), transparent 62%),
-    linear-gradient(152deg, rgba(226, 214, 206, 0.025), rgba(226, 214, 206, 0.055) 50%, rgba(226, 214, 206, 0.03));
-}
-
-@keyframes sky-gradient-one-drift {
-  from {
-    transform: translate3d(calc(-1 * var(--drift-x)), var(--drift-y), 0)
-      scale(var(--scale-min));
-  }
-  to {
-    transform: translate3d(var(--drift-x), calc(-1 * var(--drift-y)), 0)
-      scale(var(--scale-max));
-  }
-}
-
-@keyframes sky-gradient-two-drift {
-  from {
-    transform: translate3d(var(--drift-x), calc(-1 * var(--drift-y)), 0)
-      scale(var(--scale-max));
-  }
-  to {
-    transform: translate3d(calc(-1 * var(--drift-x)), var(--drift-y), 0)
-      scale(var(--scale-min));
-  }
-}
-
-@keyframes sky-gradient-three-drift {
-  from {
-    transform: translate3d(calc(-1 * var(--drift-x)), calc(-1 * var(--drift-y)), 0)
-      scale(var(--scale-min));
-  }
-  to {
-    transform: translate3d(var(--drift-x), var(--drift-y), 0)
-      scale(var(--scale-max));
-  }
+.sky-grain {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.03;
+  mix-blend-mode: overlay;
 }
 
 .ui-ink {
@@ -1022,9 +934,6 @@ body::-webkit-scrollbar,
   html {
     scroll-behavior: auto;
   }
-  .sky-backdrop {
-    will-change: auto;
-  }
   *,
   *::before,
   *::after {
@@ -1032,27 +941,5 @@ body::-webkit-scrollbar,
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
-  }
-  /* Keep the decorative backdrop moving gently instead of freezing it outright. */
-  .sky-gradient {
-    animation-duration: 30s !important;
-    animation-iteration-count: infinite !important;
-  }
-  .sky-gradient-one,
-  .sky-gradient-two,
-  .sky-gradient-three {
-    --drift-x: 36px;
-    --drift-y: 32px;
-    --scale-min: 0.99;
-    --scale-max: 1.01;
-  }
-  .sky-gradient-one {
-    animation-duration: 30s !important;
-  }
-  .sky-gradient-two {
-    animation-duration: 42s !important;
-  }
-  .sky-gradient-three {
-    animation-duration: 54s !important;
   }
 }
