@@ -159,56 +159,30 @@ export interface ImportanceTierRule {
   description: string;
 }
 
-export interface ScoringDimensionRule {
-  axis: string;
-  detail: string;
-}
-
-/**
- * 점수 인플레이션을 막고 항목 간 변별력을 확보하기 위한 3축 세부 채점 기준.
- */
-export const SCORING_DIMENSIONS: readonly ScoringDimensionRule[] = [
-  {
-    axis: "파급 범위 (Reach)",
-    detail:
-      "전 유저 공통(최고) > 중~고스펙 다수 > 극소수 최상위(300레벨↑·초고스펙)·단일 직업(감점). 예: 350만렙·300레벨 지역은 대형 콘텐츠지만 실체감 유저 비율이 극소수이므로 전 유저 경제·6차 시스템보다 한 단계 낮게 평가",
-  },
-  {
-    axis: "체감 강도 (Magnitude)",
-    detail:
-      "게임플레이·재화·스펙 구조 자체의 근본 변화(최고) > 수치·편의성 개선 > 소규모 잡물약·부가 기능",
-  },
-  {
-    axis: "지속성 (Permanence)",
-    detail:
-      "영구 시스템·경제 구조·직업 리마스터(가산) > 대형 시즌 콘텐츠(챌린저스·버닝·시즌 보스) > 단기 이벤트·로얄/코디",
-  },
-] as const;
-
 export const IMPORTANCE_TIERS: readonly ImportanceTierRule[] = [
   {
     range: "88~96",
     label: "S · 패치 헤드라인",
     description:
-      "전 유저에게 영구적으로 큰 파급을 주는 초대형 변화(옥션 통합·결정석·마일리지 폐지 등 경제 대격변, 전 유저 6차 HEXA 신규 코어·스펙업 시스템, 신규 영구 상위 보스·신규 직업 중 패치 최핵심). 극소수 최상위(300레벨↑) 전용 확장이나 기간 한정 시즌 보스는 A티어로 구분",
+      "신규 보스, 단일 직업 리마스터·신규 직업, 6차 HEXA 신규 코어·스펙업/강화 시스템, 만렙 확장·신규 지역, 전 유저 경제 대격변(옥션 통합·결정석·마일리지 폐지 등)",
   },
   {
     range: "76~87",
     label: "A · 시즌·메타 핵심",
     description:
-      "겨울·여름 대형 시즌 핵심(챌린저스 월드, 하이퍼/HEXA/아이템 버닝), 단일 직업 대형 리마스터, 핵심 영구 스펙·메타 개편(아티팩트 영구화·보조무기 전승·직변권), 최상위 만렙·신규 지역(300레벨↑), 신규 시즌 보스, 다수 직업 밸런스 패치, 보스·UI 대형 편의성 개편",
+      "챌린저스 월드, 하이퍼/HEXA/아이템 버닝, 다수 직업 밸런스 패치, 보스·UI 대형 편의성 개편, 아티팩트·보조무기 전승·직변권 등 핵심 스펙·메타 변화",
   },
   {
     range: "58~75",
     label: "B · 주요 변화·BM",
     description:
-      "단일 직업 국소 밸런스 조정(수치·쿨타임·구조 일부 수정, 최대 75점), 주요 유료 패스·확률형 상자·콜라보 BM, 1티어 성장 재화 메인 이벤트, 치명적 전투·보스·튕김 오류 수정, 특정 직업군·기능 변경",
+      "단일 직업 국소 밸런스 조정(수치·쿨타임·구조 일부 수정), 유료 패스·확률형 상자·콜라보 BM, 1티어 성장 재화 이벤트, 소규모 경제·드롭 조정, 치명적 전투·보스·튕김 오류 수정",
   },
   {
     range: "38~57",
     label: "C · 일반 업데이트",
     description:
-      "소규모 드롭·잡물약 메소 조정, 일반 사냥/미션 이벤트·코인샵, 코디·로얄·헤어/성형, PC방 접속 보상, 일반 오류 수정 묶음",
+      "일반 이벤트·출석·코인샵, 코디·로얄·헤어/성형, PC방 접속 보상, 일반 오류 수정 묶음",
   },
   {
     range: "10~34",
@@ -282,8 +256,7 @@ export const BALANCE_STRUCTURAL_TAG_GUIDE: readonly string[] = [
 ] as const;
 
 export const EXTRACTION_RULES: readonly string[] = [
-  `[점수 변별력 확보]: 같은 티어 내에서도 파급 범위(전 유저 vs 극소수/단일 직업) × 체감 강도 × 지속성(영구 vs 기간 한정)에 따라 점수를 세밀하게 차등 배분하세요. 항목들을 90점대에 몰아넣지 말고, 90점 이상은 전 유저 영구 대격변 핵심 항목에만 제한적으로 부여하세요.`,
-  `[밸런스 이중 판정 및 리마스터 구분]: 단발 퍼뎀×타수 이론 총합 변화율(theoretical_damage_delta_pct)과 별개로 시전/생성 시간 단축, 선후딜, 즉발화, 사출기 발동 보전 여부를 structural_tags에 추출하세요(가급적 표준 태그 사용: ${BALANCE_STRUCTURAL_TAG_GUIDE.join(", ")}). 단일 직업이라도 대형 리마스터·신규 직업은 A~S티어로 채점하고 structural_tags에 "리마스터" 또는 "신규_직업"을 포함하세요(75점 상한 제외). 반면 단일 직업 국소 수치·쿨타임·구조 일부 조정은 B티어(최대 ${SCORE_GUARDRAILS.singleJobLocalBalanceMaxBaseScore}점)로 채점하세요.`,
+  `[밸런스 이중 판정 및 리마스터 구분]: 단발 퍼뎀×타수 이론 총합 변화율(theoretical_damage_delta_pct)과 별개로 시전/생성 시간 단축, 선후딜, 즉발화, 사출기 발동 보전 여부를 structural_tags에 추출하세요(가급적 표준 태그 사용: ${BALANCE_STRUCTURAL_TAG_GUIDE.join(", ")}). 단일 직업이라도 리마스터·신규 직업은 S티어(88~96점)로 채점하고 structural_tags에 "리마스터" 또는 "신규_직업"을 포함하세요. 반면 단일 직업 국소 수치·쿨타임·구조 일부 조정은 B티어(최대 ${SCORE_GUARDRAILS.singleJobLocalBalanceMaxBaseScore}점)로 채점하세요.`,
   `[묶음 카드 채점 (bundle_max_score / bundle_count)]: 여러 자잘한 오류 수정·일반 편의성·참고 항목을 하나의 묶음 카드로 합칠 때는 개별 점수를 합산하지 마세요. 묶음 내 가장 중요한 단일 항목의 S~D 티어 점수를 bundle_max_score(0~100), 묶인 항목 개수를 bundle_count(2 이상 정수)에 기입하고, baseScore는 bundle_max_score × 1.1(최대 1.2배, 상한 ${SCORE_GUARDRAILS.bundleMaxScore}점) 기준으로 산정하세요. 단일 주제 카드는 bundle_max_score와 bundle_count를 모두 null로 두세요. 또한 일반 스킬 밸런스 조정은 "balance"로만 분류하고 "bugfix_impact"와 혼용하지 마세요.`,
   `[제약 조건 분리]: 괄호·각주의 '메포 불가, 마일리지 불가, 교환 불가, 카르마, 기간제, 염색 불가, 추경 미적용, 당일 완료 버튼 클릭 필수' 등을 warnings[]에 분리하세요. 공지의 '넥슨캐시로만 구매 가능'은 '메포 불가'로, '마일리지 사용 불가'는 '마일리지 불가'로, '창고/월드 내 이동 불가'는 '교환 불가'로 표준화해 카드 1줄 요약(line-clamp-1)에서 잘리지 않도록 각 항목을 15자 이내 명사형 제약 키워드로 작성하고, 가장 치명적인 제약을 맨 앞(0번 인덱스)에 배치하세요.`,
   `[BM 총비용 산출 & subtitle 상호배타]: 고정가 유료 패스(max_milestone_count: 1 포함)와 확률형 상자(최대 누적 천장 횟수 기준) 모두 bm_cost_breakdown에 단가·최대 횟수·총액(unit_price × max_milestone_count = max_milestone_total)을 기재하세요. 단가가 서로 다른 상품(예: 코디 컬렉션 vs 굿즈 컬렉션)은 반드시 별도 카드로 분리하고, 본품+애드온 연계 BM(예: 직업 변경권 + 체인지 스크롤, 제네시스 패스 / PLUS)은 details 0번 불릿에 합산 최대 총비용을 병기하세요. bm_cost_breakdown을 기재한 항목은 subtitle을 반드시 null로 두고, bm_cost_breakdown을 채울 수 없는 단순 캐시 가격 안내만 subtitle에 1줄 개조식 태그(예: '1,500캐시 · 메포 불가 · 1회 교환', 서술형 종결어미 금지)로 작성하세요.`,

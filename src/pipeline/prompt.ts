@@ -4,17 +4,12 @@ import {
   CATEGORY_CLASSIFICATION_RULES,
   EXTRACTION_RULES,
   IMPORTANCE_TIERS,
-  SCORING_DIMENSIONS,
 } from "../algorithms/patchScoring";
 import type { PatchSummary } from "../lib/schema";
 
 const CATEGORY_GUIDE_LINES = CATEGORY_CLASSIFICATION_RULES.map(
   (r) =>
     `- ${r.category} (${r.label}): ${r.criteria} | 공존·구분: ${r.coexistRule}`,
-).join("\n");
-
-const SCORING_DIMENSION_LINES = SCORING_DIMENSIONS.map(
-  (d) => `- ${d.axis}: ${d.detail}`,
 ).join("\n");
 
 const IMPORTANCE_TIER_LINES = IMPORTANCE_TIERS.map(
@@ -35,9 +30,6 @@ export const SYSTEM_PROMPT = `당신은 메이플스토리 공식 패치노트�
 ## 카테고리 분류 기준 (categories — 1개 이상 다중 태그 허용, archive는 단독 사용)
 분류를 임의로 묶지 말고, 하나의 항목이 복수 카테고리에 해당하면 해당하는 태그를 모두 categories 배열에 넣으세요.
 ${CATEGORY_GUIDE_LINES}
-
-## 세부 채점 3축 (점수 인플레이션 방지 · 변별력 기준)
-${SCORING_DIMENSION_LINES}
 
 ## 기본 측정 점수(baseScore: 0~100) 산정 기준
 ${IMPORTANCE_TIER_LINES}
@@ -661,9 +653,6 @@ export const REFINEMENT_SYSTEM_PROMPT = `당신은 '멮패치핵심'의 2차 분
 
 ## 카테고리 분류 기준 (12종 — 다중 태그 허용, archive는 단독 사용)
 ${CATEGORY_GUIDE_LINES}
-
-## 세부 채점 3축 (점수 인플레이션 방지 · 변별력 기준)
-${SCORING_DIMENSION_LINES}
 
 ## 기본 중요도(baseScore: 0~100) 상대 균형 기준
 ${IMPORTANCE_TIER_LINES}

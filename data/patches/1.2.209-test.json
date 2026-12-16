@@ -41,8 +41,155 @@
   ],
   "items": [
     {
-      "id": "1.2.209-auction-cross-world",
+      "id": "1.2.209-mechanic-remaster",
+      "baseScore": 95,
+      "metrics": {
+        "focusSeconds": 0,
+        "focusViews": 0
+      },
+      "categories": [
+        "balance"
+      ],
+      "title": "메카닉 리마스터 및 스킬 구조 전면 개편",
+      "summary": "메카닉의 메탈아머 탱크 모드를 삭제·통합하고 신규 스킬 추가 및 주력기·설치기·6차 스킬 계수와 구조를 전면 개편했습니다.",
+      "details": [
+        "메탈아머: 탱크·로켓 펀치·마그네틱 필드·타이탄 등 다수 스킬 삭제 및 메탈아머 단일 통합(크확 증가·사거리 400·피격 판정 완화)",
+        "신규 스킬 인센디어리 샷·벙커 쉘·플랭커: B-27·로봇 팩토리 리트로핏·풀 스로틀·멀티플 옵션 풀 디플로이·프론트라인 포트리스 추가",
+        "매시브 파이어 IRON-B VI 퍼뎀 781%(5타)·2차 폭발 267%(6타) 조정, 디스토션 필드 VI 쿨타임 20초·11타(9회 왜곡) 개편",
+        "메카 캐리어 함재기 데미지 595%→1444% 상향 및 쿨타임 60초→120초 증가, 그라운드 제로 강습 7249%·폭격 2601%(35회) 상향",
+        "오버 튜닝(최종뎀 42%→14%)·전투 최적화 시스템(10%→5%) 패시브 조정, SP·매크로·펫 버프 초기화 및 위장 염색 기능 삭제"
+      ],
+      "persona_impacts": [
+        {
+          "group": "job_specific",
+          "job": "메카닉",
+          "impact": "mixed",
+          "reason": "탱크 전환 불편이 해소되고 공격 속도 반영·추적형 소환수로 구조가 개편되나 메카 캐리어 쿨타임 및 패시브 수치 재조정이 동반됩니다."
+        }
+      ],
+      "warnings": [
+        "SP·매크로 초기화",
+        "위장 염색 기능 삭제"
+      ],
+      "balance_analysis": {
+        "job": "메카닉",
+        "skill": "메탈아머·매시브 파이어·디스토션 필드·메카 캐리어·그라운드 제로 등 전반",
+        "theoretical_damage_delta_pct": null,
+        "structural_tags": [
+          "리마스터",
+          "구조_개편",
+          "선후딜_단축",
+          "보스_사냥_분리",
+          "최종데미지_감소"
+        ],
+        "verdict": "탱크 모드와 구형 설치기를 삭제하고 공속 반영·타수 압축·추적형 로봇 구조로 재설계되었으며, 패시브 최종 데미지 분산 및 메카 캐리어 2분 주기 전환이 이루어졌습니다."
+      },
+      "diff_from_prev": null
+    },
+    {
+      "id": "1.2.209-max-level-350",
+      "baseScore": 94,
+      "metrics": {
+        "focusSeconds": 0,
+        "focusViews": 0
+      },
+      "categories": [
+        "balance",
+        "reward"
+      ],
+      "title": "캐릭터 최고 레벨 350 확장 및 299 경험치 감소",
+      "summary": "캐릭터 최고 레벨이 300에서 350으로 확장되며 299레벨 필요 경험치 하향 및 300레벨 이상 구간 경험치·레벨 차 기준이 적용됩니다.",
+      "details": [
+        "최고 레벨 300→350 확장, 350레벨 달성 시 'Lv.350의 축복'(공/마+70) 의자 지급 및 하이퍼 스탯 300레벨 지급 상한 유지",
+        "299레벨 필요 경험치 감소(기존 299~300레벨 캐릭터에 감소분 경험치 추가 지급)",
+        "300레벨 이상 몬스터 레벨 차 데미지 보정 미적용, 305+ 캐릭터 경험치·메소·드롭률 및 레범몬 판정 304 기준 고정",
+        "에디셔널·어빌리티·레벨퍼프 링·스킬 등 레벨 비례 효과 300레벨까지만 증가",
+        "300+ 캐릭터의 VIP 사우나·MVP 리조트·메카베리 농장·상급 EXP 사용 허용(309레벨 기준 상한)"
+      ],
+      "persona_impacts": [
+        {
+          "group": "high_spec",
+          "impact": "buff",
+          "reason": "300레벨 만렙 상한이 해제되어 추가 레벨업과 경험치 콘텐츠 이용이 가능해집니다."
+        }
+      ],
+      "warnings": [
+        "하이퍼·스탯 300레벨 상한",
+        "309레벨 경험치 상한"
+      ],
+      "diff_from_prev": null
+    },
+    {
+      "id": "1.2.209-ultima-polis-symbol",
       "baseScore": 93,
+      "metrics": {
+        "focusSeconds": 0,
+        "focusViews": 0
+      },
+      "categories": [
+        "meso",
+        "qol",
+        "reward"
+      ],
+      "title": "신규 300레벨 울티마 폴리스 및 프라임 심볼",
+      "summary": "300레벨 신규 지역 울티마 폴리스와 전용 '프라임 어센틱심볼', 메소·코어 소모 강화 시스템 '어센틱 스펙트럼'이 추가됩니다.",
+      "details": [
+        "300+ '[기어드락] 후일담' 완료 캐릭터 입장, 일일 퀘스트로 프라임 어센틱심볼 교환권 15개 획득(퀵패스 200 메포 지원)",
+        "프라임 어센틱심볼 1~11레벨(어센틱포스+10~110, 주스탯+500~2,500) 성장, 카탈리스트 사용 불가",
+        "신규 강화 '어센틱 스펙트럼': 회당 어센틱코어(교환 가능) 10개+1,000만 메소 소모해 6종 스탯 0~50강화(10·20·30·40 하락 방지)",
+        "50레벨 완성 시 크뎀+1%·보뎀+2.5%·방무+2.5%·뎀+2%·공마+50·스탯+500 획득",
+        "심볼 UI 프라임 탭 분리 및 2월 신규 보스 '하보크'에는 305 심볼(안타카) 미적용 예외 예고"
+      ],
+      "persona_impacts": [
+        {
+          "group": "high_spec",
+          "impact": "buff",
+          "reason": "300레벨 이후 신규 심볼과 스펙트럼 강화를 통해 대폭적인 스펙 상승이 가능합니다."
+        }
+      ],
+      "warnings": [
+        "카탈리스트 사용 불가",
+        "10단위 하락 방지 구간",
+        "300레벨 이상 제한"
+      ],
+      "diff_from_prev": null
+    },
+    {
+      "id": "1.2.209-hexa-stat4-limit-training",
+      "baseScore": 92,
+      "metrics": {
+        "focusSeconds": 0,
+        "focusViews": 0
+      },
+      "categories": [
+        "meso",
+        "reward",
+        "cash"
+      ],
+      "title": "HEXA 스탯 IV 코어 및 한계 수련 시스템 추가",
+      "summary": "275레벨 이상 HEXA 스탯 IV 코어와 290레벨 이상 사냥터 경험치를 최대 2.5배로 높이는 한계 수련이 추가됩니다.",
+      "details": [
+        "HEXA 스탯 IV: 275레벨·스탯 III 20레벨 이상 활성화 가능(솔 에르다 20개+조각 550개, 초기화 5,500만 메소)",
+        "한계 수련: 290+ 사냥터에서 최종 데미지 45~90% 감소 대신 사냥 경험치 1.5~2.5배 획득(7단계, 9,000마리 단위)",
+        "에리온의 동력석: 290+ 레범몬 100마리 처치 시 일 1개 수령(당일 미수령 소멸) 또는 주간 최대 50개 구매(개당 1,000 메포)",
+        "한계 수련 경험치 배율은 다른 추가 경험치 효과와 곱적용(룬·버닝 필드·이벤트 몬스터 제외)"
+      ],
+      "persona_impacts": [
+        {
+          "group": "high_spec",
+          "impact": "buff",
+          "reason": "HEXA 스탯 추가 성장과 고레벨 사냥 경험치 효율 극대화가 가능합니다."
+        }
+      ],
+      "warnings": [
+        "동력석 당일 미수령 소멸",
+        "동력석 7일 기간제"
+      ],
+      "diff_from_prev": null
+    },
+    {
+      "id": "1.2.209-auction-cross-world",
+      "baseScore": 91,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -72,7 +219,7 @@
       "diff_from_prev": null
     },
     {
-      "id": "1.2.209-hexa-stat4-limit-training",
+      "id": "1.2.209-season-boss-hilde",
       "baseScore": 90,
       "metrics": {
         "focusSeconds": 0,
@@ -81,27 +228,34 @@
       "categories": [
         "meso",
         "reward",
-        "cash"
+        "event_routine",
+        "cosmetic"
       ],
-      "title": "HEXA 스탯 IV 코어 및 한계 수련 시스템 추가",
-      "summary": "275레벨 이상 HEXA 스탯 IV 코어와 290레벨 이상 사냥터 경험치를 최대 2.5배로 높이는 한계 수련이 추가됩니다.",
+      "title": "신규 시즌 보스 힐데 및 격파 이벤트 추가",
+      "summary": "챌린저스 월드 전용 1인 시즌 보스 힐데가 추가되며, 에테르넬·칠흑 상자와 메소 주머니 및 격파 치장 보상을 획득할 수 있습니다.",
       "details": [
-        "HEXA 스탯 IV: 275레벨·스탯 III 20레벨 이상 활성화 가능(솔 에르다 20개+조각 550개, 초기화 5,500만 메소)",
-        "한계 수련: 290+ 사냥터에서 최종 데미지 45~90% 감소 대신 사냥 경험치 1.5~2.5배 획득(7단계, 9,000마리 단위)",
-        "에리온의 동력석: 290+ 레범몬 100마리 처치 시 일 1개 수령(당일 미수령 소멸) 또는 주간 최대 50개 구매(개당 1,000 메포)",
-        "한계 수련 경험치 배율은 다른 추가 경험치 효과와 곱적용(룬·버닝 필드·이벤트 몬스터 제외)"
+        "챌린저스 전용 주 1회 1인 보스(노멀 270+ / 하드 280+ / 익스트림 285+, 주간 보스 제한 미포함, 결정석 미드롭)",
+        "드롭 보상: 황금 메소 주머니(1,000만 메소)·프리아로이드·단절된 인연의 흔적(교환 가능, 10개로 에테르넬 교환)·에테르넬/칠흑/찬란한 칠흑/솔 에르다 조각 상자",
+        "격파 이벤트: 노멀(의상·성형/헤어)·하드(의상·반지·공/마 3% 위대한 힐데 소울)·익스트림(피니시 어택·배경·홈 테마) 지급"
       ],
       "persona_impacts": [
         {
-          "group": "high_spec",
+          "group": "mid_spec",
           "impact": "buff",
-          "reason": "HEXA 스탯 추가 성장과 고레벨 사냥 경험치 효율 극대화가 가능합니다."
+          "reason": "챌린저스 월드 내에서 에테르넬·칠흑·공/마 3% 소울까지 추가 파밍이 가능합니다."
         }
       ],
       "warnings": [
-        "동력석 당일 미수령 소멸",
-        "동력석 7일 기간제"
+        "결정석 미지급",
+        "노멀·하드 리프 수령 불가",
+        "레드PC 미션 불가"
       ],
+      "cosmetic_meta": {
+        "image_urls": [],
+        "dyeable": false,
+        "tradable": false,
+        "shared_scope": "교환권 월드 내 이동(획득 아이템 교환 불가)"
+      },
       "diff_from_prev": null
     },
     {
@@ -174,54 +328,8 @@
       "diff_from_prev": null
     },
     {
-      "id": "1.2.209-mechanic-remaster",
-      "baseScore": 84,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
-      "categories": [
-        "balance"
-      ],
-      "title": "메카닉 리마스터 및 스킬 구조 전면 개편",
-      "summary": "메카닉의 메탈아머 탱크 모드를 삭제·통합하고 신규 스킬 추가 및 주력기·설치기·6차 스킬 계수와 구조를 전면 개편했습니다.",
-      "details": [
-        "메탈아머: 탱크·로켓 펀치·마그네틱 필드·타이탄 등 다수 스킬 삭제 및 메탈아머 단일 통합(크확 증가·사거리 400·피격 판정 완화)",
-        "신규 스킬 인센디어리 샷·벙커 쉘·플랭커: B-27·로봇 팩토리 리트로핏·풀 스로틀·멀티플 옵션 풀 디플로이·프론트라인 포트리스 추가",
-        "매시브 파이어 IRON-B VI 퍼뎀 781%(5타)·2차 폭발 267%(6타) 조정, 디스토션 필드 VI 쿨타임 20초·11타(9회 왜곡) 개편",
-        "메카 캐리어 함재기 데미지 595%→1444% 상향 및 쿨타임 60초→120초 증가, 그라운드 제로 강습 7249%·폭격 2601%(35회) 상향",
-        "오버 튜닝(최종뎀 42%→14%)·전투 최적화 시스템(10%→5%) 패시브 조정, SP·매크로·펫 버프 초기화 및 위장 염색 기능 삭제"
-      ],
-      "persona_impacts": [
-        {
-          "group": "job_specific",
-          "job": "메카닉",
-          "impact": "mixed",
-          "reason": "탱크 전환 불편이 해소되고 공격 속도 반영·추적형 소환수로 구조가 개편되나 메카 캐리어 쿨타임 및 패시브 수치 재조정이 동반됩니다."
-        }
-      ],
-      "warnings": [
-        "SP·매크로 초기화",
-        "위장 염색 기능 삭제"
-      ],
-      "balance_analysis": {
-        "job": "메카닉",
-        "skill": "메탈아머·매시브 파이어·디스토션 필드·메카 캐리어·그라운드 제로 등 전반",
-        "theoretical_damage_delta_pct": null,
-        "structural_tags": [
-          "리마스터",
-          "구조_개편",
-          "선후딜_단축",
-          "보스_사냥_분리",
-          "최종데미지_감소"
-        ],
-        "verdict": "탱크 모드와 구형 설치기를 삭제하고 공속 반영·타수 압축·추적형 로봇 구조로 재설계되었으며, 패시브 최종 데미지 분산 및 메카 캐리어 2분 주기 전환이 이루어졌습니다."
-      },
-      "diff_from_prev": null
-    },
-    {
       "id": "1.2.209-hyper-beyond-burning",
-      "baseScore": 83,
+      "baseScore": 84,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -253,7 +361,7 @@
     },
     {
       "id": "1.2.209-union-artifact-revamp",
-      "baseScore": 82,
+      "baseScore": 83,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -285,7 +393,7 @@
     },
     {
       "id": "1.2.209-subweapon-trade-transfer",
-      "baseScore": 80,
+      "baseScore": 82,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -319,7 +427,7 @@
     },
     {
       "id": "1.2.209-job-change-scroll",
-      "baseScore": 79,
+      "baseScore": 81,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -353,116 +461,8 @@
       "diff_from_prev": null
     },
     {
-      "id": "1.2.209-max-level-350",
-      "baseScore": 78,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
-      "categories": [
-        "balance",
-        "reward"
-      ],
-      "title": "캐릭터 최고 레벨 350 확장 및 299 경험치 감소",
-      "summary": "캐릭터 최고 레벨이 300에서 350으로 확장되며 299레벨 필요 경험치 하향 및 300레벨 이상 구간 경험치·레벨 차 기준이 적용됩니다.",
-      "details": [
-        "최고 레벨 300→350 확장, 350레벨 달성 시 'Lv.350의 축복'(공/마+70) 의자 지급 및 하이퍼 스탯 300레벨 지급 상한 유지",
-        "299레벨 필요 경험치 감소(기존 299~300레벨 캐릭터에 감소분 경험치 추가 지급)",
-        "300레벨 이상 몬스터 레벨 차 데미지 보정 미적용, 305+ 캐릭터 경험치·메소·드롭률 및 레범몬 판정 304 기준 고정",
-        "에디셔널·어빌리티·레벨퍼프 링·스킬 등 레벨 비례 효과 300레벨까지만 증가",
-        "300+ 캐릭터의 VIP 사우나·MVP 리조트·메카베리 농장·상급 EXP 사용 허용(309레벨 기준 상한)"
-      ],
-      "persona_impacts": [
-        {
-          "group": "high_spec",
-          "impact": "buff",
-          "reason": "300레벨 만렙 상한이 해제되어 추가 레벨업과 경험치 콘텐츠 이용이 가능해집니다."
-        }
-      ],
-      "warnings": [
-        "하이퍼·스탯 300레벨 상한",
-        "309레벨 경험치 상한"
-      ],
-      "diff_from_prev": null
-    },
-    {
-      "id": "1.2.209-ultima-polis-symbol",
-      "baseScore": 77,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
-      "categories": [
-        "meso",
-        "qol",
-        "reward"
-      ],
-      "title": "신규 300레벨 울티마 폴리스 및 프라임 심볼",
-      "summary": "300레벨 신규 지역 울티마 폴리스와 전용 '프라임 어센틱심볼', 메소·코어 소모 강화 시스템 '어센틱 스펙트럼'이 추가됩니다.",
-      "details": [
-        "300+ '[기어드락] 후일담' 완료 캐릭터 입장, 일일 퀘스트로 프라임 어센틱심볼 교환권 15개 획득(퀵패스 200 메포 지원)",
-        "프라임 어센틱심볼 1~11레벨(어센틱포스+10~110, 주스탯+500~2,500) 성장, 카탈리스트 사용 불가",
-        "신규 강화 '어센틱 스펙트럼': 회당 어센틱코어(교환 가능) 10개+1,000만 메소 소모해 6종 스탯 0~50강화(10·20·30·40 하락 방지)",
-        "50레벨 완성 시 크뎀+1%·보뎀+2.5%·방무+2.5%·뎀+2%·공마+50·스탯+500 획득",
-        "심볼 UI 프라임 탭 분리 및 2월 신규 보스 '하보크'에는 305 심볼(안타카) 미적용 예외 예고"
-      ],
-      "persona_impacts": [
-        {
-          "group": "high_spec",
-          "impact": "buff",
-          "reason": "300레벨 이후 신규 심볼과 스펙트럼 강화를 통해 대폭적인 스펙 상승이 가능합니다."
-        }
-      ],
-      "warnings": [
-        "카탈리스트 사용 불가",
-        "10단위 하락 방지 구간",
-        "300레벨 이상 제한"
-      ],
-      "diff_from_prev": null
-    },
-    {
-      "id": "1.2.209-season-boss-hilde",
-      "baseScore": 76,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
-      "categories": [
-        "meso",
-        "reward",
-        "event_routine",
-        "cosmetic"
-      ],
-      "title": "신규 시즌 보스 힐데 및 격파 이벤트 추가",
-      "summary": "챌린저스 월드 전용 1인 시즌 보스 힐데가 추가되며, 에테르넬·칠흑 상자와 메소 주머니 및 격파 치장 보상을 획득할 수 있습니다.",
-      "details": [
-        "챌린저스 전용 주 1회 1인 보스(노멀 270+ / 하드 280+ / 익스트림 285+, 주간 보스 제한 미포함, 결정석 미드롭)",
-        "드롭 보상: 황금 메소 주머니(1,000만 메소)·프리아로이드·단절된 인연의 흔적(교환 가능, 10개로 에테르넬 교환)·에테르넬/칠흑/찬란한 칠흑/솔 에르다 조각 상자",
-        "격파 이벤트: 노멀(의상·성형/헤어)·하드(의상·반지·공/마 3% 위대한 힐데 소울)·익스트림(피니시 어택·배경·홈 테마) 지급"
-      ],
-      "persona_impacts": [
-        {
-          "group": "mid_spec",
-          "impact": "buff",
-          "reason": "챌린저스 월드 내에서 에테르넬·칠흑·공/마 3% 소울까지 추가 파밍이 가능합니다."
-        }
-      ],
-      "warnings": [
-        "결정석 미지급",
-        "노멀·하드 리프 수령 불가",
-        "레드PC 미션 불가"
-      ],
-      "cosmetic_meta": {
-        "image_urls": [],
-        "dyeable": false,
-        "tradable": false,
-        "shared_scope": "교환권 월드 내 이동(획득 아이템 교환 불가)"
-      },
-      "diff_from_prev": null
-    },
-    {
       "id": "1.2.209-challengers-supply-artifact-janus",
-      "baseScore": 74,
+      "baseScore": 80,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -496,7 +496,7 @@
     },
     {
       "id": "1.2.209-job-balance-misc",
-      "baseScore": 73,
+      "baseScore": 79,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -546,7 +546,7 @@
     },
     {
       "id": "1.2.209-qol-system-updates",
-      "baseScore": 72,
+      "baseScore": 77,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -577,8 +577,70 @@
       "diff_from_prev": null
     },
     {
+      "id": "1.2.209-zero-weapon-changes",
+      "baseScore": 74,
+      "metrics": {
+        "focusSeconds": 0,
+        "focusViews": 0
+      },
+      "categories": [
+        "economy",
+        "meso"
+      ],
+      "title": "제로 제네시스·데스티니 무기 추옵·비용 개편",
+      "summary": "제로의 제네시스·데스티니 라즐리/라피스가 추가옵션 재설정 시 보스 장비로 취급되며, 200제 미만 태도·대검 큐브 비용이 통일됩니다.",
+      "details": [
+        "제네시스·데스티니 라즐리/라피스 추가옵션 재설정 시 보스 장비 수치 부여(기존 추옵 유지, 재설정 시 적용)",
+        "제네시스·데스티니 라즐리/라피스는 WP를 이용한 추가옵션 부여·재설정 불가",
+        "라즐리/라피스 1~8형의 잠재·에디셔널 잠재 재설정 비용을 200레벨 무기와 동일하게 변경"
+      ],
+      "persona_impacts": [
+        {
+          "group": "job_specific",
+          "job": "제로",
+          "impact": "mixed",
+          "reason": "보스 추옵 상향 이점이 있으나 WP 추옵 재설정이 막히고 저레벨 형의 큐브 비용이 200제로 올라갑니다."
+        }
+      ],
+      "warnings": [
+        "WP 추옵 재설정 불가",
+        "1~8형 큐브 비용 상승"
+      ],
+      "diff_from_prev": null
+    },
+    {
+      "id": "1.2.209-free-job-change-end",
+      "baseScore": 73,
+      "metrics": {
+        "focusSeconds": 0,
+        "focusViews": 0
+      },
+      "categories": [
+        "economy",
+        "qol"
+      ],
+      "title": "4차 전직사제 모험가 자유 전직 기능 종료",
+      "summary": "4차 전직사제 NPC를 통해 이용할 수 있던 모험가 계열 내 자유 전직 기능이 종료됩니다.",
+      "details": [
+        "하르모니아·그리토·레고르·헬린·새뮤엘을 통한 모험가 자유 전직 이용 불가",
+        "신규 추가되는 전 직업 대상 직업 변경권으로 대체 예정"
+      ],
+      "persona_impacts": [
+        {
+          "group": "job_specific",
+          "job": "모험가",
+          "impact": "nerf",
+          "reason": "모험가 직업군의 NPC 기반 자유 전직 경로가 사라집니다."
+        }
+      ],
+      "warnings": [
+        "모험가 자유전직 종료"
+      ],
+      "diff_from_prev": null
+    },
+    {
       "id": "1.2.209-genesis-pass-plus",
-      "baseScore": 68,
+      "baseScore": 72,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -619,7 +681,7 @@
     },
     {
       "id": "1.2.209-critical-bugfixes",
-      "baseScore": 68,
+      "baseScore": 71,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -652,45 +714,13 @@
       "warnings": [
         "업데이트 후 수령분 적용"
       ],
-      "bundle_max_score": 60,
+      "bundle_max_score": 62,
       "bundle_count": 6,
       "diff_from_prev": null
     },
     {
-      "id": "1.2.209-zero-weapon-changes",
-      "baseScore": 67,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
-      "categories": [
-        "economy",
-        "meso"
-      ],
-      "title": "제로 제네시스·데스티니 무기 추옵·비용 개편",
-      "summary": "제로의 제네시스·데스티니 라즐리/라피스가 추가옵션 재설정 시 보스 장비로 취급되며, 200제 미만 태도·대검 큐브 비용이 통일됩니다.",
-      "details": [
-        "제네시스·데스티니 라즐리/라피스 추가옵션 재설정 시 보스 장비 수치 부여(기존 추옵 유지, 재설정 시 적용)",
-        "제네시스·데스티니 라즐리/라피스는 WP를 이용한 추가옵션 부여·재설정 불가",
-        "라즐리/라피스 1~8형의 잠재·에디셔널 잠재 재설정 비용을 200레벨 무기와 동일하게 변경"
-      ],
-      "persona_impacts": [
-        {
-          "group": "job_specific",
-          "job": "제로",
-          "impact": "mixed",
-          "reason": "보스 추옵 상향 이점이 있으나 WP 추옵 재설정이 막히고 저레벨 형의 큐브 비용이 200제로 올라갑니다."
-        }
-      ],
-      "warnings": [
-        "WP 추옵 재설정 불가",
-        "1~8형 큐브 비용 상승"
-      ],
-      "diff_from_prev": null
-    },
-    {
       "id": "1.2.209-challengers-pass-blueberry",
-      "baseScore": 66,
+      "baseScore": 71,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -734,7 +764,7 @@
     },
     {
       "id": "1.2.209-hands-prime-apple-end",
-      "baseScore": 65,
+      "baseScore": 70,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -767,8 +797,42 @@
       "diff_from_prev": null
     },
     {
+      "id": "1.2.209-challengers-guild-arena",
+      "baseScore": 68,
+      "metrics": {
+        "focusSeconds": 0,
+        "focusViews": 0
+      },
+      "categories": [
+        "reward",
+        "event_routine"
+      ],
+      "title": "챌린저스 길드 아레나 주간 대항전·토너먼트",
+      "summary": "90개 거점 펀치킹으로 겨루는 챌린저스 길드 아레나와 상위 8개 길드 토너먼트 및 승부 예측 이벤트가 열립니다.",
+      "details": [
+        "주간 대항전(12/24~2/3, 6회차): 90개 거점 전투원 배치 후 2분 펀치킹 점수 합산으로 주간 순위 결정",
+        "주간 1위 마스터에게 '챌린저스 정복자의 위세'(경획+100%·사냥 솔 에르다+100%) 10개 및 순위별 아이리스 가호·집결의 종 지급",
+        "토너먼트(2/4~14): 1~3월드 누적 상위 8길드 5판3선승 대결 및 승부 예측(노블 스킨·예언자 칭호), 챌린저스4 미진행",
+        "챌린저스 길드 생성 즉시 30레벨 적용, 탈퇴·추방 시 24시간 재가입 제한"
+      ],
+      "persona_impacts": [
+        {
+          "group": "all",
+          "impact": "buff",
+          "reason": "길드 소속만으로 매주 경험치·솔 에르다 추가 획득 버프를 받을 수 있습니다."
+        }
+      ],
+      "warnings": [
+        "챌린저스4 토너먼트 제외",
+        "리프 시 위세·종 소멸",
+        "레드PC 펀치킹 불가"
+      ],
+      "changeType": "modified",
+      "diff_from_prev": "순위별 거점 점수 표 셀 정렬 수정"
+    },
+    {
       "id": "1.2.209-winter-event-arkus",
-      "baseScore": 64,
+      "baseScore": 67,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -802,72 +866,8 @@
       "diff_from_prev": null
     },
     {
-      "id": "1.2.209-free-job-change-end",
-      "baseScore": 63,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
-      "categories": [
-        "economy",
-        "qol"
-      ],
-      "title": "4차 전직사제 모험가 자유 전직 기능 종료",
-      "summary": "4차 전직사제 NPC를 통해 이용할 수 있던 모험가 계열 내 자유 전직 기능이 종료됩니다.",
-      "details": [
-        "하르모니아·그리토·레고르·헬린·새뮤엘을 통한 모험가 자유 전직 이용 불가",
-        "신규 추가되는 전 직업 대상 직업 변경권으로 대체 예정"
-      ],
-      "persona_impacts": [
-        {
-          "group": "job_specific",
-          "job": "모험가",
-          "impact": "nerf",
-          "reason": "모험가 직업군의 NPC 기반 자유 전직 경로가 사라집니다."
-        }
-      ],
-      "warnings": [
-        "모험가 자유전직 종료"
-      ],
-      "diff_from_prev": null
-    },
-    {
-      "id": "1.2.209-challengers-guild-arena",
-      "baseScore": 61,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
-      "categories": [
-        "reward",
-        "event_routine"
-      ],
-      "title": "챌린저스 길드 아레나 주간 대항전·토너먼트",
-      "summary": "90개 거점 펀치킹으로 겨루는 챌린저스 길드 아레나와 상위 8개 길드 토너먼트 및 승부 예측 이벤트가 열립니다.",
-      "details": [
-        "주간 대항전(12/24~2/3, 6회차): 90개 거점 전투원 배치 후 2분 펀치킹 점수 합산으로 주간 순위 결정",
-        "주간 1위 마스터에게 '챌린저스 정복자의 위세'(경획+100%·사냥 솔 에르다+100%) 10개 및 순위별 아이리스 가호·집결의 종 지급",
-        "토너먼트(2/4~14): 1~3월드 누적 상위 8길드 5판3선승 대결 및 승부 예측(노블 스킨·예언자 칭호), 챌린저스4 미진행",
-        "챌린저스 길드 생성 즉시 30레벨 적용, 탈퇴·추방 시 24시간 재가입 제한"
-      ],
-      "persona_impacts": [
-        {
-          "group": "all",
-          "impact": "buff",
-          "reason": "길드 소속만으로 매주 경험치·솔 에르다 추가 획득 버프를 받을 수 있습니다."
-        }
-      ],
-      "warnings": [
-        "챌린저스4 토너먼트 제외",
-        "리프 시 위세·종 소멸",
-        "레드PC 펀치킹 불가"
-      ],
-      "changeType": "modified",
-      "diff_from_prev": "순위별 거점 점수 표 셀 정렬 수정"
-    },
-    {
       "id": "1.2.209-ba-codi-collection",
-      "baseScore": 60,
+      "baseScore": 65,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -915,7 +915,7 @@
     },
     {
       "id": "1.2.209-ba-goods-collection",
-      "baseScore": 58,
+      "baseScore": 63,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -963,7 +963,7 @@
     },
     {
       "id": "1.2.209-luna-wonder-shape",
-      "baseScore": 55,
+      "baseScore": 62,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -997,8 +997,38 @@
       "diff_from_prev": null
     },
     {
+      "id": "1.2.209-drop-potion-meso",
+      "baseScore": 60,
+      "metrics": {
+        "focusSeconds": 0,
+        "focusViews": 0
+      },
+      "categories": [
+        "economy",
+        "meso"
+      ],
+      "title": "일반·엘리트 몬스터 드롭 물약 상점가 1메소 하향",
+      "summary": "일반 및 엘리트 몬스터 처치 시 드롭되는 회복 물약류의 상점 판매 가격이 1메소로 하향 조정됩니다.",
+      "details": [
+        "일반 몬스터 드롭 하얀 포션·마나 엘릭서·쭈쭈바·팥빙수·치즈·우유·이슬·맑은 물·장어구이 상점가 1메소 변경",
+        "엘리트 몬스터 드롭 쭈쭈바·팥빙수·치즈·우유·이슬·만병통치약 상점가 1메소 변경",
+        "2026년 12월 17일 점검 전 획득한 기존 보유 물약은 기존 가격으로 상점 판매 가능"
+      ],
+      "persona_impacts": [
+        {
+          "group": "all",
+          "impact": "nerf",
+          "reason": "사냥 부산물인 드롭 물약의 상점 매각을 통한 메소 수급량이 감소합니다."
+        }
+      ],
+      "warnings": [
+        "기존 보유분 제외"
+      ],
+      "diff_from_prev": null
+    },
+    {
       "id": "1.2.209-warmup-dva-mechanic-events",
-      "baseScore": 52,
+      "baseScore": 56,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -1043,38 +1073,8 @@
       "diff_from_prev": null
     },
     {
-      "id": "1.2.209-drop-potion-meso",
-      "baseScore": 49,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
-      "categories": [
-        "economy",
-        "meso"
-      ],
-      "title": "일반·엘리트 몬스터 드롭 물약 상점가 1메소 하향",
-      "summary": "일반 및 엘리트 몬스터 처치 시 드롭되는 회복 물약류의 상점 판매 가격이 1메소로 하향 조정됩니다.",
-      "details": [
-        "일반 몬스터 드롭 하얀 포션·마나 엘릭서·쭈쭈바·팥빙수·치즈·우유·이슬·맑은 물·장어구이 상점가 1메소 변경",
-        "엘리트 몬스터 드롭 쭈쭈바·팥빙수·치즈·우유·이슬·만병통치약 상점가 1메소 변경",
-        "2026년 12월 17일 점검 전 획득한 기존 보유 물약은 기존 가격으로 상점 판매 가능"
-      ],
-      "persona_impacts": [
-        {
-          "group": "all",
-          "impact": "nerf",
-          "reason": "사냥 부산물인 드롭 물약의 상점 매각을 통한 메소 수급량이 감소합니다."
-        }
-      ],
-      "warnings": [
-        "기존 보유분 제외"
-      ],
-      "diff_from_prev": null
-    },
-    {
       "id": "1.2.209-goldrich-luna-link",
-      "baseScore": 48,
+      "baseScore": 54,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -1107,7 +1107,7 @@
     },
     {
       "id": "1.2.209-name-beauty-express-auction",
-      "baseScore": 46,
+      "baseScore": 52,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -1141,7 +1141,7 @@
     },
     {
       "id": "1.2.209-vip-sauna-pcbang",
-      "baseScore": 44,
+      "baseScore": 50,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -1176,7 +1176,7 @@
     },
     {
       "id": "1.2.209-royal-beauty-welcome",
-      "baseScore": 40,
+      "baseScore": 46,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -1209,7 +1209,7 @@
     },
     {
       "id": "1.2.209-archive-minor-fixes",
-      "baseScore": 21,
+      "baseScore": 24,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -1233,13 +1233,13 @@
         }
       ],
       "warnings": [],
-      "bundle_max_score": 18,
+      "bundle_max_score": 20,
       "bundle_count": 10,
       "diff_from_prev": null
     },
     {
       "id": "1.2.209-archive-story-guide",
-      "baseScore": 18,
+      "baseScore": 20,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
