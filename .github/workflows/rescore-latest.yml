@@ -1,0 +1,144 @@
+name: Rescore Latest Patch Classification
+
+# 채점/분류 알고리즘을 수정한 뒤 원문 1차 분석(20만 자)을 다시 돌리지 않고,
+# 최신 메인 패치(또는 지정 patch_id)의 분류·중요도 점수(Pass 2)만 빠르게 재갱신하는 수동 트리거.
+on:
+  workflow_dispatch:
+    inputs:
+      patch_id:
+        description: "재분류할 패치 ID (비우면 가장 최신 메인 패치 자동 선택, 예: 1.2.209-test)"
+        required: false
+        default: ""
+        type: string
+      model:
+        description: "1순위 Gemini 모델 직접 지정 (선택, 미지정 시 4-hydrogen -> 3.8-flash -> 3.6-flash -> 3.5-flash-lite 순 폴백)"
+        required: false
+        default: ""
+        type: string
+
+concurrency:
+  group: rescore-latest
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  rescore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
+      sha: ${{ steps.commit.outputs.sha }}
+      patch_ids: ${{ steps.commit.outputs.patch_ids }}
+      server: ${{ steps.commit.outputs.server }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Pass-2 classification rescore
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-4-hydrogen' }}
+          GEMINI_FALLBACK_MODELS: ${{ vars.GEMINI_FALLBACK_MODELS || 'gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite' }}
+          INPUT_PATCH_ID: ${{ inputs.patch_id }}
+          INPUT_MODEL: ${{ inputs.model }}
+        run: |
+          ARGS=()
+          if [ -n "$INPUT_PATCH_ID" ]; then
+            ARGS+=(--patch-id "$INPUT_PATCH_ID")
+          fi
+          if [ -n "$INPUT_MODEL" ]; then
+            ARGS+=(--model "$INPUT_MODEL")
+          fi
+          npm run rescore -- "${ARGS[@]}"
+
+      - name: Commit and push rescored patch JSON
+        id: commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/patches/
+          npm run rebuild-index
+          git add data/patches/index.json
+          if git diff --cached --quiet; then
+            echo "변경된 분류/점수가 없습니다."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "patch_ids=" >> "$GITHUB_OUTPUT"
+            echo "server=live" >> "$GITHUB_OUTPUT"
+          else
+            npm test
+            npm run check
+            npm run build
+            PATCH_IDS=$(git diff --cached --name-only -- data/patches/ | grep -E '^data/patches/[^/]+\.json$' | grep -v '^data/patches/index\.json$' | sed -E 's#^data/patches/##; s#\.json$##' | paste -sd ',' - || true)
+            SERVER="live"
+            case "$PATCH_IDS" in
+              *-test*) SERVER="test" ;;
+            esac
+            echo "patch_ids=$PATCH_IDS" >> "$GITHUB_OUTPUT"
+            echo "server=$SERVER" >> "$GITHUB_OUTPUT"
+            git commit -m "chore(data): rescore patch ${PATCH_IDS:-latest}"
+            push_ok=false
+            for attempt in 1 2 3; do
+              if git push origin HEAD:main; then
+                push_ok=true
+                break
+              fi
+              if [ "$attempt" -lt 3 ]; then
+                git fetch origin main
+                git rebase origin/main
+                npm run rebuild-index
+                git add data/patches/index.json
+                if ! git diff --cached --quiet; then
+                  git commit --amend --no-edit
+                fi
+              fi
+            done
+            if [ "$push_ok" != "true" ]; then
+              echo "::error::푸시 3회 실패"
+              exit 1
+            fi
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy:
+    needs: rescore
+    if: needs.rescore.outputs.changed == 'true'
+    uses: ./.github/workflows/deploy.yml
+    with:
+      ref: ${{ needs.rescore.outputs.sha }}
+    secrets: inherit
+
+  verify:
+    needs: [rescore, deploy]
+    if: needs.rescore.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.rescore.outputs.sha }}
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify live deployment
+        run: npm run verify:live -- --sha "${{ needs.rescore.outputs.sha }}" --server "${{ needs.rescore.outputs.server }}" --patch-id "${{ needs.rescore.outputs.patch_ids }}"

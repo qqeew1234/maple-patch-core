@@ -5,6 +5,7 @@
   "title": "클라이언트 1.2.209 테스트월드 업데이트",
   "publishedAt": "2026-12-13",
   "updatedAt": "2026-12-12",
+  "periodEnd": "2026-12-17",
   "sourceUrl": "https://maplestory.nexon.com/testworld/news/all/211",
   "sourceNotices": [
     {
@@ -41,7 +42,7 @@
   "items": [
     {
       "id": "1.2.209-mechanic-remaster",
-      "baseScore": 88,
+      "baseScore": 95,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -75,6 +76,7 @@
         "skill": "메탈아머·매시브 파이어·디스토션 필드·메카 캐리어·그라운드 제로 등 전반",
         "theoretical_damage_delta_pct": null,
         "structural_tags": [
+          "리마스터",
           "구조_개편",
           "선후딜_단축",
           "보스_사냥_분리",
@@ -85,106 +87,8 @@
       "diff_from_prev": null
     },
     {
-      "id": "1.2.209-critical-bugfixes",
-      "baseScore": 87,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
-      "categories": [
-        "economy",
-        "bugfix_impact"
-      ],
-      "title": "보스 패턴·클라이언트 종료 등 치명적 오류 수정",
-      "summary": "옥션 수수료 오차감과 클라이언트 종료 현상 및 상위 보스 패턴 오류 외 자잘한 버그를 수정했습니다.",
-      "details": [
-        "메이플 옥션 충전형·묶음 캐시 아이템 판매 수수료가 1개당 가격 기준으로 과소 차감되던 현상 수정",
-        "플래티넘 애플 등 확률형 아이템 UI 해상도 변경 후 닫기 시 클라이언트 종료 현상 및 연계 스킬 점프·엔젤스 플레지 종료 현상 수정",
-        "윌 미등장·검마 돌진 고정·최초의 대적자 의지 지연·카링 찢겨진 틈새·벨로나 투명화·찬란한 흉성 인식 오류 수정",
-        "솔 헤카테 카론의 이동 전용 맵 사망 무시·무적 적용 오류 및 스틱스 사용 시 보스 필드 패턴 발생 오류 수정",
-        "키네시스 얼티메이트 체크·갬빗 VI 반사 피해, 섀도어 연막탄 중첩 미적용, 진실의 방 퇴장 후 옥션 취소 불가 수정"
-      ],
-      "persona_impacts": [
-        {
-          "group": "high_spec",
-          "impact": "buff",
-          "reason": "상위 보스전 패턴 오류와 클라이언트 강제 종료 문제가 해소됩니다."
-        },
-        {
-          "group": "all",
-          "impact": "neutral",
-          "reason": "옥션 묶음 판매 수수료가 정상 기준으로 징수됩니다."
-        }
-      ],
-      "warnings": [
-        "업데이트 후 수령분 적용"
-      ],
-      "diff_from_prev": null
-    },
-    {
-      "id": "1.2.209-drop-potion-meso",
-      "baseScore": 86,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
-      "categories": [
-        "economy",
-        "meso"
-      ],
-      "title": "일반·엘리트 몬스터 드롭 물약 상점가 1메소 하향",
-      "summary": "일반 및 엘리트 몬스터 처치 시 드롭되는 회복 물약류의 상점 판매 가격이 1메소로 하향 조정됩니다.",
-      "details": [
-        "일반 몬스터 드롭 하얀 포션·마나 엘릭서·쭈쭈바·팥빙수·치즈·우유·이슬·맑은 물·장어구이 상점가 1메소 변경",
-        "엘리트 몬스터 드롭 쭈쭈바·팥빙수·치즈·우유·이슬·만병통치약 상점가 1메소 변경",
-        "2026년 12월 17일 점검 전 획득한 기존 보유 물약은 기존 가격으로 상점 판매 가능"
-      ],
-      "persona_impacts": [
-        {
-          "group": "all",
-          "impact": "nerf",
-          "reason": "사냥 부산물인 드롭 물약의 상점 매각을 통한 메소 수급량이 감소합니다."
-        }
-      ],
-      "warnings": [
-        "기존 보유분 제외"
-      ],
-      "diff_from_prev": null
-    },
-    {
-      "id": "1.2.209-auction-cross-world",
-      "baseScore": 85,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
-      "categories": [
-        "economy",
-        "cash"
-      ],
-      "title": "메이플 옥션 소비·설치·기타 월드 통합 및 수수료",
-      "summary": "메이플 옥션에서 같은 그룹 내 다른 월드의 소비·설치·기타 아이템 거래가 허용되며 추가 수수료가 적용됩니다.",
-      "details": [
-        "소비·설치·기타 아이템도 1그룹(일반+챌린저스1~3), 2그룹(에오스·핼리오스+챌린저스4) 내 타 월드 거래 가능",
-        "타 월드 소비·설치·기타 아이템 구매 시 총 구매 가격의 10% 가치에 해당하는 메이플포인트 추가 수수료 부과(최소 10 메포)",
-        "일부 아이템은 챌린저스 월드와 일반 월드 간 거래 제한"
-      ],
-      "persona_impacts": [
-        {
-          "group": "all",
-          "impact": "mixed",
-          "reason": "소비·기타 매물 유동성이 확대되나 타 월드 구매 시 10% 메이플포인트 수수료가 발생합니다."
-        }
-      ],
-      "warnings": [
-        "타월드 10% 메포 수수료",
-        "일부 품목 거래 제한"
-      ],
-      "diff_from_prev": null
-    },
-    {
       "id": "1.2.209-max-level-350",
-      "baseScore": 84,
+      "baseScore": 94,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -217,7 +121,7 @@
     },
     {
       "id": "1.2.209-ultima-polis-symbol",
-      "baseScore": 83,
+      "baseScore": 93,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -251,8 +155,213 @@
       "diff_from_prev": null
     },
     {
+      "id": "1.2.209-hexa-stat4-limit-training",
+      "baseScore": 92,
+      "metrics": {
+        "focusSeconds": 0,
+        "focusViews": 0
+      },
+      "categories": [
+        "meso",
+        "reward",
+        "cash"
+      ],
+      "title": "HEXA 스탯 IV 코어 및 한계 수련 시스템 추가",
+      "summary": "275레벨 이상 HEXA 스탯 IV 코어와 290레벨 이상 사냥터 경험치를 최대 2.5배로 높이는 한계 수련이 추가됩니다.",
+      "details": [
+        "HEXA 스탯 IV: 275레벨·스탯 III 20레벨 이상 활성화 가능(솔 에르다 20개+조각 550개, 초기화 5,500만 메소)",
+        "한계 수련: 290+ 사냥터에서 최종 데미지 45~90% 감소 대신 사냥 경험치 1.5~2.5배 획득(7단계, 9,000마리 단위)",
+        "에리온의 동력석: 290+ 레범몬 100마리 처치 시 일 1개 수령(당일 미수령 소멸) 또는 주간 최대 50개 구매(개당 1,000 메포)",
+        "한계 수련 경험치 배율은 다른 추가 경험치 효과와 곱적용(룬·버닝 필드·이벤트 몬스터 제외)"
+      ],
+      "persona_impacts": [
+        {
+          "group": "high_spec",
+          "impact": "buff",
+          "reason": "HEXA 스탯 추가 성장과 고레벨 사냥 경험치 효율 극대화가 가능합니다."
+        }
+      ],
+      "warnings": [
+        "동력석 당일 미수령 소멸",
+        "동력석 7일 기간제"
+      ],
+      "diff_from_prev": null
+    },
+    {
+      "id": "1.2.209-auction-cross-world",
+      "baseScore": 91,
+      "metrics": {
+        "focusSeconds": 0,
+        "focusViews": 0
+      },
+      "categories": [
+        "economy",
+        "cash"
+      ],
+      "title": "메이플 옥션 소비·설치·기타 월드 통합 및 수수료",
+      "summary": "메이플 옥션에서 같은 그룹 내 다른 월드의 소비·설치·기타 아이템 거래가 허용되며 추가 수수료가 적용됩니다.",
+      "details": [
+        "소비·설치·기타 아이템도 1그룹(일반+챌린저스1~3), 2그룹(에오스·핼리오스+챌린저스4) 내 타 월드 거래 가능",
+        "타 월드 소비·설치·기타 아이템 구매 시 총 구매 가격의 10% 가치에 해당하는 메이플포인트 추가 수수료 부과(최소 10 메포)",
+        "일부 아이템은 챌린저스 월드와 일반 월드 간 거래 제한"
+      ],
+      "persona_impacts": [
+        {
+          "group": "all",
+          "impact": "mixed",
+          "reason": "소비·기타 매물 유동성이 확대되나 타 월드 구매 시 10% 메이플포인트 수수료가 발생합니다."
+        }
+      ],
+      "warnings": [
+        "타월드 10% 메포 수수료",
+        "일부 품목 거래 제한"
+      ],
+      "diff_from_prev": null
+    },
+    {
+      "id": "1.2.209-season-boss-hilde",
+      "baseScore": 90,
+      "metrics": {
+        "focusSeconds": 0,
+        "focusViews": 0
+      },
+      "categories": [
+        "meso",
+        "reward",
+        "event_routine",
+        "cosmetic"
+      ],
+      "title": "신규 시즌 보스 힐데 및 격파 이벤트 추가",
+      "summary": "챌린저스 월드 전용 1인 시즌 보스 힐데가 추가되며, 에테르넬·칠흑 상자와 메소 주머니 및 격파 치장 보상을 획득할 수 있습니다.",
+      "details": [
+        "챌린저스 전용 주 1회 1인 보스(노멀 270+ / 하드 280+ / 익스트림 285+, 주간 보스 제한 미포함, 결정석 미드롭)",
+        "드롭 보상: 황금 메소 주머니(1,000만 메소)·프리아로이드·단절된 인연의 흔적(교환 가능, 10개로 에테르넬 교환)·에테르넬/칠흑/찬란한 칠흑/솔 에르다 조각 상자",
+        "격파 이벤트: 노멀(의상·성형/헤어)·하드(의상·반지·공/마 3% 위대한 힐데 소울)·익스트림(피니시 어택·배경·홈 테마) 지급"
+      ],
+      "persona_impacts": [
+        {
+          "group": "mid_spec",
+          "impact": "buff",
+          "reason": "챌린저스 월드 내에서 에테르넬·칠흑·공/마 3% 소울까지 추가 파밍이 가능합니다."
+        }
+      ],
+      "warnings": [
+        "결정석 미지급",
+        "노멀·하드 리프 수령 불가",
+        "레드PC 미션 불가"
+      ],
+      "cosmetic_meta": {
+        "image_urls": [],
+        "dyeable": false,
+        "tradable": false,
+        "shared_scope": "교환권 월드 내 이동(획득 아이템 교환 불가)"
+      },
+      "diff_from_prev": null
+    },
+    {
+      "id": "1.2.209-challengers-world-s5",
+      "baseScore": 86,
+      "metrics": {
+        "focusSeconds": 0,
+        "focusViews": 0
+      },
+      "categories": [
+        "economy",
+        "reward",
+        "event_routine"
+      ],
+      "title": "챌린저스 월드 시즌5 및 챌린저스4 채널 축소",
+      "summary": "12월 17일 챌린저스 월드 시즌5가 오픈하며 그랜드마스터 티어 신설, 솔 야누스 20강화권·직업변경세트 지급 및 챌린저스4 채널이 축소됩니다.",
+      "details": [
+        "12/17~3/18 육성(테라 버닝 3개), 1차(1/21~)·2차(2/18~) 사전 리프 및 종료 리프(3/18~31, 총 5캐릭터)",
+        "11단계 티어(그랜드마스터 신설) 달성 보상: 솔 에르다·조각, 카르마 블큐/화에디, 200제 18성 3개, 직업 변경 세트, 솔 야누스 20강화권, HEXA 8레벨권",
+        "챌린저스4 채널 60개→16개 축소, 슈퍼챌린저 마감(1~3은 999등, 4는 50등) 전 VIP 사우나·MVP 리조트 2배속 제한",
+        "주간 성장 미션 코인 1,500개(주간 성장 패스 회당 10,000 메포, 최대 12회) 및 챌린저스 상점 운영",
+        "브론즈~플래티넘 보상은 챌린저스 전용, 에메랄드 이상 보상은 리프 대상 일반 월드 수령 가능"
+      ],
+      "persona_impacts": [
+        {
+          "group": "all",
+          "impact": "buff",
+          "reason": "신규 티어 보상과 통합 옥션·메소마켓을 활용해 고속 성장할 수 있습니다."
+        }
+      ],
+      "warnings": [
+        "종료 시 미이동 삭제",
+        "잔여 리프 0개 시 수령불가",
+        "에오스·핼리오스 분리"
+      ],
+      "changeType": "modified",
+      "diff_from_prev": "챌린저스 길드 아레나 순위별 거점 점수 표 셀 정렬 수정"
+    },
+    {
+      "id": "1.2.209-hexa-item-burning-merlin",
+      "baseScore": 85,
+      "metrics": {
+        "focusSeconds": 0,
+        "focusViews": 0
+      },
+      "categories": [
+        "reward",
+        "event_routine"
+      ],
+      "title": "HEXA 버닝·솔 에르다 광산·아이템 버닝 PLUS",
+      "summary": "챌린저스 6차 강화 페이백과 솔 에르다 광산, 최대 22성 도전자의 장비 성장 및 메이린(노멀) 난이도 완화가 적용됩니다.",
+      "details": [
+        "HEXA 버닝: 솔 에르다(최대 200개)·조각(10,000개)·스탯 20레벨 달성 시 솔 에르다 총 45개·조각 1,200개 페이백",
+        "솔 에르다의 흔적 250개당 광산 입장권 1장(주 최대 4장), 솔 에르다 광산에서 희미한 기운·조각 파밍(드롭률 미적용)",
+        "아이템 버닝 PLUS: 10단계 미션 달성 시 방어구 22성까지 성장(도전의 문장 미달분 100개당 1,000 메포 구매 가능)",
+        "메이린(노멀) 재오픈: 레벨 270→235 하향, HP 약 92.4% 감소, 데스카운트 5→10 상향, 격파 시 짙은 기운 1개·조각 15개 지급"
+      ],
+      "persona_impacts": [
+        {
+          "group": "low_spec",
+          "impact": "buff",
+          "reason": "22성 도전자의 장비와 대규모 6차 재화 페이백으로 중상위 보스 진입 장벽이 낮아집니다."
+        }
+      ],
+      "warnings": [
+        "사전 리프 시 HEXA 종료",
+        "Green ID 전용(HEXA)",
+        "광산 아획 미적용"
+      ],
+      "diff_from_prev": null
+    },
+    {
+      "id": "1.2.209-hyper-beyond-burning",
+      "baseScore": 84,
+      "metrics": {
+        "focusSeconds": 0,
+        "focusViews": 0
+      },
+      "categories": [
+        "reward",
+        "event_routine"
+      ],
+      "title": "하이퍼 버닝 MAX·블링크 및 버닝 BEYOND MAX",
+      "summary": "260레벨까지 1+4 레벨업(하이퍼 버닝 MAX)과 200~259 추경 5,000% 지원(블링크), 260~285 1+1 레벨업(BEYOND MAX)이 진행됩니다.",
+      "details": [
+        "하이퍼 버닝 MAX(12/17~3/17): 신규 또는 200~258 기존 캐릭터 1+4 레벨업, 15성 루타/파프·보스장신구·15성 유닠 도미·경코젬 320개 등 지급",
+        "하이퍼 블링크: 10~200레벨 17단계 튜토리얼 성장(찬란한 모자 펫 90일 지급) 및 200~259레벨 추가 경험치 +5,000% 상시 버프",
+        "버닝 BEYOND MAX: 260~282 캐릭터 지정 시 284까지 1+1 레벨업, 솔 에르다 16개·조각 360개·어센틱심볼 5레벨 5종·284 비약 지급"
+      ],
+      "persona_impacts": [
+        {
+          "group": "low_spec",
+          "impact": "buff",
+          "reason": "10레벨부터 285레벨까지 이어지는 고속 육성 구간과 핵심 심볼·6차 재화를 지원받습니다."
+        }
+      ],
+      "warnings": [
+        "명의당 각 1회 수령",
+        "하이퍼 비약 260 미만 불가",
+        "BEYOND 지정 취소 불가"
+      ],
+      "diff_from_prev": null
+    },
+    {
       "id": "1.2.209-union-artifact-revamp",
-      "baseScore": 82,
+      "baseScore": 83,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -318,7 +427,7 @@
     },
     {
       "id": "1.2.209-job-change-scroll",
-      "baseScore": 80,
+      "baseScore": 81,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -352,38 +461,42 @@
       "diff_from_prev": null
     },
     {
-      "id": "1.2.209-free-job-change-end",
-      "baseScore": 78,
+      "id": "1.2.209-challengers-supply-artifact-janus",
+      "baseScore": 80,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
       },
       "categories": [
-        "economy",
-        "qol"
+        "meso",
+        "reward",
+        "event_routine"
       ],
-      "title": "4차 전직사제 모험가 자유 전직 기능 종료",
-      "summary": "4차 전직사제 NPC를 통해 이용할 수 있던 모험가 계열 내 자유 전직 기능이 종료됩니다.",
+      "title": "챌린저스 서플라이·아티팩트·솔 야누스 지원",
+      "summary": "챌린저스 월드 전용 주간 서플라이 보상과 최대 36레벨 아티팩트 강화, 30레벨 솔 야누스 스킬 지원이 제공됩니다.",
       "details": [
-        "하르모니아·그리토·레고르·헬린·새뮤엘을 통한 모험가 자유 전직 이용 불가",
-        "신규 추가되는 전 직업 대상 직업 변경권으로 대체 예정"
+        "챌린저스 서플라이: 주간 사냥·보스 포인트(최대 1,200만)로 매주 상급 EXP 최대 7,200개·희미한 기운 240개·조각 40개 적립",
+        "챌린저스 아티팩트: 주간 미션(공훈 20개)·메소샵(개당 1,000만 메소 주10개)·아티팩트 패스(1,000 메포)로 36레벨까지 강화",
+        "솔 야누스 스킬 지원: 6차 260+ 캐릭터 1명 30레벨 솔 야누스 즉시 지원(챌린저스 전용, 리프·종료 시 기존 레벨 원복)"
       ],
       "persona_impacts": [
         {
-          "group": "job_specific",
-          "job": "모험가",
-          "impact": "nerf",
-          "reason": "모험가 직업군의 NPC 기반 자유 전직 경로가 사라집니다."
+          "group": "low_spec",
+          "impact": "buff",
+          "reason": "초기 6차 사냥과 성장 재화 수급 부담을 크게 덜어줍니다."
         }
       ],
       "warnings": [
-        "모험가 자유전직 종료"
+        "리프 시 야누스 원복",
+        "리프 시 아티팩트 소멸",
+        "Yellow ID 수령 불가"
       ],
-      "diff_from_prev": null
+      "changeType": "modified",
+      "diff_from_prev": "챌린저스 길드 아레나 순위별 거점 점수 표 셀 정렬 수정"
     },
     {
       "id": "1.2.209-job-balance-misc",
-      "baseScore": 78,
+      "baseScore": 79,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -432,278 +545,8 @@
       "diff_from_prev": null
     },
     {
-      "id": "1.2.209-zero-weapon-changes",
-      "baseScore": 78,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
-      "categories": [
-        "economy",
-        "meso"
-      ],
-      "title": "제로 제네시스·데스티니 무기 추옵·비용 개편",
-      "summary": "제로의 제네시스·데스티니 라즐리/라피스가 추가옵션 재설정 시 보스 장비로 취급되며, 200제 미만 태도·대검 큐브 비용이 통일됩니다.",
-      "details": [
-        "제네시스·데스티니 라즐리/라피스 추가옵션 재설정 시 보스 장비 수치 부여(기존 추옵 유지, 재설정 시 적용)",
-        "제네시스·데스티니 라즐리/라피스는 WP를 이용한 추가옵션 부여·재설정 불가",
-        "라즐리/라피스 1~8형의 잠재·에디셔널 잠재 재설정 비용을 200레벨 무기와 동일하게 변경"
-      ],
-      "persona_impacts": [
-        {
-          "group": "job_specific",
-          "job": "제로",
-          "impact": "mixed",
-          "reason": "보스 추옵 상향 이점이 있으나 WP 추옵 재설정이 막히고 저레벨 형의 큐브 비용이 200제로 올라갑니다."
-        }
-      ],
-      "warnings": [
-        "WP 추옵 재설정 불가",
-        "1~8형 큐브 비용 상승"
-      ],
-      "diff_from_prev": null
-    },
-    {
-      "id": "1.2.209-hexa-stat4-limit-training",
-      "baseScore": 78,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
-      "categories": [
-        "meso",
-        "reward",
-        "cash"
-      ],
-      "title": "HEXA 스탯 IV 코어 및 한계 수련 시스템 추가",
-      "summary": "275레벨 이상 HEXA 스탯 IV 코어와 290레벨 이상 사냥터 경험치를 최대 2.5배로 높이는 한계 수련이 추가됩니다.",
-      "details": [
-        "HEXA 스탯 IV: 275레벨·스탯 III 20레벨 이상 활성화 가능(솔 에르다 20개+조각 550개, 초기화 5,500만 메소)",
-        "한계 수련: 290+ 사냥터에서 최종 데미지 45~90% 감소 대신 사냥 경험치 1.5~2.5배 획득(7단계, 9,000마리 단위)",
-        "에리온의 동력석: 290+ 레범몬 100마리 처치 시 일 1개 수령(당일 미수령 소멸) 또는 주간 최대 50개 구매(개당 1,000 메포)",
-        "한계 수련 경험치 배율은 다른 추가 경험치 효과와 곱적용(룬·버닝 필드·이벤트 몬스터 제외)"
-      ],
-      "persona_impacts": [
-        {
-          "group": "high_spec",
-          "impact": "buff",
-          "reason": "HEXA 스탯 추가 성장과 고레벨 사냥 경험치 효율 극대화가 가능합니다."
-        }
-      ],
-      "warnings": [
-        "동력석 당일 미수령 소멸",
-        "동력석 7일 기간제"
-      ],
-      "diff_from_prev": null
-    },
-    {
-      "id": "1.2.209-challengers-world-s5",
-      "baseScore": 78,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
-      "categories": [
-        "economy",
-        "reward",
-        "event_routine"
-      ],
-      "title": "챌린저스 월드 시즌5 및 챌린저스4 채널 축소",
-      "summary": "12월 17일 챌린저스 월드 시즌5가 오픈하며 그랜드마스터 티어 신설, 솔 야누스 20강화권·직업변경세트 지급 및 챌린저스4 채널이 축소됩니다.",
-      "details": [
-        "12/17~3/18 육성(테라 버닝 3개), 1차(1/21~)·2차(2/18~) 사전 리프 및 종료 리프(3/18~31, 총 5캐릭터)",
-        "11단계 티어(그랜드마스터 신설) 달성 보상: 솔 에르다·조각, 카르마 블큐/화에디, 200제 18성 3개, 직업 변경 세트, 솔 야누스 20강화권, HEXA 8레벨권",
-        "챌린저스4 채널 60개→16개 축소, 슈퍼챌린저 마감(1~3은 999등, 4는 50등) 전 VIP 사우나·MVP 리조트 2배속 제한",
-        "주간 성장 미션 코인 1,500개(주간 성장 패스 회당 10,000 메포, 최대 12회) 및 챌린저스 상점 운영",
-        "브론즈~플래티넘 보상은 챌린저스 전용, 에메랄드 이상 보상은 리프 대상 일반 월드 수령 가능"
-      ],
-      "persona_impacts": [
-        {
-          "group": "all",
-          "impact": "buff",
-          "reason": "신규 티어 보상과 통합 옥션·메소마켓을 활용해 고속 성장할 수 있습니다."
-        }
-      ],
-      "warnings": [
-        "종료 시 미이동 삭제",
-        "잔여 리프 0개 시 수령불가",
-        "에오스·핼리오스 분리"
-      ],
-      "diff_from_prev": "챌린저스 길드 아레나 순위별 거점 점수 표 셀 정렬 수정",
-      "changeType": "modified"
-    },
-    {
-      "id": "1.2.209-challengers-supply-artifact-janus",
-      "baseScore": 78,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
-      "categories": [
-        "meso",
-        "reward",
-        "event_routine"
-      ],
-      "title": "챌린저스 서플라이·아티팩트·솔 야누스 지원",
-      "summary": "챌린저스 월드 전용 주간 서플라이 보상과 최대 36레벨 아티팩트 강화, 30레벨 솔 야누스 스킬 지원이 제공됩니다.",
-      "details": [
-        "챌린저스 서플라이: 주간 사냥·보스 포인트(최대 1,200만)로 매주 상급 EXP 최대 7,200개·희미한 기운 240개·조각 40개 적립",
-        "챌린저스 아티팩트: 주간 미션(공훈 20개)·메소샵(개당 1,000만 메소 주10개)·아티팩트 패스(1,000 메포)로 36레벨까지 강화",
-        "솔 야누스 스킬 지원: 6차 260+ 캐릭터 1명 30레벨 솔 야누스 즉시 지원(챌린저스 전용, 리프·종료 시 기존 레벨 원복)"
-      ],
-      "persona_impacts": [
-        {
-          "group": "low_spec",
-          "impact": "buff",
-          "reason": "초기 6차 사냥과 성장 재화 수급 부담을 크게 덜어줍니다."
-        }
-      ],
-      "warnings": [
-        "리프 시 야누스 원복",
-        "리프 시 아티팩트 소멸",
-        "Yellow ID 수령 불가"
-      ],
-      "diff_from_prev": "챌린저스 길드 아레나 순위별 거점 점수 표 셀 정렬 수정",
-      "changeType": "modified"
-    },
-    {
-      "id": "1.2.209-season-boss-hilde",
-      "baseScore": 78,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
-      "categories": [
-        "meso",
-        "reward",
-        "event_routine",
-        "cosmetic"
-      ],
-      "title": "신규 시즌 보스 힐데 및 격파 이벤트 추가",
-      "summary": "챌린저스 월드 전용 1인 시즌 보스 힐데가 추가되며, 에테르넬·칠흑 상자와 메소 주머니 및 격파 치장 보상을 획득할 수 있습니다.",
-      "details": [
-        "챌린저스 전용 주 1회 1인 보스(노멀 270+ / 하드 280+ / 익스트림 285+, 주간 보스 제한 미포함, 결정석 미드롭)",
-        "드롭 보상: 황금 메소 주머니(1,000만 메소)·프리아로이드·단절된 인연의 흔적(교환 가능, 10개로 에테르넬 교환)·에테르넬/칠흑/찬란한 칠흑/솔 에르다 조각 상자",
-        "격파 이벤트: 노멀(의상·성형/헤어)·하드(의상·반지·공/마 3% 위대한 힐데 소울)·익스트림(피니시 어택·배경·홈 테마) 지급"
-      ],
-      "persona_impacts": [
-        {
-          "group": "mid_spec",
-          "impact": "buff",
-          "reason": "챌린저스 월드 내에서 에테르넬·칠흑·공/마 3% 소울까지 추가 파밍이 가능합니다."
-        }
-      ],
-      "warnings": [
-        "결정석 미지급",
-        "노멀·하드 리프 수령 불가",
-        "레드PC 미션 불가"
-      ],
-      "cosmetic_meta": {
-        "image_urls": [],
-        "dyeable": false,
-        "tradable": false,
-        "shared_scope": "교환권 월드 내 이동(획득 아이템 교환 불가)"
-      },
-      "diff_from_prev": null
-    },
-    {
-      "id": "1.2.209-hands-prime-apple-end",
-      "baseScore": 78,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
-      "categories": [
-        "economy",
-        "cash",
-        "bm"
-      ],
-      "title": "몬스터파크 핸즈 이용권·프라임 큐브·애플 종료",
-      "subtitle": "프라임 12,000·에디 24,000 크레딧",
-      "summary": "모바일 자동사냥 몬스터파크 핸즈 이용권과 프라임 큐브가 판매되며, 플래티넘 애플 판매가 종료됩니다.",
-      "details": [
-        "몬스터파크 핸즈 이용권(12/17~3/16): 1시간 자동사냥(경획+400%·메획+50%·아획+50%), 심볼·조각·어센틱코어(교환 가능)·이벤트 레범몬 반영",
-        "프라임 큐브(12,000 크레딧)·프라임 에디셔널 큐브(24,000 크레딧) 재판매(1회 교환 가능, 30일, 페이백·청약철회 불가)",
-        "플래티넘 애플 및 플래티넘 애플(33개) 캐시샵 판매 종료"
-      ],
-      "persona_impacts": [
-        {
-          "group": "high_spec",
-          "impact": "buff",
-          "reason": "모바일 자동사냥으로 심볼·코어·이벤트 사냥을 보완하고 프라임 큐브를 수급할 수 있습니다."
-        }
-      ],
-      "warnings": [
-        "프라임 청약철회 불가",
-        "미수령 시 리프 불가",
-        "챌린저스 시즌중 불가"
-      ],
-      "diff_from_prev": null
-    },
-    {
-      "id": "1.2.209-archive-minor-fixes",
-      "baseScore": 75,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
-      "categories": [
-        "bugfix_impact"
-      ],
-      "title": "길라잡이·치장 이펙트·사운드 등 일반 오류 수정",
-      "summary": "퀘스트·치장 외형 출력·맵 지형·오디오 장치 연결 오류 등 플레이 수치에 영향 없는 일반 오류를 수정했습니다.",
-      "details": [
-        "데몬 직업 일부 레지스탕스 퀘스트 진행 불가 및 차원의 도서관 대사·시작 알림 오류 수정",
-        "각종 치장 아이템·라이딩·특수 이펙트 출력 및 염색 잔상 미반영 오류 수정",
-        "오디오 출력 장치 재연결 시 볼륨 미적용 및 스킬 보이스 미출력 오류 수정",
-        "붉은 산호 숲 등 맵 지형 이미지·사다리 배치 오류 외 자잘한 오류 다수 수정"
-      ],
-      "persona_impacts": [
-        {
-          "group": "all",
-          "impact": "neutral",
-          "reason": "전투 수치 변화 없이 그래픽·오디오·UI 표기 안정성이 개선됩니다."
-        }
-      ],
-      "warnings": [],
-      "diff_from_prev": null
-    },
-    {
-      "id": "1.2.209-hexa-item-burning-merlin",
-      "baseScore": 74,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
-      "categories": [
-        "reward",
-        "event_routine"
-      ],
-      "title": "HEXA 버닝·솔 에르다 광산·아이템 버닝 PLUS",
-      "summary": "챌린저스 6차 강화 페이백과 솔 에르다 광산, 최대 22성 도전자의 장비 성장 및 메이린(노멀) 난이도 완화가 적용됩니다.",
-      "details": [
-        "HEXA 버닝: 솔 에르다(최대 200개)·조각(10,000개)·스탯 20레벨 달성 시 솔 에르다 총 45개·조각 1,200개 페이백",
-        "솔 에르다의 흔적 250개당 광산 입장권 1장(주 최대 4장), 솔 에르다 광산에서 희미한 기운·조각 파밍(드롭률 미적용)",
-        "아이템 버닝 PLUS: 10단계 미션 달성 시 방어구 22성까지 성장(도전의 문장 미달분 100개당 1,000 메포 구매 가능)",
-        "메이린(노멀) 재오픈: 레벨 270→235 하향, HP 약 92.4% 감소, 데스카운트 5→10 상향, 격파 시 짙은 기운 1개·조각 15개 지급"
-      ],
-      "persona_impacts": [
-        {
-          "group": "low_spec",
-          "impact": "buff",
-          "reason": "22성 도전자의 장비와 대규모 6차 재화 페이백으로 중상위 보스 진입 장벽이 낮아집니다."
-        }
-      ],
-      "warnings": [
-        "사전 리프 시 HEXA 종료",
-        "Green ID 전용(HEXA)",
-        "광산 아획 미적용"
-      ],
-      "diff_from_prev": null
-    },
-    {
       "id": "1.2.209-qol-system-updates",
-      "baseScore": 73,
+      "baseScore": 77,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -734,40 +577,70 @@
       "diff_from_prev": null
     },
     {
-      "id": "1.2.209-hyper-beyond-burning",
-      "baseScore": 72,
+      "id": "1.2.209-zero-weapon-changes",
+      "baseScore": 74,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
       },
       "categories": [
-        "reward",
-        "event_routine"
+        "economy",
+        "meso"
       ],
-      "title": "하이퍼 버닝 MAX·블링크 및 버닝 BEYOND MAX",
-      "summary": "260레벨까지 1+4 레벨업(하이퍼 버닝 MAX)과 200~259 추경 5,000% 지원(블링크), 260~285 1+1 레벨업(BEYOND MAX)이 진행됩니다.",
+      "title": "제로 제네시스·데스티니 무기 추옵·비용 개편",
+      "summary": "제로의 제네시스·데스티니 라즐리/라피스가 추가옵션 재설정 시 보스 장비로 취급되며, 200제 미만 태도·대검 큐브 비용이 통일됩니다.",
       "details": [
-        "하이퍼 버닝 MAX(12/17~3/17): 신규 또는 200~258 기존 캐릭터 1+4 레벨업, 15성 루타/파프·보스장신구·15성 유닠 도미·경코젬 320개 등 지급",
-        "하이퍼 블링크: 10~200레벨 17단계 튜토리얼 성장(찬란한 모자 펫 90일 지급) 및 200~259레벨 추가 경험치 +5,000% 상시 버프",
-        "버닝 BEYOND MAX: 260~282 캐릭터 지정 시 284까지 1+1 레벨업, 솔 에르다 16개·조각 360개·어센틱심볼 5레벨 5종·284 비약 지급"
+        "제네시스·데스티니 라즐리/라피스 추가옵션 재설정 시 보스 장비 수치 부여(기존 추옵 유지, 재설정 시 적용)",
+        "제네시스·데스티니 라즐리/라피스는 WP를 이용한 추가옵션 부여·재설정 불가",
+        "라즐리/라피스 1~8형의 잠재·에디셔널 잠재 재설정 비용을 200레벨 무기와 동일하게 변경"
       ],
       "persona_impacts": [
         {
-          "group": "low_spec",
-          "impact": "buff",
-          "reason": "10레벨부터 285레벨까지 이어지는 고속 육성 구간과 핵심 심볼·6차 재화를 지원받습니다."
+          "group": "job_specific",
+          "job": "제로",
+          "impact": "mixed",
+          "reason": "보스 추옵 상향 이점이 있으나 WP 추옵 재설정이 막히고 저레벨 형의 큐브 비용이 200제로 올라갑니다."
         }
       ],
       "warnings": [
-        "명의당 각 1회 수령",
-        "하이퍼 비약 260 미만 불가",
-        "BEYOND 지정 취소 불가"
+        "WP 추옵 재설정 불가",
+        "1~8형 큐브 비용 상승"
+      ],
+      "diff_from_prev": null
+    },
+    {
+      "id": "1.2.209-free-job-change-end",
+      "baseScore": 73,
+      "metrics": {
+        "focusSeconds": 0,
+        "focusViews": 0
+      },
+      "categories": [
+        "economy",
+        "qol"
+      ],
+      "title": "4차 전직사제 모험가 자유 전직 기능 종료",
+      "summary": "4차 전직사제 NPC를 통해 이용할 수 있던 모험가 계열 내 자유 전직 기능이 종료됩니다.",
+      "details": [
+        "하르모니아·그리토·레고르·헬린·새뮤엘을 통한 모험가 자유 전직 이용 불가",
+        "신규 추가되는 전 직업 대상 직업 변경권으로 대체 예정"
+      ],
+      "persona_impacts": [
+        {
+          "group": "job_specific",
+          "job": "모험가",
+          "impact": "nerf",
+          "reason": "모험가 직업군의 NPC 기반 자유 전직 경로가 사라집니다."
+        }
+      ],
+      "warnings": [
+        "모험가 자유전직 종료"
       ],
       "diff_from_prev": null
     },
     {
       "id": "1.2.209-genesis-pass-plus",
-      "baseScore": 71,
+      "baseScore": 72,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -807,8 +680,47 @@
       "diff_from_prev": null
     },
     {
+      "id": "1.2.209-critical-bugfixes",
+      "baseScore": 71,
+      "metrics": {
+        "focusSeconds": 0,
+        "focusViews": 0
+      },
+      "categories": [
+        "economy",
+        "bugfix_impact"
+      ],
+      "title": "보스 패턴·클라이언트 종료 등 치명적 오류 수정",
+      "summary": "옥션 수수료 오차감과 클라이언트 종료 현상 및 상위 보스 패턴 오류 외 자잘한 버그를 수정했습니다.",
+      "details": [
+        "메이플 옥션 충전형·묶음 캐시 아이템 판매 수수료가 1개당 가격 기준으로 과소 차감되던 현상 수정",
+        "플래티넘 애플 등 확률형 아이템 UI 해상도 변경 후 닫기 시 클라이언트 종료 현상 및 연계 스킬 점프·엔젤스 플레지 종료 현상 수정",
+        "윌 미등장·검마 돌진 고정·최초의 대적자 의지 지연·카링 찢겨진 틈새·벨로나 투명화·찬란한 흉성 인식 오류 수정",
+        "솔 헤카테 카론의 이동 전용 맵 사망 무시·무적 적용 오류 및 스틱스 사용 시 보스 필드 패턴 발생 오류 수정",
+        "키네시스 얼티메이트 체크·갬빗 VI 반사 피해, 섀도어 연막탄 중첩 미적용, 진실의 방 퇴장 후 옥션 취소 불가 수정"
+      ],
+      "persona_impacts": [
+        {
+          "group": "high_spec",
+          "impact": "buff",
+          "reason": "상위 보스전 패턴 오류와 클라이언트 강제 종료 문제가 해소됩니다."
+        },
+        {
+          "group": "all",
+          "impact": "neutral",
+          "reason": "옥션 묶음 판매 수수료가 정상 기준으로 징수됩니다."
+        }
+      ],
+      "warnings": [
+        "업데이트 후 수령분 적용"
+      ],
+      "bundle_max_score": 62,
+      "bundle_count": 6,
+      "diff_from_prev": null
+    },
+    {
       "id": "1.2.209-challengers-pass-blueberry",
-      "baseScore": 70,
+      "baseScore": 71,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -847,8 +759,42 @@
         "maple_point_allowed": false,
         "tradable": false
       },
-      "diff_from_prev": "챌린저스 길드 아레나 순위별 거점 점수 표 셀 정렬 수정",
-      "changeType": "modified"
+      "changeType": "modified",
+      "diff_from_prev": "챌린저스 길드 아레나 순위별 거점 점수 표 셀 정렬 수정"
+    },
+    {
+      "id": "1.2.209-hands-prime-apple-end",
+      "baseScore": 70,
+      "metrics": {
+        "focusSeconds": 0,
+        "focusViews": 0
+      },
+      "categories": [
+        "economy",
+        "cash",
+        "bm"
+      ],
+      "title": "몬스터파크 핸즈 이용권·프라임 큐브·애플 종료",
+      "subtitle": "프라임 12,000·에디 24,000 크레딧",
+      "summary": "모바일 자동사냥 몬스터파크 핸즈 이용권과 프라임 큐브가 판매되며, 플래티넘 애플 판매가 종료됩니다.",
+      "details": [
+        "몬스터파크 핸즈 이용권(12/17~3/16): 1시간 자동사냥(경획+400%·메획+50%·아획+50%), 심볼·조각·어센틱코어(교환 가능)·이벤트 레범몬 반영",
+        "프라임 큐브(12,000 크레딧)·프라임 에디셔널 큐브(24,000 크레딧) 재판매(1회 교환 가능, 30일, 페이백·청약철회 불가)",
+        "플래티넘 애플 및 플래티넘 애플(33개) 캐시샵 판매 종료"
+      ],
+      "persona_impacts": [
+        {
+          "group": "high_spec",
+          "impact": "buff",
+          "reason": "모바일 자동사냥으로 심볼·코어·이벤트 사냥을 보완하고 프라임 큐브를 수급할 수 있습니다."
+        }
+      ],
+      "warnings": [
+        "프라임 청약철회 불가",
+        "미수령 시 리프 불가",
+        "챌린저스 시즌중 불가"
+      ],
+      "diff_from_prev": null
     },
     {
       "id": "1.2.209-challengers-guild-arena",
@@ -885,8 +831,43 @@
       "diff_from_prev": "순위별 거점 점수 표 셀 정렬 수정"
     },
     {
+      "id": "1.2.209-winter-event-arkus",
+      "baseScore": 67,
+      "metrics": {
+        "focusSeconds": 0,
+        "focusViews": 0
+      },
+      "categories": [
+        "meso",
+        "reward",
+        "event_routine"
+      ],
+      "title": "겨울 이벤트 사막에 눈이 내리면 및 상점 3종",
+      "summary": "12월 17일부터 2월 17일까지 화이트 아르크스 출석·스페셜 드링크·스노우 러시 협동·함박눈 접속·보스·메소샵이 운영됩니다.",
+      "details": [
+        "화이트 아르크스(주 5회, 40일 출석): 경3 120장, 카르마 블큐/화에디 각 20개·17성·솔 에르다 선택권 6개·성장의 비약 지급(패스 3,000 메포)",
+        "스페셜 드링크: 주간 사냥 1만 마리로 공/마+40·보뎀+40%·방무+40% 및 보스 솔 에르다+100%·일퀘 심볼+20/+9 강화(초기화 9,900 메포)",
+        "아르크스 스노우 러시: 주간 협동 발굴로 러스티 증기 엔진(에픽던전+170%·사냥 솔에르다+120% 등) 및 폭실리언 결정·제설왕 훈장 획득",
+        "사막의 함박눈(주 5시간 잠수 경험치·눈꽃으로 희미한 기운/조각 교환) 및 아르크스의 보안관(주간 보스 뱃지 상점, 플라즈마 모듈 포함)",
+        "교역 주화 상점(이벤트링 레잠·솔 에르다·딸기농장 등) 및 메소샵(플라즈마 하트·어센던트 펄스 링·놀긍혼·치장 등)"
+      ],
+      "persona_impacts": [
+        {
+          "group": "all",
+          "impact": "buff",
+          "reason": "이벤트 버프와 보스·코인·메소샵을 통해 스펙업과 6차 재화 수급이 가능합니다."
+        }
+      ],
+      "warnings": [
+        "플라즈마 모듈 명의당 1개",
+        "그린PC 전용 미션",
+        "Yellow ID 일부 불가"
+      ],
+      "diff_from_prev": null
+    },
+    {
       "id": "1.2.209-ba-codi-collection",
-      "baseScore": 66,
+      "baseScore": 65,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -933,43 +914,8 @@
       "diff_from_prev": null
     },
     {
-      "id": "1.2.209-winter-event-arkus",
-      "baseScore": 65,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
-      "categories": [
-        "meso",
-        "reward",
-        "event_routine"
-      ],
-      "title": "겨울 이벤트 사막에 눈이 내리면 및 상점 3종",
-      "summary": "12월 17일부터 2월 17일까지 화이트 아르크스 출석·스페셜 드링크·스노우 러시 협동·함박눈 접속·보스·메소샵이 운영됩니다.",
-      "details": [
-        "화이트 아르크스(주 5회, 40일 출석): 경3 120장, 카르마 블큐/화에디 각 20개·17성·솔 에르다 선택권 6개·성장의 비약 지급(패스 3,000 메포)",
-        "스페셜 드링크: 주간 사냥 1만 마리로 공/마+40·보뎀+40%·방무+40% 및 보스 솔 에르다+100%·일퀘 심볼+20/+9 강화(초기화 9,900 메포)",
-        "아르크스 스노우 러시: 주간 협동 발굴로 러스티 증기 엔진(에픽던전+170%·사냥 솔에르다+120% 등) 및 폭실리언 결정·제설왕 훈장 획득",
-        "사막의 함박눈(주 5시간 잠수 경험치·눈꽃으로 희미한 기운/조각 교환) 및 아르크스의 보안관(주간 보스 뱃지 상점, 플라즈마 모듈 포함)",
-        "교역 주화 상점(이벤트링 레잠·솔 에르다·딸기농장 등) 및 메소샵(플라즈마 하트·어센던트 펄스 링·놀긍혼·치장 등)"
-      ],
-      "persona_impacts": [
-        {
-          "group": "all",
-          "impact": "buff",
-          "reason": "이벤트 버프와 보스·코인·메소샵을 통해 스펙업과 6차 재화 수급이 가능합니다."
-        }
-      ],
-      "warnings": [
-        "플라즈마 모듈 명의당 1개",
-        "그린PC 전용 미션",
-        "Yellow ID 일부 불가"
-      ],
-      "diff_from_prev": null
-    },
-    {
       "id": "1.2.209-ba-goods-collection",
-      "baseScore": 64,
+      "baseScore": 63,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -1016,8 +962,73 @@
       "diff_from_prev": null
     },
     {
-      "id": "1.2.209-warmup-dva-mechanic-events",
+      "id": "1.2.209-luna-wonder-shape",
       "baseScore": 62,
+      "metrics": {
+        "focusSeconds": 0,
+        "focusViews": 0
+      },
+      "categories": [
+        "qol",
+        "cash",
+        "bm"
+      ],
+      "title": "스페셜 루나 크리스탈·원더베리·루나 셰이프",
+      "subtitle": "스페셜 루나 크리스탈 3,900캐시 · 메포 불가",
+      "summary": "블루 아카이브 자석펫 3종과 위습 35기·루나 쁘띠 9기가 출시되며, 펫 외형을 대체하는 신규 스킬 [루나 셰이프]가 추가됩니다.",
+      "details": [
+        "스페셜 루나 크리스탈(12/17~1/20, 3,900 넥슨캐시): 쁘띠 블루 아카이브 3종(전용 보이스·멀티펫) 및 전용 펫장비 판매",
+        "위습의 원더베리 35기(12/17~24 원더블랙 확률 +20%)·루나 쁘띠 9기(쁘띠 스텔라 세트) 출시",
+        "신규 루나 쁘띠 스킬 [루나 셰이프] 추가: 동일 세트 3종 보유 시 펫 외형 슬롯 개방(마법의 시간 종료 펫도 적용 가능)",
+        "기존 루나·오로라 일루전 적용 펫/장비 대상 루나 일루전 추출권·일루전 리스토어·원더블랙 장비 교환권 지급"
+      ],
+      "persona_impacts": [
+        {
+          "group": "all",
+          "impact": "buff",
+          "reason": "루나 셰이프 추가로 자석펫 외형 교체 비용·제약이 완화됩니다."
+        }
+      ],
+      "warnings": [
+        "메이플포인트 불가",
+        "외형 슬롯 장착 시 귀속",
+        "기간제 펫 장착 불가"
+      ],
+      "diff_from_prev": null
+    },
+    {
+      "id": "1.2.209-drop-potion-meso",
+      "baseScore": 60,
+      "metrics": {
+        "focusSeconds": 0,
+        "focusViews": 0
+      },
+      "categories": [
+        "economy",
+        "meso"
+      ],
+      "title": "일반·엘리트 몬스터 드롭 물약 상점가 1메소 하향",
+      "summary": "일반 및 엘리트 몬스터 처치 시 드롭되는 회복 물약류의 상점 판매 가격이 1메소로 하향 조정됩니다.",
+      "details": [
+        "일반 몬스터 드롭 하얀 포션·마나 엘릭서·쭈쭈바·팥빙수·치즈·우유·이슬·맑은 물·장어구이 상점가 1메소 변경",
+        "엘리트 몬스터 드롭 쭈쭈바·팥빙수·치즈·우유·이슬·만병통치약 상점가 1메소 변경",
+        "2026년 12월 17일 점검 전 획득한 기존 보유 물약은 기존 가격으로 상점 판매 가능"
+      ],
+      "persona_impacts": [
+        {
+          "group": "all",
+          "impact": "nerf",
+          "reason": "사냥 부산물인 드롭 물약의 상점 매각을 통한 메소 수급량이 감소합니다."
+        }
+      ],
+      "warnings": [
+        "기존 보유분 제외"
+      ],
+      "diff_from_prev": null
+    },
+    {
+      "id": "1.2.209-warmup-dva-mechanic-events",
+      "baseScore": 56,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -1062,43 +1073,8 @@
       "diff_from_prev": null
     },
     {
-      "id": "1.2.209-luna-wonder-shape",
-      "baseScore": 62,
-      "metrics": {
-        "focusSeconds": 0,
-        "focusViews": 0
-      },
-      "categories": [
-        "qol",
-        "cash",
-        "bm"
-      ],
-      "title": "스페셜 루나 크리스탈·원더베리·루나 셰이프",
-      "subtitle": "스페셜 루나 크리스탈 3,900캐시 · 메포 불가",
-      "summary": "블루 아카이브 자석펫 3종과 위습 35기·루나 쁘띠 9기가 출시되며, 펫 외형을 대체하는 신규 스킬 [루나 셰이프]가 추가됩니다.",
-      "details": [
-        "스페셜 루나 크리스탈(12/17~1/20, 3,900 넥슨캐시): 쁘띠 블루 아카이브 3종(전용 보이스·멀티펫) 및 전용 펫장비 판매",
-        "위습의 원더베리 35기(12/17~24 원더블랙 확률 +20%)·루나 쁘띠 9기(쁘띠 스텔라 세트) 출시",
-        "신규 루나 쁘띠 스킬 [루나 셰이프] 추가: 동일 세트 3종 보유 시 펫 외형 슬롯 개방(마법의 시간 종료 펫도 적용 가능)",
-        "기존 루나·오로라 일루전 적용 펫/장비 대상 루나 일루전 추출권·일루전 리스토어·원더블랙 장비 교환권 지급"
-      ],
-      "persona_impacts": [
-        {
-          "group": "all",
-          "impact": "buff",
-          "reason": "루나 셰이프 추가로 자석펫 외형 교체 비용·제약이 완화됩니다."
-        }
-      ],
-      "warnings": [
-        "메이플포인트 불가",
-        "외형 슬롯 장착 시 귀속",
-        "기간제 펫 장착 불가"
-      ],
-      "diff_from_prev": null
-    },
-    {
       "id": "1.2.209-goldrich-luna-link",
-      "baseScore": 60,
+      "baseScore": 54,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -1131,7 +1107,7 @@
     },
     {
       "id": "1.2.209-name-beauty-express-auction",
-      "baseScore": 58,
+      "baseScore": 52,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -1165,7 +1141,7 @@
     },
     {
       "id": "1.2.209-vip-sauna-pcbang",
-      "baseScore": 56,
+      "baseScore": 50,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -1200,7 +1176,7 @@
     },
     {
       "id": "1.2.209-royal-beauty-welcome",
-      "baseScore": 50,
+      "baseScore": 46,
       "metrics": {
         "focusSeconds": 0,
         "focusViews": 0
@@ -1229,6 +1205,36 @@
         "일부 메포 구매 불가",
         "웰컴 패키지 교환 불가"
       ],
+      "diff_from_prev": null
+    },
+    {
+      "id": "1.2.209-archive-minor-fixes",
+      "baseScore": 24,
+      "metrics": {
+        "focusSeconds": 0,
+        "focusViews": 0
+      },
+      "categories": [
+        "archive"
+      ],
+      "title": "길라잡이·치장 이펙트·사운드 등 일반 오류 수정",
+      "summary": "퀘스트·치장 외형 출력·맵 지형·오디오 장치 연결 오류 등 플레이 수치에 영향 없는 일반 오류를 수정했습니다.",
+      "details": [
+        "데몬 직업 일부 레지스탕스 퀘스트 진행 불가 및 차원의 도서관 대사·시작 알림 오류 수정",
+        "각종 치장 아이템·라이딩·특수 이펙트 출력 및 염색 잔상 미반영 오류 수정",
+        "오디오 출력 장치 재연결 시 볼륨 미적용 및 스킬 보이스 미출력 오류 수정",
+        "붉은 산호 숲 등 맵 지형 이미지·사다리 배치 오류 외 자잘한 오류 다수 수정"
+      ],
+      "persona_impacts": [
+        {
+          "group": "all",
+          "impact": "neutral",
+          "reason": "전투 수치 변화 없이 그래픽·오디오·UI 표기 안정성이 개선됩니다."
+        }
+      ],
+      "warnings": [],
+      "bundle_max_score": 20,
+      "bundle_count": 10,
       "diff_from_prev": null
     },
     {

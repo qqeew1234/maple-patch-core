@@ -721,12 +721,14 @@ interface RawRefinementEntry {
   id?: unknown;
   categories?: unknown;
   baseScore?: unknown;
+  bundle_max_score?: unknown;
+  bundle_count?: unknown;
   warnings?: unknown;
   changeType?: unknown;
   diff_from_prev?: unknown;
 }
 
-interface RefinementPassResult {
+export interface RefinementPassResult {
   patch: PatchSummary;
   notes: string[];
   meta: LlmRefinementMeta;
@@ -1401,6 +1403,23 @@ function applyRefinementEntries(
       typeof ref.baseScore === "string"
     ) {
       next.baseScore = ref.baseScore;
+    }
+    if (ref.bundle_max_score === null || ref.bundle_count === null) {
+      delete next.bundle_max_score;
+      delete next.bundle_count;
+    } else {
+      if (
+        typeof ref.bundle_max_score === "number" ||
+        typeof ref.bundle_max_score === "string"
+      ) {
+        next.bundle_max_score = ref.bundle_max_score;
+      }
+      if (
+        typeof ref.bundle_count === "number" ||
+        typeof ref.bundle_count === "string"
+      ) {
+        next.bundle_count = ref.bundle_count;
+      }
     }
     if (Array.isArray(ref.warnings)) {
       next.warnings = ref.warnings;
@@ -2985,6 +3004,90 @@ export async function analyzePatchWithGemini(
     notes: pass1Notes,
     llm,
   };
+}
+
+/**
+ * 이미 추출된 패치 JSON에 대해 1차(20만 자 원문) 없이 2차 분류·채점·규칙 보정(Pass 2)만
+ * 단독 재실행합니다. 채점 알고리즘/프롬프트 개편 시 최신 메인 패치를 저비용으로 재정렬할 때 사용합니다.
+ */
+export async function rescorePatchWithGemini(
+  patch: PatchSummary,
+  options: {
+    apiKey?: string;
+    model?: string;
+    geminiGenerateImpl?: GeminiGenerateImpl;
+    retryDelayMs?: number;
+  } = {},
+): Promise<RefinementPassResult> {
+  const apiKey = (options.apiKey ?? process.env.GEMINI_API_KEY ?? "").trim();
+  if (!apiKey) {
+    throw new Error(
+      "GEMINI_API_KEY 환경변수가 설정되지 않았습니다. .env 파일 또는 GitHub Secrets를 확인하세요.",
+    );
+  }
+
+  const selection = selectGeminiModel({
+    rawText: patch.title,
+    modelOverride: options.model,
+  });
+  const models =
+    selection.models && selection.models.length > 0
+      ? selection.models
+      : [selection.model];
+
+  const retryDelayMs = Math.max(
+    0,
+    Math.floor(
+      options.retryDelayMs ??
+        readEnvNonNegativeInt(
+          process.env.GEMINI_RETRY_DELAY_MS,
+          DEFAULT_GEMINI_RETRY_DELAY_MS,
+        ),
+    ),
+  );
+  const instantDelays = retryDelayMs === 0;
+  const burstBaseDelayMs = instantDelays
+    ? 0
+    : DEFAULT_GEMINI_BURST_BASE_DELAY_MS;
+  const overloadBaseDelayMs = instantDelays
+    ? 0
+    : readEnvNonNegativeInt(
+        process.env.GEMINI_OVERLOAD_BASE_DELAY_MS,
+        DEFAULT_GEMINI_OVERLOAD_BASE_DELAY_MS,
+      );
+  const maxOverloadRetries = readEnvNonNegativeInt(
+    process.env.GEMINI_OVERLOAD_MAX_RETRIES,
+    DEFAULT_GEMINI_OVERLOAD_MAX_RETRIES,
+  );
+  const rateLimiter = new GeminiModelRateLimiter({
+    minIntervalMs: instantDelays
+      ? 0
+      : DEFAULT_GEMINI_FLASH_MIN_REQUEST_INTERVAL_MS,
+    maxRequestsPerWindow: instantDelays ? 0 : DEFAULT_GEMINI_RPM_LIMIT,
+    maxTokensPerWindow: instantDelays ? 0 : DEFAULT_GEMINI_TPM_LIMIT,
+    windowMs: DEFAULT_GEMINI_RATE_WINDOW_MS,
+  });
+  const refinementTimeoutMs = readEnvNonNegativeInt(
+    process.env.GEMINI_REFINEMENT_TIMEOUT_MS,
+    DEFAULT_GEMINI_REFINEMENT_TIMEOUT_MS,
+  );
+
+  return refinePatchClassificationWithGemini({
+    basePatch: patch,
+    apiKey,
+    generateImpl: options.geminiGenerateImpl,
+    models,
+    exhaustedModels: new Set<string>(),
+    requestTimeoutMs: refinementTimeoutMs,
+    retryDelayMs,
+    burstBaseDelayMs,
+    overloadBaseDelayMs,
+    maxOverloadRetries,
+    rateLimiter,
+    transientAttemptsPerModel: DEFAULT_GEMINI_TRANSIENT_ATTEMPTS_PER_MODEL,
+    maxTotalAttempts: models.length * 5,
+    deadlineAt: Date.now() + DEFAULT_GEMINI_TOTAL_BUDGET_MS,
+  });
 }
 
 export async function analyzePatch(

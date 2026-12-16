@@ -22,6 +22,7 @@ import {
   isOpenRouterFreeModel,
   parseJsonObjectFromLlmText,
   parseRetryAfterMs,
+  rescorePatchWithGemini,
   selectGeminiModel,
   selectOpenRouterModel,
 } from "@/pipeline/analyzer";
@@ -658,6 +659,72 @@ describe("analyzePatchWithGemini", () => {
     expect(result.llm.requestedModel).toBe(DEFAULT_MAIN_MODEL);
     expect(result.llm.refinement?.applied).toBe(false);
     expect(result.patch.items).toHaveLength(1);
+  });
+
+  it("rescorePatchWithGemini runs Pass 2 directly and updates baseScore & bundle fields", async () => {
+    const basePatch = {
+      id: "1.2.999-test",
+      version: "1.2.999",
+      server: "test" as const,
+      title: "테스트 패치",
+      publishedAt: "2026-12-12",
+      updatedAt: "2026-12-12",
+      periodEnd: "2026-12-17",
+      sourceUrl: "https://maplestory.nexon.com/testworld/news/all/211",
+      previousVersionId: null,
+      tldr: ["요약1", "요약2", "요약3"] as [string, string, string],
+      diff_from_prev: [],
+      items: [
+        {
+          id: "minor-bundle",
+          baseScore: 75,
+          metrics: { focusSeconds: 0, focusViews: 0 },
+          categories: ["bugfix_impact" as const],
+          title: "잡다한 오류 수정",
+          summary: "오타 및 사운드 오류 수정",
+          details: [],
+          persona_impacts: [],
+          warnings: [],
+          diff_from_prev: null,
+        },
+      ],
+    };
+
+    const impl = vi.fn(
+      async (req: GeminiGenerateRequest): Promise<GeminiGenerateResponse> => {
+        expect(req.schemaName).toBe("maple_patch_refinement");
+        return {
+          text: JSON.stringify({
+            refinements: [
+              {
+                id: "minor-bundle",
+                categories: ["archive"],
+                baseScore: 20,
+                bundle_max_score: 10,
+                bundle_count: 15,
+                warnings: [],
+                changeType: null,
+                diff_from_prev: null,
+              },
+            ],
+          }),
+          modelVersion: req.model,
+          usageMetadata: { totalTokenCount: 500 },
+        };
+      },
+    );
+
+    const rescored = await rescorePatchWithGemini(basePatch, {
+      apiKey: "test-key",
+      geminiGenerateImpl: impl,
+      retryDelayMs: 0,
+    });
+
+    expect(impl).toHaveBeenCalledTimes(1);
+    expect(rescored.patch.periodEnd).toBe("2026-12-17");
+    expect(rescored.patch.items[0].categories).toEqual(["archive"]);
+    expect(rescored.patch.items[0].baseScore).toBe(12);
+    expect(rescored.meta.refinedItemCount).toBe(1);
   });
 });
 
