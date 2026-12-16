@@ -11,12 +11,7 @@
 
   --bg-canvas: #f8f2ec;
   --bg-surface: rgba(252, 248, 244, 0.74);
-  --bg-card: linear-gradient(
-    145deg,
-    rgba(255, 252, 248, 0.8) 0%,
-    rgba(214, 164, 168, 0.22) 55%,
-    rgba(94, 117, 142, 0.16) 100%
-  );
+  --bg-card: rgba(252, 248, 244, 0.68);
   --bg-inset: rgba(94, 117, 142, 0.08);
   --dock-bg: rgba(248, 242, 236, 0.72);
   --dock-border: rgba(23, 28, 36, 0.12);
@@ -67,11 +62,7 @@
   color-scheme: dark;
   --bg-canvas: #171c24;
   --bg-surface: rgba(23, 28, 36, 0.72);
-  --bg-card: linear-gradient(
-    145deg,
-    rgba(36, 46, 60, 0.56) 0%,
-    rgba(46, 35, 42, 0.52) 100%
-  );
+  --bg-card: rgba(26, 32, 42, 0.56);
   --bg-inset: rgba(248, 242, 236, 0.07);
   --dock-bg: rgba(23, 28, 36, 0.72);
   --dock-border: rgba(248, 242, 236, 0.14);
@@ -126,23 +117,23 @@
 .sky-backdrop {
   position: fixed;
   inset: -12%;
-  z-index: -1;
+  z-index: 0;
   pointer-events: none;
   will-change: transform;
   transform: translate3d(0, 0, 0);
-  background-color: var(--bg-canvas);
+  background-color: transparent;
   background-image:
-    radial-gradient(60% 48% at 18% 24%, rgba(202, 168, 171, 0.06) 0%, transparent 64%),
-    radial-gradient(56% 48% at 84% 34%, rgba(102, 120, 140, 0.055) 0%, transparent 62%),
-    radial-gradient(62% 50% at 48% 82%, rgba(186, 174, 168, 0.045) 0%, transparent 66%);
+    radial-gradient(42% 38% at 28% 32%, rgba(196, 152, 158, 0.14) 0%, transparent 70%),
+    radial-gradient(44% 40% at 72% 42%, rgba(96, 118, 142, 0.13) 0%, transparent 70%),
+    radial-gradient(40% 36% at 50% 74%, rgba(180, 162, 156, 0.11) 0%, transparent 72%);
 }
 
 :root.dark .sky-backdrop {
-  background-color: var(--bg-canvas);
+  background-color: transparent;
   background-image:
-    radial-gradient(58% 46% at 16% 20%, rgba(214, 172, 176, 0.055) 0%, transparent 64%),
-    radial-gradient(54% 48% at 84% 28%, rgba(108, 132, 158, 0.06) 0%, transparent 64%),
-    radial-gradient(60% 50% at 52% 86%, rgba(248, 242, 236, 0.03) 0%, transparent 66%);
+    radial-gradient(44% 38% at 26% 32%, rgba(214, 168, 174, 0.085) 0%, transparent 70%),
+    radial-gradient(46% 42% at 72% 44%, rgba(104, 134, 166, 0.105) 0%, transparent 70%),
+    radial-gradient(42% 36% at 48% 76%, rgba(226, 214, 206, 0.055) 0%, transparent 72%);
 }
 
 .ui-ink {
@@ -526,8 +517,6 @@
 
 .axios-article {
   background: var(--bg-card);
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
   border: 1px solid var(--line);
   transition: border-color 0.35s ease, box-shadow 0.4s ease;
 }
@@ -567,22 +556,13 @@
     --dock-bg: rgba(248, 242, 236, 0.95);
     --surface-bg: rgba(252, 248, 244, 0.97);
     --surface-strong: #fcf8f4;
-    --bg-card: linear-gradient(
-      145deg,
-      rgba(255, 252, 248, 0.96) 0%,
-      rgba(242, 228, 227, 0.94) 55%,
-      rgba(229, 234, 240, 0.94) 100%
-    );
+    --bg-card: rgba(252, 248, 244, 0.94);
   }
   :root.dark {
     --dock-bg: rgba(23, 28, 36, 0.95);
     --surface-bg: rgba(23, 28, 36, 0.97);
     --surface-strong: #171c24;
-    --bg-card: linear-gradient(
-      145deg,
-      rgba(32, 40, 52, 0.96) 0%,
-      rgba(42, 33, 39, 0.96) 100%
-    );
+    --bg-card: rgba(26, 32, 42, 0.94);
   }
 }
 
@@ -647,12 +627,12 @@ body::-webkit-scrollbar,
 
 /* Unified modal shell matching main page gradient palette */
 .modal-shell {
-  background: linear-gradient(155deg, #f8f2ec 0%, #f3e6e4 52%, #e4e8ee 100%);
+  background: rgba(248, 242, 236, 0.92);
   border-radius: 16px;
 }
 
 :root.dark .modal-shell {
-  background: linear-gradient(155deg, #171c24 0%, #243040 48%, #2b2228 100%);
+  background: rgba(23, 28, 36, 0.9);
 }
 
 /* Parisian Dawn scroll progress gauge */
