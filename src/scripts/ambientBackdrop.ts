@@ -1,11 +1,11 @@
 export const AMBIENT_CONFIG = {
-  scrollDeltaFactor: 0.08,
-  maxScrollOffsetPx: 60,
+  scrollDeltaFactor: 0.18,
+  maxScrollOffsetPx: 120,
   lerpFactor: 0.06,
   idleDelayMs: 2500,
   idleBlendFactor: 0.03,
-  driftAmplitudeX: 25,
-  driftAmplitudeY: 20,
+  driftAmplitudeX: 14,
+  driftAmplitudeY: 12,
   driftPeriodXMs: 24_000,
   driftPeriodYMs: 29_000,
 } as const;
@@ -98,13 +98,11 @@ export function initAmbientBackdrop(): void {
   let state = createInitialAmbientState(performance.now());
   let rafId: number | null = null;
   let lastFrameTime = performance.now();
-  let lastTransform = "";
   let scrollListening = false;
 
   function applyTransform(x: number, y: number): void {
-    const next = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
-    if (next === lastTransform) return;
-    lastTransform = next;
+    const motionScale = reducedMotionMq.matches ? 0.25 : 1;
+    const next = `translate3d(${(x * motionScale).toFixed(2)}px, ${(y * motionScale).toFixed(2)}px, 0)`;
     backdrop!.style.transform = next;
   }
 
@@ -159,25 +157,12 @@ export function initAmbientBackdrop(): void {
   }
 
   function startLoop(): void {
-    if (rafId !== null || document.hidden || reducedMotionMq.matches) return;
+    if (rafId !== null || document.hidden) return;
     lastFrameTime = performance.now();
     rafId = window.requestAnimationFrame(tick);
   }
 
-  function disableAmbient(): void {
-    stopLoop();
-    if (scrollListening) {
-      window.removeEventListener("scroll", onScroll, true);
-      scrollListening = false;
-    }
-    applyTransform(0, 0);
-  }
-
   function enableAmbient(): void {
-    if (reducedMotionMq.matches) {
-      disableAmbient();
-      return;
-    }
     if (!scrollListening) {
       window.addEventListener("scroll", onScroll, {
         capture: true,
@@ -197,13 +182,7 @@ export function initAmbientBackdrop(): void {
   });
 
   if (typeof reducedMotionMq.addEventListener === "function") {
-    reducedMotionMq.addEventListener("change", function () {
-      if (reducedMotionMq.matches) {
-        disableAmbient();
-      } else {
-        enableAmbient();
-      }
-    });
+    reducedMotionMq.addEventListener("change", enableAmbient);
   }
 
   enableAmbient();

@@ -98,6 +98,7 @@
   }
 
   body {
+    background-color: var(--bg-canvas);
     font-family: var(--font-sans);
     color: var(--ink-primary);
     word-break: keep-all;
@@ -113,27 +114,135 @@
   }
 }
 
-/* Desaturated ambient Parisian Dawn backdrop layer (3–6% subtle glow, GPU translate3d only) */
+/* Animated ambient backdrop: three independent light sources behind content. */
 .sky-backdrop {
   position: fixed;
   inset: -12%;
   z-index: 0;
+  overflow: hidden;
   pointer-events: none;
   will-change: transform;
   transform: translate3d(0, 0, 0);
-  background-color: transparent;
-  background-image:
-    radial-gradient(42% 38% at 28% 32%, rgba(196, 152, 158, 0.14) 0%, transparent 70%),
-    radial-gradient(44% 40% at 72% 42%, rgba(96, 118, 142, 0.13) 0%, transparent 70%),
-    radial-gradient(40% 36% at 50% 74%, rgba(180, 162, 156, 0.11) 0%, transparent 72%);
+  background: transparent;
 }
 
-:root.dark .sky-backdrop {
-  background-color: transparent;
-  background-image:
-    radial-gradient(44% 38% at 26% 32%, rgba(214, 168, 174, 0.085) 0%, transparent 70%),
-    radial-gradient(46% 42% at 72% 44%, rgba(104, 134, 166, 0.105) 0%, transparent 70%),
-    radial-gradient(42% 36% at 48% 76%, rgba(226, 214, 206, 0.055) 0%, transparent 72%);
+.sky-light {
+  position: absolute;
+  display: block;
+  width: min(78vw, 1120px);
+  height: min(72vh, 760px);
+  min-width: 520px;
+  min-height: 480px;
+  border-radius: 50%;
+  will-change: transform;
+}
+
+.sky-light-one {
+  --drift-x: 128px;
+  --drift-y: 104px;
+  --scale-min: 0.95;
+  --scale-max: 1.08;
+  top: -18%;
+  left: -12%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(196, 152, 158, 0.1) 0%,
+    rgba(196, 152, 158, 0.065) 32%,
+    transparent 72%
+  );
+  animation: sky-light-one-drift 10s ease-in-out infinite alternate;
+}
+
+.sky-light-two {
+  --drift-x: 148px;
+  --drift-y: 120px;
+  --scale-min: 0.96;
+  --scale-max: 1.07;
+  top: 16%;
+  right: -18%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(96, 118, 142, 0.095) 0%,
+    rgba(96, 118, 142, 0.06) 34%,
+    transparent 74%
+  );
+  animation: sky-light-two-drift 14s ease-in-out infinite alternate;
+}
+
+.sky-light-three {
+  --drift-x: 120px;
+  --drift-y: 136px;
+  --scale-min: 0.95;
+  --scale-max: 1.08;
+  bottom: -34%;
+  left: 18%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(180, 162, 156, 0.085) 0%,
+    rgba(180, 162, 156, 0.055) 34%,
+    transparent 74%
+  );
+  animation: sky-light-three-drift 18s ease-in-out infinite alternate;
+}
+
+:root.dark .sky-light-one {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(214, 168, 174, 0.1) 0%,
+    rgba(214, 168, 174, 0.065) 32%,
+    transparent 72%
+  );
+}
+
+:root.dark .sky-light-two {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(104, 134, 166, 0.1) 0%,
+    rgba(104, 134, 166, 0.07) 34%,
+    transparent 74%
+  );
+}
+
+:root.dark .sky-light-three {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(226, 214, 206, 0.08) 0%,
+    rgba(226, 214, 206, 0.055) 34%,
+    transparent 74%
+  );
+}
+
+@keyframes sky-light-one-drift {
+  from {
+    transform: translate3d(calc(-1 * var(--drift-x)), var(--drift-y), 0)
+      scale(var(--scale-min));
+  }
+  to {
+    transform: translate3d(var(--drift-x), calc(-1 * var(--drift-y)), 0)
+      scale(var(--scale-max));
+  }
+}
+
+@keyframes sky-light-two-drift {
+  from {
+    transform: translate3d(var(--drift-x), calc(-1 * var(--drift-y)), 0)
+      scale(var(--scale-max));
+  }
+  to {
+    transform: translate3d(calc(-1 * var(--drift-x)), var(--drift-y), 0)
+      scale(var(--scale-min));
+  }
+}
+
+@keyframes sky-light-three-drift {
+  from {
+    transform: translate3d(calc(-1 * var(--drift-x)), calc(-1 * var(--drift-y)), 0)
+      scale(var(--scale-min));
+  }
+  to {
+    transform: translate3d(var(--drift-x), var(--drift-y), 0)
+      scale(var(--scale-max));
+  }
 }
 
 .ui-ink {
@@ -926,7 +1035,6 @@ body::-webkit-scrollbar,
   }
   .sky-backdrop {
     will-change: auto;
-    transform: none !important;
   }
   *,
   *::before,
@@ -935,5 +1043,27 @@ body::-webkit-scrollbar,
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
+  }
+  /* Keep the decorative backdrop moving gently instead of freezing it outright. */
+  .sky-light {
+    animation-duration: 30s !important;
+    animation-iteration-count: infinite !important;
+  }
+  .sky-light-one,
+  .sky-light-two,
+  .sky-light-three {
+    --drift-x: 36px;
+    --drift-y: 32px;
+    --scale-min: 0.99;
+    --scale-max: 1.01;
+  }
+  .sky-light-one {
+    animation-duration: 30s !important;
+  }
+  .sky-light-two {
+    animation-duration: 42s !important;
+  }
+  .sky-light-three {
+    animation-duration: 54s !important;
   }
 }

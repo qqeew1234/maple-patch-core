@@ -8,9 +8,9 @@ import {
 } from "@/scripts/ambientBackdrop";
 
 describe("ambientBackdrop math & state transitions", () => {
-  it("accumulates scroll delta at 0.08x and clamps strictly to ±60px", () => {
-    expect(accumulateScrollTargetY(0, 100)).toBeCloseTo(-8, 5);
-    expect(accumulateScrollTargetY(-8, -50)).toBeCloseTo(-4, 5);
+  it("accumulates scroll delta at 0.18x and clamps strictly to ±120px", () => {
+    expect(accumulateScrollTargetY(0, 100)).toBeCloseTo(-18, 5);
+    expect(accumulateScrollTargetY(-18, -50)).toBeCloseTo(-9, 5);
     expect(accumulateScrollTargetY(0, 5000)).toBe(
       -AMBIENT_CONFIG.maxScrollOffsetPx,
     );
@@ -21,7 +21,7 @@ describe("ambientBackdrop math & state transitions", () => {
     expect(accumulateScrollTargetY(12, Number.NaN)).toBe(12);
   });
 
-  it("bounds idle drift within ±25px X and ±20px Y across full cycles", () => {
+  it("bounds idle drift within ±14px X and ±12px Y across full cycles", () => {
     let maxAbsX = 0;
     let maxAbsY = 0;
     for (let t = 0; t <= 30_000; t += 250) {
@@ -31,8 +31,8 @@ describe("ambientBackdrop math & state transitions", () => {
     }
     expect(maxAbsX).toBeLessThanOrEqual(AMBIENT_CONFIG.driftAmplitudeX + 1e-6);
     expect(maxAbsY).toBeLessThanOrEqual(AMBIENT_CONFIG.driftAmplitudeY + 1e-6);
-    expect(maxAbsX).toBeGreaterThan(24);
-    expect(maxAbsY).toBeGreaterThan(19);
+    expect(maxAbsX).toBeGreaterThan(13);
+    expect(maxAbsY).toBeGreaterThan(11);
   });
 
   it("converges smoothly with 0.06 Lerp and blends idleWeight without jumping", () => {
