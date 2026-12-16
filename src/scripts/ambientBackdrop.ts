@@ -92,6 +92,32 @@ export function initAmbientBackdrop(): void {
   const backdrop = document.getElementById("ambient-backdrop");
   if (!backdrop) return;
 
+  const gradients = backdrop.querySelectorAll<HTMLElement>(".sky-gradient");
+  const randomBetween = (min: number, max: number) =>
+    min + Math.random() * (max - min);
+  gradients.forEach((gradient) => {
+    gradient.style.setProperty(
+      "--gradient-width",
+      `${randomBetween(66, 108).toFixed(1)}vw`,
+    );
+    gradient.style.setProperty(
+      "--gradient-height",
+      `${randomBetween(58, 96).toFixed(1)}vh`,
+    );
+    gradient.style.setProperty(
+      "--gradient-left",
+      `${randomBetween(-18, 62).toFixed(1)}%`,
+    );
+    gradient.style.setProperty(
+      "--gradient-top",
+      `${randomBetween(-24, 48).toFixed(1)}%`,
+    );
+    gradient.style.setProperty(
+      "--gradient-delay",
+      `${(-randomBetween(0, 18)).toFixed(2)}s`,
+    );
+  });
+
   const reducedMotionMq = window.matchMedia("(prefers-reduced-motion: reduce)");
   const lastScrollTopMap = new WeakMap<EventTarget, number>();
 
