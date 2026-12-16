@@ -747,6 +747,208 @@ body::-webkit-scrollbar,
   will-change: transform, opacity;
 }
 
+/* Left rail full-bleed Vertical Tab rows */
+.rail-card {
+  border-radius: 0;
+  border-bottom: 1px solid rgba(23, 28, 36, 0.07);
+  background: transparent;
+  transition: background-color 0.14s ease;
+}
+
+.rail-card:hover {
+  background: rgba(23, 28, 36, 0.035);
+}
+
+:root.dark .rail-card {
+  border-bottom-color: rgba(248, 242, 236, 0.06);
+}
+
+:root.dark .rail-card:hover {
+  background: rgba(248, 242, 236, 0.035);
+}
+
+.rail-card-active {
+  border-radius: 0;
+  border-bottom: 1px solid rgba(23, 28, 36, 0.09);
+  background: linear-gradient(
+    90deg,
+    rgba(94, 117, 142, 0.11) 0%,
+    rgba(255, 255, 255, 0.58) 100%
+  );
+}
+
+:root.dark .rail-card-active {
+  border-bottom-color: rgba(248, 242, 236, 0.08);
+  background: linear-gradient(
+    90deg,
+    rgba(214, 164, 168, 0.14) 0%,
+    rgba(248, 242, 236, 0.05) 100%
+  );
+}
+
+.rail-pinned-header {
+  border-bottom: 1px solid var(--line);
+}
+
+/* Center 1px vertical divider with matching 32px bottom fadeout */
+.rail-vertical-divider {
+  width: 1px;
+  flex-shrink: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    var(--line-inner) 0%,
+    var(--line-inner) calc(100% - 32px),
+    transparent 100%
+  );
+}
+
+/* Left patch list bottom-only 32px fadeout mask */
+.rail-list-fade[data-fade-bottom="true"] {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 calc(100% - 32px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 calc(100% - 32px),
+    transparent 100%
+  );
+}
+
+.rail-list-fade[data-fade-bottom="false"] {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+/* Right detail dynamic edge fade masks (32px bottom fade matching left list) */
+.rail-scroll-mask[data-fade-top="true"][data-fade-bottom="true"] {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 18px,
+    #000 calc(100% - 32px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 18px,
+    #000 calc(100% - 32px),
+    transparent 100%
+  );
+}
+
+.rail-scroll-mask[data-fade-top="true"][data-fade-bottom="false"] {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 18px,
+    #000 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 18px,
+    #000 100%
+  );
+}
+
+.rail-scroll-mask[data-fade-top="false"][data-fade-bottom="true"] {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 calc(100% - 32px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 calc(100% - 32px),
+    transparent 100%
+  );
+}
+
+.rail-scroll-mask[data-fade-top="false"][data-fade-bottom="false"] {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+/* Slim draggable gradient scroll-indicator slider */
+.rail-slider-track {
+  position: relative;
+  width: 12px;
+  flex-shrink: 0;
+  margin: 0;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.rail-slider-line {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: linear-gradient(
+    to bottom,
+    var(--line-inner) 0%,
+    var(--line-inner) calc(100% - 32px),
+    transparent 100%
+  );
+  transition: width 0.16s var(--motion-ease);
+}
+
+.rail-slider-thumb {
+  position: absolute;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #5e758e 0%, #9b8897 55%, #d6a4a8 100%);
+  transition:
+    width 0.16s var(--motion-ease),
+    box-shadow 0.16s;
+}
+
+:root.dark .rail-slider-thumb {
+  background: linear-gradient(180deg, #f8f2ec 0%, #d6a4a8 52%, #5e758e 100%);
+  box-shadow: 0 0 8px var(--accent-glow);
+}
+
+.rail-slider-track:hover .rail-slider-line,
+.rail-slider-track[data-dragging="true"] .rail-slider-line {
+  width: 4px;
+  background: linear-gradient(
+    to bottom,
+    var(--line) 0%,
+    var(--line) calc(100% - 32px),
+    transparent 100%
+  );
+}
+
+.rail-slider-track:hover .rail-slider-thumb,
+.rail-slider-track[data-dragging="true"] .rail-slider-thumb {
+  width: 4px;
+}
+
+.rail-slider-edge-right .rail-slider-line,
+.rail-slider-edge-right .rail-slider-thumb {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+.rail-slider-edge-left .rail-slider-line,
+.rail-slider-edge-left .rail-slider-thumb {
+  left: 0;
+  transform: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

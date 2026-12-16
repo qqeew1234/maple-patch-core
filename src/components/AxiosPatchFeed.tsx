@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { LG_MEDIA_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { rankPatchItems } from "@/algorithms/ranking";
 import {
@@ -30,6 +29,7 @@ import { PatchSearchInput } from "./PatchSearchInput";
 import { ModalDialogShell, type ModalSlideData } from "./ModalDialogShell";
 import { buildPatchDetailSlide } from "./PatchDetailModal";
 import { buildPatchOverviewSlide } from "./PatchOverviewModal";
+import { RailScrollSlider, useScrollIndicator } from "./RailScrollSlider";
 
 type FeedSlide = { type: "overview" } | { type: "item"; id: string };
 type FeedItem = PatchSummary["items"][number];
@@ -54,7 +54,7 @@ export function AxiosPatchFeed({
   const isDesktop = useMediaQuery(LG_MEDIA_QUERY);
 
   const detailScrollRef = useRef<HTMLDivElement>(null);
-  const paneCloseBtnRef = useRef<HTMLButtonElement>(null);
+  const railScrollRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const suppressScrollRestoreRef = useRef(false);
   const slimRefs = useRef<Map<string, HTMLElement>>(new Map());
@@ -446,6 +446,17 @@ export function AxiosPatchFeed({
     }
   }, [patch.id, itemMap, filterByCategory, sortedAll, searchIndex, categoryCounts]);
 
+  const { metrics: railMetrics, sync: syncRailMetrics } = useScrollIndicator(
+    railScrollRef,
+    isDesktopDetailOpen,
+    slides.length,
+  );
+  const { metrics: detailMetrics, sync: syncDetailMetrics } = useScrollIndicator(
+    detailScrollRef,
+    isDesktopDetailOpen,
+    currentSlide?.key ?? "",
+  );
+
   // Desktop inline pane: reset its own scroll position on slide change.
   useEffect(() => {
     if (isDesktopDetailOpen && detailScrollRef.current) {
@@ -455,8 +466,9 @@ export function AxiosPatchFeed({
       } else {
         detailScrollRef.current.scrollTop = 0;
       }
+      syncDetailMetrics();
     }
-  }, [isDesktopDetailOpen, currentSlide?.key]);
+  }, [isDesktopDetailOpen, currentSlide?.key, syncDetailMetrics]);
 
   // Desktop inline pane: keep the active slim row visible in the side list.
   useEffect(() => {
@@ -545,13 +557,13 @@ export function AxiosPatchFeed({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isMobileModalOpen]);
 
-  // Move focus to the pane close button only when entering desktop detail.
+  // Move focus to the detail scroll container when entering desktop detail so keyboard navigation works immediately.
   useEffect(() => {
     const wasOpen = wasDesktopDetailOpenRef.current;
     wasDesktopDetailOpenRef.current = isDesktopDetailOpen;
     if (isDesktopDetailOpen && !wasOpen) {
       const timer = window.setTimeout(() => {
-        paneCloseBtnRef.current?.focus({ preventScroll: true });
+        detailScrollRef.current?.focus({ preventScroll: true });
       }, 0);
       return () => window.clearTimeout(timer);
     }
@@ -586,7 +598,7 @@ export function AxiosPatchFeed({
     <div
       className={
         showSplitPane
-          ? "flex h-[calc(100vh-var(--site-header-h))] flex-col overflow-hidden pb-6"
+          ? "flex h-[calc(100vh-var(--site-header-h))] flex-col"
           : "space-y-6"
       }
     >
@@ -677,116 +689,119 @@ export function AxiosPatchFeed({
           Otherwise: full-width Patch Overview + story grid; the mobile
           deck modal below remains the detail surface under `lg`. */}
       {isDesktopDetailOpen && currentSlide ? (
-        <div className="flex min-h-0 flex-1 gap-3 overflow-hidden">
+        <div className="flex min-h-0 flex-1 pt-1">
           <aside
             aria-label="패치 항목 목록"
-            className="modal-scroll-hidden w-[330px] shrink-0 overflow-y-auto overscroll-contain rounded-2xl border border-[var(--line)] bg-[var(--bg-inset)] [scroll-behavior:auto]"
+            className="relative flex w-[348px] shrink-0 min-h-0"
           >
-            <div className="space-y-2 p-2.5 pb-4">
-              {slides.map((slide, idx) => {
-                if (slide.type === "overview") {
-                  return (
-                    <button
-                      key="__overview__"
-                      type="button"
-                      ref={(el) => registerSlimElement("__overview__", el)}
-                      aria-current={overviewOpen || undefined}
-                      onClick={() => goToSlide(idx)}
-                      className={`group flex h-[124px] w-full cursor-pointer flex-col overflow-hidden rounded-[10px] px-3.5 py-3 text-left transition-colors ${
-                        overviewOpen
-                          ? "bg-[var(--pill-hover)] ring-1 ring-inset ring-[var(--accent)]/60"
-                          : "bg-[var(--bg-surface)]/45 ring-1 ring-inset ring-[var(--line-inner)] hover:bg-[var(--pill-bg)] hover:ring-[var(--line)]"
-                      }`}
-                    >
-                      <div className="flex h-5 shrink-0 items-center">
-                        <span className="inline-flex shrink-0 whitespace-nowrap items-center px-2.5 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs font-semibold tracking-[-0.01em] text-[var(--accent)]">
-                          패치 전체 요약
-                        </span>
-                      </div>
-                      <span
-                        className={`mt-1.5 block h-[44px] shrink-0 line-clamp-2 text-[0.9375rem] font-bold leading-[1.45] tracking-[-0.02em] ko-heading ${
-                          overviewOpen
-                            ? "ui-ink"
-                            : "ui-ink-sub group-hover:ui-ink"
-                        }`}
-                      >
-                        {patch.title}
-                      </span>
-                      <span className="mt-auto flex h-5 shrink-0 items-center truncate text-xs tabular-nums ui-ink-muted">
-                        v{patch.version} · 항목 {sortedAll.length}개
-                      </span>
-                    </button>
-                  );
-                }
-                const slimItem = itemMap.get(slide.id);
-                if (!slimItem) return null;
-                return (
-                  <AxiosStoryItem
-                    key={slimItem.id}
-                    variant="slim"
-                    item={slimItem}
-                    revision={revisionMap.get(slimItem.id) ?? null}
-                    isFocused={expandedItemId === slimItem.id}
-                    onHoverChange={(hovered) => {
-                      setHoveredItemId(hovered ? slimItem.id : null);
-                    }}
-                    onOpenDetail={() => {
-                      setOverviewOpen(false);
-                      setExpandedItemId(slimItem.id);
-                    }}
-                    onRegisterElement={registerSlimElement}
-                  />
-                );
-              })}
+            <div className="pointer-events-auto absolute -left-3 top-0 bottom-0 flex w-3">
+              <RailScrollSlider
+                scrollRef={railScrollRef}
+                metrics={railMetrics}
+                ariaLabel="패치 항목 목록 스크롤"
+                controlsId="detail-rail-list"
+                className="rail-slider-edge-right"
+              />
             </div>
-          </aside>
-
-          <section
-            className="modal-shell flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-[var(--line)]"
-            aria-labelledby={currentSlide.labelledBy}
-          >
-            <div className="modal-dock-top flex shrink-0 items-start justify-between gap-3 px-5 sm:px-8 pt-5 pb-4 sm:pt-6 sm:pb-5">
-              <div className="min-w-0 flex-1">{currentSlide.header}</div>
-              <div className="flex shrink-0 items-center gap-2">
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+              {slides[0]?.type === "overview" && (
                 <button
+                  key="__overview__"
                   type="button"
-                  onClick={handlePrev}
-                  disabled={!handlePrev}
-                  aria-label="이전 항목"
-                  title="이전 항목 (←)"
-                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[var(--line-inner)] bg-[var(--pill-bg)] text-[var(--ink-muted)] transition-colors hover:bg-[var(--pill-hover)] hover:text-[var(--ink-primary)] disabled:pointer-events-none disabled:opacity-35"
+                  ref={(el) => registerSlimElement("__overview__", el)}
+                  aria-current={overviewOpen || undefined}
+                  onClick={() => goToSlide(0)}
+                  className={`group relative flex h-[66px] w-full shrink-0 cursor-pointer flex-col justify-between overflow-hidden rounded-none pl-3 pr-4 py-2.5 text-left rail-pinned-header ${
+                    overviewOpen ? "rail-card-active" : "rail-card"
+                  }`}
                 >
-                  <ChevronLeft className="h-5 w-5" />
+                  <div className="flex h-5 shrink-0 items-center justify-between gap-2">
+                    <span className="inline-flex shrink-0 whitespace-nowrap items-center px-2 py-0.5 rounded bg-[var(--pill-bg)] text-[11px] font-semibold tracking-[-0.01em] text-[var(--accent)]">
+                      패치 전체 요약
+                    </span>
+                    <span className="shrink-0 text-[11px] tabular-nums ui-ink-muted">
+                      v{patch.version} · {sortedAll.length}개
+                    </span>
+                  </div>
+                  <span
+                    className={`mt-1.5 block truncate text-[0.9375rem] font-semibold leading-[1.35] tracking-[-0.02em] ${
+                      overviewOpen
+                        ? "ui-ink"
+                        : "ui-ink-sub group-hover:ui-ink"
+                    }`}
+                  >
+                    {patch.title}
+                  </span>
                 </button>
-                <button
-                  type="button"
-                  onClick={handleNext}
-                  disabled={!handleNext}
-                  aria-label="다음 항목"
-                  title="다음 항목 (→)"
-                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[var(--line-inner)] bg-[var(--pill-bg)] text-[var(--ink-muted)] transition-colors hover:bg-[var(--pill-hover)] hover:text-[var(--ink-primary)] disabled:pointer-events-none disabled:opacity-35"
-                >
-                  <ChevronRight className="h-5 w-5" />
-                </button>
-                <button
-                  type="button"
-                  ref={paneCloseBtnRef}
-                  onClick={handleCloseModal}
-                  aria-label="닫기"
-                  title="닫기 (Esc)"
-                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[var(--line-inner)] bg-[var(--pill-bg)] text-[var(--ink-muted)] transition-colors hover:bg-[var(--pill-hover)] hover:text-[var(--ink-primary)]"
-                >
-                  <X className="h-5 w-5" />
-                </button>
+              )}
+              <div
+                id="detail-rail-list"
+                ref={railScrollRef}
+                onScroll={syncRailMetrics}
+                data-fade-bottom={railMetrics.fadeBottom ? "true" : "false"}
+                className="rail-list-fade modal-scroll-hidden min-h-0 flex-1 overflow-y-auto overscroll-contain [scroll-behavior:auto]"
+              >
+                <div className="pb-12">
+                  {slides.map((slide) => {
+                    if (slide.type === "overview") return null;
+                    const slimItem = itemMap.get(slide.id);
+                    if (!slimItem) return null;
+                    return (
+                      <AxiosStoryItem
+                        key={slimItem.id}
+                        variant="slim"
+                        item={slimItem}
+                        revision={revisionMap.get(slimItem.id) ?? null}
+                        isFocused={expandedItemId === slimItem.id}
+                        onHoverChange={(hovered) => {
+                          setHoveredItemId(hovered ? slimItem.id : null);
+                        }}
+                        onOpenDetail={() => {
+                          setOverviewOpen(false);
+                          setExpandedItemId(slimItem.id);
+                        }}
+                        onRegisterElement={registerSlimElement}
+                      />
+                    );
+                  })}
+                </div>
               </div>
             </div>
-            <div
-              ref={detailScrollRef}
-              className="modal-scroll-hidden min-h-0 flex-1 overflow-y-auto overscroll-contain [scroll-behavior:auto]"
+          </aside>
+          <div className="rail-vertical-divider" aria-hidden="true" />
+
+          <div className="relative flex min-h-0 min-w-0 flex-1 pl-3 sm:pl-4">
+            <section
+              className="flex min-h-0 min-w-0 flex-1 overflow-hidden"
+              aria-labelledby={currentSlide.labelledBy}
             >
-              {currentSlide.body}
+              <div
+                id="detail-body-scroll"
+                ref={detailScrollRef}
+                tabIndex={-1}
+                onScroll={syncDetailMetrics}
+                data-fade-top={detailMetrics.fadeTop ? "true" : "false"}
+                data-fade-bottom={detailMetrics.fadeBottom ? "true" : "false"}
+                className="rail-scroll-mask modal-scroll-hidden min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none [scroll-behavior:auto]"
+              >
+                <div className="min-w-0 pb-16">
+                  <div className="px-5 sm:px-8 pt-5 sm:pt-7 pb-0">
+                    {currentSlide.header}
+                  </div>
+                  {currentSlide.body}
+                </div>
+              </div>
+            </section>
+            <div className="pointer-events-auto absolute -right-3 top-0 bottom-0 flex w-3">
+              <RailScrollSlider
+                scrollRef={detailScrollRef}
+                metrics={detailMetrics}
+                ariaLabel="상세 내용 스크롤"
+                controlsId="detail-body-scroll"
+                className="rail-slider-edge-left"
+              />
             </div>
-          </section>
+          </div>
         </div>
       ) : (
         <>

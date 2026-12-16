@@ -54,11 +54,6 @@ export function AxiosStoryItem({
   const damagePct = item.balance_analysis?.theoretical_damage_delta_pct ?? null;
   const firstPersona = item.persona_impacts[0] ?? null;
   const firstPersonaImp = firstPersona ? IMPACT_LABEL[firstPersona.impact] : null;
-  const hasCoreBadges =
-    damagePct !== null ||
-    Boolean(item.bm_cost_breakdown) ||
-    Boolean(item.subtitle) ||
-    Boolean(firstPersona);
 
   return (
     <article
@@ -90,10 +85,8 @@ export function AxiosStoryItem({
       }
       className={
         isSlim
-          ? `group flex h-[124px] w-full cursor-pointer flex-col overflow-hidden rounded-[10px] px-3.5 py-3 text-left transition-colors ${
-              isFocused
-                ? "bg-[var(--pill-hover)] ring-1 ring-inset ring-[var(--accent)]/60"
-                : "bg-[var(--bg-surface)]/45 ring-1 ring-inset ring-[var(--line-inner)] hover:bg-[var(--pill-bg)] hover:ring-[var(--line)]"
+          ? `group relative flex h-[66px] w-full cursor-pointer flex-col justify-between overflow-hidden rounded-none pl-3 pr-4 py-2.5 text-left ${
+              isFocused ? "rail-card-active" : "rail-card"
             }`
           : "axios-article group flex flex-col overflow-hidden h-auto md:h-[340px] rounded-2xl p-5 sm:p-6 cursor-pointer text-left"
       }
@@ -109,28 +102,61 @@ export function AxiosStoryItem({
         <div
           className={
             isSlim
-              ? "flex min-w-0 flex-nowrap items-center gap-1.5 overflow-hidden"
+              ? "flex min-w-0 flex-nowrap items-center gap-1 overflow-hidden"
               : "flex min-w-0 flex-wrap items-center gap-1.5 md:flex-nowrap md:overflow-hidden"
           }
         >
           {item.categories.map((cat) => (
             <span
               key={cat}
-              className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs font-semibold tracking-[-0.01em] text-[var(--accent)] md:shrink-0 md:whitespace-nowrap"
+              className={
+                isSlim
+                  ? "inline-flex shrink-0 whitespace-nowrap items-center px-2 py-0.5 rounded bg-[var(--pill-bg)] text-[11px] font-semibold tracking-[-0.01em] text-[var(--accent)]"
+                  : "inline-flex items-center px-2.5 py-0.5 rounded-md bg-[var(--pill-bg)] text-xs font-semibold tracking-[-0.01em] text-[var(--accent)] md:shrink-0 md:whitespace-nowrap"
+              }
             >
               {CATEGORY_LABEL[cat]}
             </span>
           ))}
           {effectiveRevision && (
             <span
-              className={`text-xs font-semibold tabular-nums md:shrink-0 md:whitespace-nowrap ${revisionToneClass(effectiveRevision.kind)}`}
+              className={
+                isSlim
+                  ? `shrink-0 whitespace-nowrap text-[11px] font-semibold tabular-nums ${revisionToneClass(effectiveRevision.kind)}`
+                  : `text-xs font-semibold tabular-nums md:shrink-0 md:whitespace-nowrap ${revisionToneClass(effectiveRevision.kind)}`
+              }
             >
               · {effectiveRevision.dateShort ? `${effectiveRevision.dateShort} ` : ""}
               {revisionKindLabel(effectiveRevision.kind)}
             </span>
           )}
         </div>
-        {!isSlim && (
+        {isSlim ? (
+          <div className="flex max-w-[44%] shrink-0 items-center justify-end overflow-hidden">
+            {firstPersona && firstPersonaImp ? (
+              <span
+                className={`inline-flex min-w-0 max-w-full items-center rounded bg-[var(--pill-bg)] px-1.5 py-0.5 text-[11px] font-semibold ${firstPersonaImp.toneClass}`}
+              >
+                <span className="truncate">
+                  [{firstPersonaImp.label}] {personaWhoLabel(firstPersona)}
+                </span>
+              </span>
+            ) : damagePct !== null ? (
+              <span className="inline-flex shrink-0 whitespace-nowrap items-center rounded bg-[var(--pill-bg)] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ui-ink">
+                이론 총딜 {damagePct > 0 ? "+" : ""}
+                {damagePct}%
+              </span>
+            ) : item.bm_cost_breakdown ? (
+              <span className="inline-flex shrink-0 whitespace-nowrap items-center rounded bg-[var(--pill-bg)] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ui-ink">
+                총 {formatKrw(item.bm_cost_breakdown.max_milestone_total)}
+              </span>
+            ) : item.subtitle ? (
+              <span className="inline-flex min-w-0 max-w-full items-center rounded bg-[var(--pill-bg)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--accent)]">
+                <span className="truncate">{item.subtitle}</span>
+              </span>
+            ) : null}
+          </div>
+        ) : (
           <span
             aria-hidden="true"
             className="inline-flex shrink-0 items-center text-xs font-medium ui-ink-muted transition-colors group-hover:text-[var(--accent)]"
@@ -143,12 +169,12 @@ export function AxiosStoryItem({
       {/* 2. Headline & Summary — full cards: shrinkable body region so fixed-height
           cards clip here instead of pushing the footer tags out of alignment */}
       <div className={isSlim ? "contents" : "flex flex-1 flex-col min-h-0 overflow-hidden"}>
-      <div className={isSlim ? "mt-1.5 h-[44px] shrink-0 overflow-hidden" : "min-h-0 overflow-hidden pt-3.5 pb-2.5 space-y-1.5"}>
+      <div className={isSlim ? "mt-1.5 min-w-0" : "min-h-0 overflow-hidden pt-3.5 pb-2.5 space-y-1.5"}>
         <h2
           id={isSlim ? `item-slim-title-${item.id}` : `item-title-${item.id}`}
           className={
             isSlim
-              ? `line-clamp-2 text-[0.9375rem] font-bold leading-[1.45] tracking-[-0.02em] ko-heading ${
+              ? `truncate text-[0.9375rem] font-semibold leading-[1.35] tracking-[-0.02em] ${
                   isFocused
                     ? "ui-ink"
                     : "ui-ink-sub group-hover:ui-ink"
@@ -166,42 +192,6 @@ export function AxiosStoryItem({
         {/* Revision detail text lives in the detail view; the header `· 수정` badge
             alone marks revised cards so bullets start on the same line everywhere. */}
       </div>
-
-      {/* Slim variant: single-line fixed-height core badges row */}
-      {isSlim && (
-        <div className="mt-auto flex h-5 shrink-0 flex-nowrap items-center gap-1.5 overflow-hidden">
-          {hasCoreBadges && (
-            <>
-              {damagePct !== null && (
-                <span className={`${BADGE_CLASS} shrink-0 whitespace-nowrap font-semibold tabular-nums ui-ink`}>
-                  이론 총딜 {damagePct > 0 ? "+" : ""}
-                  {damagePct}%
-                </span>
-              )}
-              {item.bm_cost_breakdown ? (
-                <span className={`${BADGE_CLASS} shrink-0 whitespace-nowrap font-semibold tabular-nums ui-ink`}>
-                  총 {formatKrw(item.bm_cost_breakdown.max_milestone_total)}
-                </span>
-              ) : item.subtitle ? (
-                <span
-                  className={`${BADGE_CLASS} min-w-0 max-w-full font-medium text-[var(--accent)]`}
-                >
-                  <span className="min-w-0 truncate">{item.subtitle}</span>
-                </span>
-              ) : null}
-              {firstPersona && firstPersonaImp && (
-                <span
-                  className={`${BADGE_CLASS} min-w-0 max-w-full font-semibold ${firstPersonaImp.toneClass}`}
-                >
-                  <span className="min-w-0 truncate">
-                    [{firstPersonaImp.label}] {personaWhoLabel(firstPersona)}
-                  </span>
-                </span>
-              )}
-            </>
-          )}
-        </div>
-      )}
 
       {/* 3. Core Details */}
       {!isSlim && item.details.length > 0 && (
