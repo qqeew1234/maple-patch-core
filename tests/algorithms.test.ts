@@ -5,6 +5,7 @@ import {
   CATEGORY_PRIORITY_ORDER,
   IMPORTANCE_TIERS,
   SCORE_GUARDRAILS,
+  SCORING_DIMENSIONS,
   computeBundleBaseScore,
   sortPatchItemsByBaseScore,
 } from "@/algorithms/patchScoring";
@@ -46,6 +47,9 @@ describe("Algorithm single-source-of-truth configs", () => {
       CATEGORY_CLASSIFICATION_RULES.map((r) => r.category),
     ).toEqual(expect.arrayContaining(["economy", "meso", "cash", "bm"]));
     expect(SYSTEM_PROMPT).toContain("다중 태그");
+    for (const dim of SCORING_DIMENSIONS) {
+      expect(SYSTEM_PROMPT).toContain(dim.axis);
+    }
     for (const tier of IMPORTANCE_TIERS) {
       expect(SYSTEM_PROMPT).toContain(tier.range);
       expect(SYSTEM_PROMPT).toContain(tier.label);
