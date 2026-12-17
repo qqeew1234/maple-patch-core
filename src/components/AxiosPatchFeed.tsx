@@ -620,7 +620,9 @@ export function AxiosPatchFeed({
             : "space-y-3 pb-5"
         }
       >
-        {!showSplitPane && (
+        {showSplitPane ? (
+          <h1 className="sr-only">{patch.title}</h1>
+        ) : (
           <>
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3 text-xs">
           <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-y-1 sm:gap-x-2 tabular-nums ui-ink-muted">

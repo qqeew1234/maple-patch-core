@@ -41,20 +41,7 @@ export function PatchOverviewCard({
       onPointerLeave={(e) => {
         if (e.pointerType === "mouse") onHoverChange(false);
       }}
-      onClick={(e) => {
-        e.currentTarget.blur();
-        onOpen();
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onOpen();
-        }
-      }}
-      role="button"
-      tabIndex={0}
-      aria-label="패치 전체 요약 자세히 보기"
-      className="axios-article group rounded-2xl p-5 sm:p-6 cursor-pointer text-left"
+      className="axios-article group relative rounded-2xl p-5 sm:p-6 cursor-pointer text-left"
     >
       <div className="pb-3 border-b ui-divider flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -75,19 +62,20 @@ export function PatchOverviewCard({
           {activeTestPatch && patch.server === "live" && (
             <a
               href={`/patches/${activeTestPatch.id}`}
-              onClick={(e) => e.stopPropagation()}
-              className="inline-flex items-center px-2 py-0.5 rounded-md bg-[var(--pill-bg)] hover:bg-[var(--pill-hover)] text-xs font-semibold text-[var(--tone-positive)] transition-colors"
+              className="relative z-10 inline-flex items-center px-2 py-0.5 rounded-md bg-[var(--pill-bg)] hover:bg-[var(--pill-hover)] text-xs font-semibold text-[var(--tone-positive)] transition-colors before:absolute before:inset-x-0 before:-inset-y-3 before:content-['']"
             >
               v{activeTestPatch.version} 테섭 주간 보기 →
             </a>
           )}
         </div>
-        <span
-          aria-hidden="true"
-          className="inline-flex shrink-0 items-center text-xs font-medium ui-ink-muted transition-colors group-hover:text-[var(--accent)]"
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label="패치 전체 요약 자세히 보기"
+          className="overview-card-open inline-flex shrink-0 items-center text-xs font-medium ui-ink-muted transition-colors group-hover:text-[var(--accent)]"
         >
           자세히 보기
-        </span>
+        </button>
       </div>
 
       <ol className="divide-y divide-[var(--line-inner)] text-[0.9375rem] leading-[1.65] ui-ink">
