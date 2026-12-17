@@ -1,0 +1,54 @@
+{
+  "patchId": "1.2.422-live",
+  "source": "html-crawl",
+  "noticeId": null,
+  "sourceUrl": "https://maplestory.nexon.com/news/update/819",
+  "sourceNotices": [
+    {
+      "title": "클라이언트 1.2.422 업데이트 안내 (이벤트)",
+      "url": "https://maplestory.nexon.com/news/update/819"
+    },
+    {
+      "title": "클라이언트 1.2.422 업데이트 안내 (컨텐츠, 개선사항 및 오류 수정)",
+      "url": "https://maplestory.nexon.com/news/update/818"
+    },
+    {
+      "title": "클라이언트 1.2.422 업데이트 안내 (메카닉 리마스터)",
+      "url": "https://maplestory.nexon.com/news/update/817"
+    }
+  ],
+  "title": "클라이언트 1.2.422 업데이트 안내",
+  "publishedAt": "2026-12-17",
+  "sha256": "9b0ba0eaf07212d13ebe0a604347960aa881f26e2bce4310a59a9d6978b8e02b",
+  "fetchedAt": "2026-12-17T02:34:54.235Z",
+  "revisionNotes": [],
+  "imageCount": 1,
+  "llm": {
+    "provider": "gemini",
+    "requestedModel": "gemini-3.8-flash",
+    "attemptedModels": [
+      "gemini-4-hydrogen",
+      "gemini-3.8-flash"
+    ],
+    "modelVersion": "gemini-3.8-flash",
+    "tier": "main",
+    "routingReason": "통합 상위 폴백 체인 (gemini-4-hydrogen -> gemini-3.8-flash -> gemini-3.6-flash -> gemini-3.5-flash-lite) (폴백 체인 gemini-4-hydrogen->gemini-3.8-flash)",
+    "charCount": 205483,
+    "threshold": 0,
+    "usage": {
+      "promptTokenCount": 139275,
+      "candidatesTokenCount": 10566,
+      "thoughtsTokenCount": 1461,
+      "totalTokenCount": 151302
+    },
+    "refinement": {
+      "enabled": true,
+      "applied": false,
+      "requestedModel": "gemini-3.8-flash",
+      "modelVersion": null,
+      "refinedItemCount": 0,
+      "fallbackReason": "남은 전체 시간 예산 부족(8s)으로 2차 보정 생략 (1차 결과 보존)",
+      "usage": {}
+    }
+  }
+}
