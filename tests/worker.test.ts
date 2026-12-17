@@ -58,8 +58,10 @@ describe("Cloudflare Worker (/version.json, asset caching, security headers)", (
     expect(csp).toBe(CONTENT_SECURITY_POLICY);
     expect(csp).toContain("default-src 'self'");
     expect(csp).toContain("script-src 'self'");
+    expect(csp).toContain("https://static.cloudflareinsights.com");
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("connect-src 'self'");
+    expect(csp).toContain("https://cloudflareinsights.com");
     expect(csp).toContain("frame-ancestors 'self'");
 
     const headersFile = await readFile(
