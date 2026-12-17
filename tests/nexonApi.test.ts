@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  NexonApiError,
   extractNoticeIdFromUrl,
   extractVersionFromTitle,
   fetchNoticeDetailByCategory,
   fetchUpdateNoticeDetail,
+  isNexonMaintenanceError,
   listCashshopNotices,
   listEventNotices,
   listNotices,
@@ -111,6 +113,41 @@ describe("Nexon Open API client", () => {
     await expect(listUpdateNotices("bad_key", errorFetch)).rejects.toThrow(
       "OPENAPI00005",
     );
+
+    const maintenanceFetch = vi.fn<typeof fetch>(async () => {
+      return new Response(
+        JSON.stringify({
+          error: {
+            name: "OPENAPI00010",
+            message: "Please wait until the game maintenance is finished",
+          },
+        }),
+        { status: 400, headers: { "Content-Type": "application/json" } },
+      );
+    });
+
+    try {
+      await listUpdateNotices("valid_key", maintenanceFetch);
+      expect.unreachable("should throw NexonApiError");
+    } catch (err) {
+      expect(err).toBeInstanceOf(NexonApiError);
+      const apiErr = err as NexonApiError;
+      expect(apiErr.status).toBe(400);
+      expect(apiErr.errorCode).toBe("OPENAPI00010");
+      expect(apiErr.errorMessage).toContain("maintenance");
+      expect(apiErr.endpoint).toContain("/notice-update");
+      expect(isNexonMaintenanceError(apiErr)).toBe(true);
+    }
+
+    expect(
+      isNexonMaintenanceError(
+        new NexonApiError({
+          status: 403,
+          endpoint: "https://open.api.nexon.com/maplestory/v1/notice-update",
+          errorCode: "OPENAPI00005",
+        }),
+      ),
+    ).toBe(false);
   });
 
   it("supports notice, notice-event, and notice-cashshop endpoints", async () => {

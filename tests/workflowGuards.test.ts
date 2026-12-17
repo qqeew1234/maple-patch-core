@@ -71,4 +71,14 @@ describe("workflow SHA guards", () => {
     expect(syncReusable).toContain("for attempt in 1 2 3");
     expect(syncReusable).toContain("git push origin HEAD:main");
   });
+
+  it("all workflows pin Node 24 compatible checkout/setup-node actions (@v7) with no deprecated @v4", () => {
+    const rescore = readWorkflow("rescore-latest.yml");
+    for (const wf of [deploy, syncReusable, rescore]) {
+      expect(wf).not.toContain("actions/checkout@v4");
+      expect(wf).not.toContain("actions/setup-node@v4");
+      expect(wf).toContain("actions/checkout@v7");
+      expect(wf).toContain("actions/setup-node@v7");
+    }
+  });
 });

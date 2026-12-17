@@ -57,11 +57,49 @@ const CATEGORY_LIST_KEY: Record<NexonNoticeCategory, string> = {
   "notice-cashshop": "cashshop_notice",
 };
 
+export const NEXON_MAINTENANCE_ERROR_CODE = "OPENAPI00010";
+
 interface NexonErrorBody {
   error?: {
     name?: string;
     message?: string;
   };
+}
+
+export class NexonApiError extends Error {
+  readonly status: number;
+  readonly endpoint: string;
+  readonly errorCode?: string;
+  readonly errorMessage?: string;
+
+  constructor(params: {
+    status: number;
+    endpoint: string;
+    errorCode?: string;
+    errorMessage?: string;
+  }) {
+    const detail =
+      params.errorCode || params.errorMessage
+        ? ` - ${[params.errorCode, params.errorMessage].filter(Boolean).join(": ")}`
+        : "";
+    super(
+      `Nexon Open API 요청 실패 (${params.status}${detail}): ${params.endpoint}`,
+    );
+    this.name = "NexonApiError";
+    this.status = params.status;
+    this.endpoint = params.endpoint;
+    this.errorCode = params.errorCode;
+    this.errorMessage = params.errorMessage;
+  }
+}
+
+export function isNexonMaintenanceError(err: unknown): boolean {
+  if (err instanceof NexonApiError) {
+    return err.errorCode === NEXON_MAINTENANCE_ERROR_CODE;
+  }
+  return (
+    err instanceof Error && err.message.includes(NEXON_MAINTENANCE_ERROR_CODE)
+  );
 }
 
 function resolveApiKey(apiKey?: string): string {
@@ -72,17 +110,25 @@ function resolveApiKey(apiKey?: string): string {
   return key;
 }
 
-async function formatNexonError(res: Response, endpoint: string): Promise<Error> {
-  let detail = "";
+async function formatNexonError(
+  res: Response,
+  endpoint: string,
+): Promise<NexonApiError> {
+  let errorCode: string | undefined;
+  let errorMessage: string | undefined;
   try {
     const body = (await res.json()) as NexonErrorBody;
-    if (body?.error?.name || body?.error?.message) {
-      detail = ` - ${[body.error.name, body.error.message].filter(Boolean).join(": ")}`;
-    }
+    if (body?.error?.name) errorCode = body.error.name;
+    if (body?.error?.message) errorMessage = body.error.message;
   } catch {
     // ignore non-JSON error body
   }
-  return new Error(`Nexon Open API 요청 실패 (${res.status}${detail}): ${endpoint}`);
+  return new NexonApiError({
+    status: res.status,
+    endpoint,
+    errorCode,
+    errorMessage,
+  });
 }
 
 export function extractNoticeIdFromUrl(url: string): number | null {

@@ -2,10 +2,12 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
+  GameMaintenanceError,
   extractRevisionNotes,
   extractTestworldOperationPeriod,
   fetchLatestTestworldNotice,
   fetchLivePatchNoticeWithFallback,
+  isGameMaintenanceError,
   isTestworldPatchNoticeTitle,
   listLatestTestworldNotices,
   parsePatchHtml,
@@ -187,6 +189,251 @@ describe("fetchLivePatchNoticeWithFallback", () => {
     } finally {
       warnSpy.mockRestore();
     }
+  });
+
+  it("throws GameMaintenanceError with Cloudflare 403 diagnostic when API is in maintenance and HTML fallback is blocked", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const mockFetch = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      if (url.includes("open.api.nexon.com")) {
+        return new Response(
+          JSON.stringify({
+            error: {
+              name: "OPENAPI00010",
+              message: "Please wait until the game maintenance is finished",
+            },
+          }),
+          { status: 400, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response("Forbidden", {
+        status: 403,
+        headers: { server: "cloudflare", "cf-ray": "abc123-IAD" },
+      });
+    });
+
+    try {
+      await fetchLivePatchNoticeWithFallback({
+        latest: true,
+        apiKey: "valid_key",
+        fetchImpl: mockFetch,
+      });
+      expect.unreachable("should throw GameMaintenanceError");
+    } catch (err) {
+      expect(err).toBeInstanceOf(GameMaintenanceError);
+      expect(isGameMaintenanceError(err)).toBe(true);
+      expect((err as Error).message).toContain("OPENAPI00010");
+      expect((err as Error).message).toContain("Cloudflare WAF/IP 차단");
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it("still succeeds via HTML fallback when API returns OPENAPI00010 and HTML crawl returns 200", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const mockFetch = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      if (url.includes("open.api.nexon.com")) {
+        return new Response(
+          JSON.stringify({
+            error: {
+              name: "OPENAPI00010",
+              message: "Please wait until the game maintenance is finished",
+            },
+          }),
+          { status: 400, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(SAMPLE_HTML, {
+        status: 200,
+        headers: { "Content-Type": "text/html; charset=utf-8" },
+      });
+    });
+
+    try {
+      const res = await fetchLivePatchNoticeWithFallback({
+        url: "https://maplestory.nexon.com/news/update/816",
+        apiKey: "valid_key",
+        fetchImpl: mockFetch,
+      });
+      expect(res.source).toBe("html-crawl");
+      expect(res.title).toContain("1.2.421");
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it("merges split same-version live notices from Nexon Open API when latest is true", async () => {
+    const mockFetch = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/notice-update")) {
+        return new Response(
+          JSON.stringify({
+            update_notice: [
+              {
+                title: "클라이언트 1.2.422 업데이트 안내 (이벤트)",
+                url: "https://maplestory.nexon.com/news/update/819",
+                notice_id: 819,
+                date: "2026-12-17T10:00+09:00",
+              },
+              {
+                title: "클라이언트 1.2.422 업데이트 안내 (컨텐츠, 개선사항 및 오류 수정)",
+                url: "https://maplestory.nexon.com/news/update/818",
+                notice_id: 818,
+                date: "2026-12-17T09:50+09:00",
+              },
+              {
+                title: "클라이언트 1.2.422 업데이트 안내 (메카닉 리마스터)",
+                url: "https://maplestory.nexon.com/news/update/817",
+                notice_id: 817,
+                date: "2026-12-17T09:40+09:00",
+              },
+              {
+                title: "클라이언트 1.2.421 업데이트 안내",
+                url: "https://maplestory.nexon.com/news/update/816",
+                notice_id: 816,
+                date: "2026-11-19T10:00+09:00",
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      const id = Number(new URL(url).searchParams.get("notice_id"));
+      const titles: Record<number, string> = {
+        819: "클라이언트 1.2.422 업데이트 안내 (이벤트)",
+        818: "클라이언트 1.2.422 업데이트 안내 (컨텐츠, 개선사항 및 오류 수정)",
+        817: "클라이언트 1.2.422 업데이트 안내 (메카닉 리마스터)",
+      };
+      return new Response(
+        JSON.stringify({
+          title: titles[id],
+          url: `https://maplestory.nexon.com/news/update/${id}`,
+          contents: `<div class="se-contents"><p>본문 ${id}</p><img src="/img/${id}.png" /></div>`,
+          date: "2026-12-17T10:00+09:00",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+
+    const res = await fetchLivePatchNoticeWithFallback({
+      latest: true,
+      apiKey: "valid_key",
+      fetchImpl: mockFetch,
+    });
+
+    expect(res.source).toBe("nexon-api");
+    expect(res.title).toBe("클라이언트 1.2.422 업데이트 안내");
+    expect(res.noticeId).toBe(819);
+    expect(res.publishedAt).toBe("2026-12-17");
+    expect(res.bodyText).toContain("본문 819");
+    expect(res.bodyText).toContain("본문 818");
+    expect(res.bodyText).toContain("본문 817");
+    expect(res.bodyText).not.toContain("본문 816");
+    expect(res.imageUrls).toEqual([
+      "https://maplestory.nexon.com/img/819.png",
+      "https://maplestory.nexon.com/img/818.png",
+      "https://maplestory.nexon.com/img/817.png",
+    ]);
+    expect(res.sourceNotices).toEqual([
+      {
+        title: "클라이언트 1.2.422 업데이트 안내 (이벤트)",
+        url: "https://maplestory.nexon.com/news/update/819",
+      },
+      {
+        title: "클라이언트 1.2.422 업데이트 안내 (컨텐츠, 개선사항 및 오류 수정)",
+        url: "https://maplestory.nexon.com/news/update/818",
+      },
+      {
+        title: "클라이언트 1.2.422 업데이트 안내 (메카닉 리마스터)",
+        url: "https://maplestory.nexon.com/news/update/817",
+      },
+    ]);
+    expect(mockFetch).toHaveBeenCalledTimes(4);
+  });
+
+  it("keeps single-notice format unchanged when only one live notice matches the latest version", async () => {
+    const mockFetch = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/notice-update")) {
+        return new Response(
+          JSON.stringify({
+            update_notice: [
+              {
+                title: "클라이언트 1.2.421 업데이트 안내",
+                url: "https://maplestory.nexon.com/news/update/816",
+                notice_id: 816,
+                date: "2026-11-19T10:00+09:00",
+              },
+              {
+                title: "클라이언트 1.2.420 업데이트 안내",
+                url: "https://maplestory.nexon.com/news/update/815",
+                notice_id: 815,
+                date: "2026-10-15T10:00+09:00",
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          title: "클라이언트 1.2.421 업데이트 안내",
+          url: "https://maplestory.nexon.com/news/update/816",
+          contents: '<div class="se-contents"><p>단일 본문</p></div>',
+          date: "2026-11-19T10:00+09:00",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+
+    const res = await fetchLivePatchNoticeWithFallback({
+      latest: true,
+      apiKey: "valid_key",
+      fetchImpl: mockFetch,
+    });
+
+    expect(res.sourceNotices).toBeUndefined();
+    expect(res.bodyText).toBe("단일 본문");
+    expect(res.noticeId).toBe(816);
+  });
+
+  it("merges split same-version live notices via HTML crawl and handles duplicate empty-text links", async () => {
+    const listHtml = `
+      <ul>
+        <li>
+          <a href="/news/update/819"><img src="/thumb.png" /></a>
+          <a href="/news/update/819">클라이언트 1.2.422 업데이트 안내 (이벤트)</a>
+        </li>
+        <li><a href="/news/update/818">클라이언트 1.2.422 업데이트 안내 (컨텐츠)</a></li>
+        <li><a href="/news/update/816">클라이언트 1.2.421 업데이트 안내</a></li>
+      </ul>
+    `;
+    const mockFetch = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/News/Update")) {
+        return new Response(listHtml, { status: 200 });
+      }
+      const id = url.split("/").at(-1);
+      return new Response(
+        `<div class="contents_wrap"><h1 class="qs_title">클라이언트 1.2.422 업데이트 안내 (${id})</h1><div class="new_board_con"><p>크롤 본문 ${id}</p></div></div>`,
+        { status: 200 },
+      );
+    });
+
+    const res = await fetchLivePatchNoticeWithFallback({
+      latest: true,
+      preferCrawl: true,
+      fetchImpl: mockFetch,
+    });
+
+    expect(res.source).toBe("html-crawl");
+    expect(res.title).toBe("클라이언트 1.2.422 업데이트 안내");
+    expect(res.bodyText).toContain("크롤 본문 819");
+    expect(res.bodyText).toContain("크롤 본문 818");
+    expect(res.bodyText).not.toContain("816");
+    expect(res.sourceNotices).toHaveLength(2);
+    expect(mockFetch).toHaveBeenCalledTimes(3);
   });
 });
 
@@ -387,6 +634,19 @@ describe("testworld automatic discovery", () => {
     expect(notice.publishedAt).toBe("2026-12-12");
     expect(fetchedUrls).not.toContain(
       "https://maplestory.nexon.com/testworld/news/all/216",
+    );
+  });
+
+  it("includes Cloudflare WAF diagnostic hint when testworld list returns 403 from Cloudflare", async () => {
+    const mockFetch = vi.fn<typeof fetch>(async () => {
+      return new Response("Forbidden", {
+        status: 403,
+        headers: { server: "cloudflare", "cf-ray": "xyz-ORD" },
+      });
+    });
+
+    await expect(listLatestTestworldNotices(mockFetch)).rejects.toThrow(
+      /Cloudflare WAF\/IP 차단/,
     );
   });
 });

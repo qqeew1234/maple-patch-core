@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { GameMaintenanceError } from "@/pipeline/fetcher";
 import {
   assertNoItemCountRegression,
   parseArgs,
+  shouldDeferForMaintenance,
   validateNoticeUrlForServer,
 } from "../scripts/ingest";
 
@@ -73,5 +75,37 @@ describe("ingest CLI argument validation", () => {
     expect(() => assertNoItemCountRegression(34, 5, true)).not.toThrow();
     expect(() => assertNoItemCountRegression(34, 20, false)).not.toThrow();
     expect(() => assertNoItemCountRegression(6, 2, false)).not.toThrow();
+  });
+
+  it("defers only non-forced live --latest runs when GameMaintenanceError occurs", () => {
+    const maintErr = new GameMaintenanceError(
+      new Error("OPENAPI00010"),
+      new Error("403"),
+    );
+
+    expect(
+      shouldDeferForMaintenance(
+        { server: "live", latest: true, force: false },
+        maintErr,
+      ),
+    ).toBe(true);
+    expect(
+      shouldDeferForMaintenance(
+        { server: "live", latest: true, force: true },
+        maintErr,
+      ),
+    ).toBe(false);
+    expect(
+      shouldDeferForMaintenance(
+        { server: "test", latest: true, force: false },
+        maintErr,
+      ),
+    ).toBe(false);
+    expect(
+      shouldDeferForMaintenance(
+        { server: "live", latest: true, force: false },
+        new Error("generic failure"),
+      ),
+    ).toBe(false);
   });
 });

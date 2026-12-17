@@ -5,9 +5,92 @@ import { extractLatestRevisionDate } from "../algorithms/revisions";
 import {
   DEFAULT_FETCH_TIMEOUT_MS,
   extractNoticeIdFromUrl,
+  extractVersionFromTitle,
   fetchUpdateNoticeDetail,
+  isNexonMaintenanceError,
   listUpdateNotices,
 } from "./nexonApi";
+
+export class GameMaintenanceError extends Error {
+  readonly apiError: unknown;
+  readonly fallbackError?: unknown;
+
+  constructor(apiError: unknown, fallbackError?: unknown) {
+    const fallbackMessage =
+      fallbackError instanceof Error
+        ? fallbackError.message
+        : fallbackError !== undefined
+          ? String(fallbackError)
+          : "알 수 없는 오류";
+    super(
+      `Nexon Open API 점검 중(OPENAPI00010)이며 HTML 폴백도 실패했습니다: ${fallbackMessage}`,
+    );
+    this.name = "GameMaintenanceError";
+    this.apiError = apiError;
+    this.fallbackError = fallbackError;
+  }
+}
+
+export function isGameMaintenanceError(
+  err: unknown,
+): err is GameMaintenanceError {
+  return err instanceof GameMaintenanceError;
+}
+
+function formatCrawlHttpError(label: string, res: Response, url: string): Error {
+  const base = `${label} (${res.status}): ${url}`;
+  if (res.status !== 403) {
+    return new Error(base);
+  }
+  const isCloudflare =
+    (res.headers.get("server") ?? "").toLowerCase().includes("cloudflare") ||
+    res.headers.has("cf-ray");
+  const hint = isCloudflare
+    ? " — Cloudflare WAF/IP 차단 응답 (GitHub Actions 해외 클라우드 IP 제한 또는 점검 중 보안 강화 가능성)"
+    : " — 접근 차단 응답 (403)";
+  return new Error(`${base}${hint}`);
+}
+
+function combineLiveSplitNotices(
+  fetched: FetchedPatchNotice[],
+  version: string,
+): FetchedPatchNotice {
+  const primary = fetched[0];
+  const bodyText = fetched
+    .map((notice) => `## ${notice.title}\n\n${notice.bodyText}`)
+    .join("\n\n");
+  const imageUrls = [...new Set(fetched.flatMap((notice) => notice.imageUrls))];
+  const revisionNotes = [
+    ...new Set(fetched.flatMap((notice) => notice.revisionNotes)),
+  ];
+  const publishedDates = fetched
+    .map((notice) => notice.publishedAt)
+    .filter((date): date is string => Boolean(date))
+    .sort();
+  const earliestPublishedAt = publishedDates[0];
+  const latestRevisionDate = [
+    ...fetched.map((notice) => notice.latestRevisionDate),
+    ...publishedDates,
+  ]
+    .filter((date): date is string => Boolean(date))
+    .sort()
+    .at(-1);
+
+  return {
+    ...primary,
+    title: `클라이언트 ${version} 업데이트 안내`,
+    bodyText,
+    imageUrls,
+    revisionNotes,
+    sha256: computeSha256(bodyText),
+    sourceNotices: fetched.map(({ title, sourceUrl }) => ({
+      title,
+      url: sourceUrl,
+    })),
+    ...(earliestPublishedAt ? { publishedAt: earliestPublishedAt } : {}),
+    ...(latestRevisionDate ? { latestRevisionDate } : {}),
+  };
+}
 
 export type NoticeSource = "nexon-api" | "html-crawl" | "local-file";
 
@@ -264,7 +347,7 @@ export async function fetchPatchNotice(
   });
 
   if (!res.ok) {
-    throw new Error(`공지 페이지 요청 실패 (${res.status}): ${url}`);
+    throw formatCrawlHttpError("공지 페이지 요청 실패", res, url);
   }
 
   const html = await res.text();
@@ -277,56 +360,140 @@ export async function fetchPatchNoticeFromApi(options?: {
   fetchImpl?: typeof fetch;
 }): Promise<FetchedPatchNotice> {
   const fetchImpl = options?.fetchImpl ?? fetch;
-  let targetId = options?.noticeId;
 
-  if (targetId === undefined) {
-    const notices = await listUpdateNotices(options?.apiKey, fetchImpl);
-    if (notices.length === 0) {
-      throw new Error("Nexon Open API 업데이트 공지 목록이 비어 있습니다.");
-    }
-    targetId = notices[0].notice_id;
+  if (options?.noticeId !== undefined) {
+    const detail = await fetchUpdateNoticeDetail(
+      options.noticeId,
+      options.apiKey,
+      fetchImpl,
+    );
+    const publishedAt = detail.date ? detail.date.slice(0, 10) : undefined;
+    return parsePatchHtml(detail.contents, detail.url, {
+      titleOverride: detail.title,
+      publishedAt,
+      noticeId: options.noticeId,
+      source: "nexon-api",
+    });
   }
 
-  const detail = await fetchUpdateNoticeDetail(targetId, options?.apiKey, fetchImpl);
-  const publishedAt = detail.date ? detail.date.slice(0, 10) : undefined;
+  const notices = await listUpdateNotices(options?.apiKey, fetchImpl);
+  if (notices.length === 0) {
+    throw new Error("Nexon Open API 업데이트 공지 목록이 비어 있습니다.");
+  }
 
-  return parsePatchHtml(detail.contents, detail.url, {
-    titleOverride: detail.title,
-    publishedAt,
-    noticeId: targetId,
-    source: "nexon-api",
-  });
+  const latestVersion = extractVersionFromTitle(notices[0].title);
+  const sameVersionNotices = latestVersion
+    ? notices.filter(
+        (notice) => extractVersionFromTitle(notice.title) === latestVersion,
+      )
+    : [notices[0]];
+
+  if (sameVersionNotices.length === 1) {
+    const targetId = sameVersionNotices[0].notice_id;
+    const detail = await fetchUpdateNoticeDetail(
+      targetId,
+      options?.apiKey,
+      fetchImpl,
+    );
+    const publishedAt = detail.date ? detail.date.slice(0, 10) : undefined;
+    return parsePatchHtml(detail.contents, detail.url, {
+      titleOverride: detail.title,
+      publishedAt,
+      noticeId: targetId,
+      source: "nexon-api",
+    });
+  }
+
+  const fetched = await Promise.all(
+    sameVersionNotices.map(async (item) => {
+      const detail = await fetchUpdateNoticeDetail(
+        item.notice_id,
+        options?.apiKey,
+        fetchImpl,
+      );
+      const publishedAt = detail.date ? detail.date.slice(0, 10) : undefined;
+      return parsePatchHtml(detail.contents, detail.url, {
+        titleOverride: detail.title,
+        publishedAt,
+        noticeId: item.notice_id,
+        source: "nexon-api",
+      });
+    }),
+  );
+
+  return combineLiveSplitNotices(fetched, latestVersion!);
 }
 
-export async function fetchLatestLiveNoticeUrlViaCrawl(
+interface LiveNoticeLink {
+  noticeId: number;
+  url: string;
+  title: string;
+}
+
+async function listLatestLiveNoticeLinksViaCrawl(
   fetchImpl: typeof fetch = fetch,
-): Promise<string> {
+): Promise<LiveNoticeLink[]> {
   const listUrl = "https://maplestory.nexon.com/News/Update";
   const res = await fetchImpl(listUrl, {
     headers: CRAWL_HEADERS,
     signal: AbortSignal.timeout(DEFAULT_FETCH_TIMEOUT_MS),
   });
   if (!res.ok) {
-    throw new Error(`업데이트 목록 페이지 요청 실패 (${res.status}): ${listUrl}`);
+    throw formatCrawlHttpError("업데이트 목록 페이지 요청 실패", res, listUrl);
   }
 
   const html = await res.text();
   const $ = cheerio.load(html);
-  let found: string | null = null;
+  const byId = new Map<number, LiveNoticeLink>();
+
   $("a[href]").each((_, el) => {
-    if (found) return;
     const href = $(el).attr("href");
     if (!href) return;
     const resolved = resolveUrl(href.trim(), listUrl);
-    if (extractNoticeIdFromUrl(resolved) !== null) {
-      found = resolved;
+    const noticeId = extractNoticeIdFromUrl(resolved);
+    if (noticeId === null) return;
+    const title = $(el).text().replace(/\s+/g, " ").trim();
+    const existing = byId.get(noticeId);
+    if (!existing) {
+      byId.set(noticeId, { noticeId, url: resolved, title });
+    } else if (!existing.title && title) {
+      existing.title = title;
     }
   });
 
-  if (!found) {
+  const links = [...byId.values()];
+  if (links.length === 0) {
     throw new Error("업데이트 목록 페이지에서 최신 공지 링크를 찾지 못했습니다.");
   }
-  return found;
+  return links;
+}
+
+export async function fetchLatestLiveNoticeUrlViaCrawl(
+  fetchImpl: typeof fetch = fetch,
+): Promise<string> {
+  const links = await listLatestLiveNoticeLinksViaCrawl(fetchImpl);
+  return links[0].url;
+}
+
+export async function fetchLatestLiveNoticeViaCrawl(
+  fetchImpl: typeof fetch = fetch,
+): Promise<FetchedPatchNotice> {
+  const links = await listLatestLiveNoticeLinksViaCrawl(fetchImpl);
+  const latestVersion = extractVersionFromTitle(links[0].title);
+  const targetLinks = latestVersion
+    ? links.filter(
+        (link) => extractVersionFromTitle(link.title) === latestVersion,
+      )
+    : [links[0]];
+
+  if (targetLinks.length === 1) {
+    return fetchPatchNotice(targetLinks[0].url, fetchImpl);
+  }
+
+  const fetched = await Promise.all(
+    targetLinks.map((link) => fetchPatchNotice(link.url, fetchImpl)),
+  );
+  return combineLiveSplitNotices(fetched, latestVersion!);
 }
 
 export interface TestworldNoticeLink {
@@ -432,7 +599,7 @@ export async function listLatestTestworldNotices(
     signal: AbortSignal.timeout(DEFAULT_FETCH_TIMEOUT_MS),
   });
   if (!res.ok) {
-    throw new Error(`테스트월드 목록 페이지 요청 실패 (${res.status}): ${listUrl}`);
+    throw formatCrawlHttpError("테스트월드 목록 페이지 요청 실패", res, listUrl);
   }
   return parseTestworldMainHtml(await res.text(), listUrl).notices;
 }
@@ -455,7 +622,11 @@ export async function fetchLatestTestworldNotice(
     signal: AbortSignal.timeout(DEFAULT_FETCH_TIMEOUT_MS),
   });
   if (!listRes.ok) {
-    throw new Error(`테스트월드 목록 페이지 요청 실패 (${listRes.status}): ${listUrl}`);
+    throw formatCrawlHttpError(
+      "테스트월드 목록 페이지 요청 실패",
+      listRes,
+      listUrl,
+    );
   }
   const { notices, operationPeriod } = parseTestworldMainHtml(
     await listRes.text(),
@@ -486,7 +657,9 @@ export async function fetchLatestTestworldNotice(
         headers: CRAWL_HEADERS,
         signal: AbortSignal.timeout(DEFAULT_FETCH_TIMEOUT_MS),
       });
-      if (!res.ok) throw new Error(`테스트월드 공지 요청 실패 (${res.status}): ${url}`);
+      if (!res.ok) {
+        throw formatCrawlHttpError("테스트월드 공지 요청 실패", res, url);
+      }
       return parsePatchHtml(await res.text(), url, {
         titleOverride: title,
         source: "html-crawl",
@@ -558,6 +731,7 @@ export async function fetchLivePatchNoticeWithFallback(
     options.noticeId ??
     (options.url ? (extractNoticeIdFromUrl(options.url) ?? undefined) : undefined);
 
+  let apiError: unknown = null;
   if (!options.preferCrawl && (options.latest || resolvedNoticeId !== undefined)) {
     try {
       return await fetchPatchNoticeFromApi({
@@ -566,6 +740,7 @@ export async function fetchLivePatchNoticeWithFallback(
         fetchImpl,
       });
     } catch (err) {
+      apiError = err;
       const message = err instanceof Error ? err.message : String(err);
       console.warn(
         `[fetcher] Nexon Open API 사용 불가 (${message}) — HTML 크롤링으로 폴백합니다.`,
@@ -573,21 +748,28 @@ export async function fetchLivePatchNoticeWithFallback(
     }
   }
 
-  let targetUrl =
+  const targetUrl =
     options.url ??
     (resolvedNoticeId !== undefined
       ? `https://maplestory.nexon.com/news/update/${resolvedNoticeId}`
       : undefined);
 
-  if (!targetUrl && options.latest) {
-    targetUrl = await fetchLatestLiveNoticeUrlViaCrawl(fetchImpl);
-  }
+  try {
+    if (!targetUrl && options.latest) {
+      return await fetchLatestLiveNoticeViaCrawl(fetchImpl);
+    }
 
-  if (!targetUrl) {
-    throw new Error("수집할 공지 URL 또는 notice_id를 확인할 수 없습니다.");
-  }
+    if (!targetUrl) {
+      throw new Error("수집할 공지 URL 또는 notice_id를 확인할 수 없습니다.");
+    }
 
-  return fetchPatchNotice(targetUrl, fetchImpl);
+    return await fetchPatchNotice(targetUrl, fetchImpl);
+  } catch (crawlErr) {
+    if (isNexonMaintenanceError(apiError)) {
+      throw new GameMaintenanceError(apiError, crawlErr);
+    }
+    throw crawlErr;
+  }
 }
 
 export async function loadRawNotice(

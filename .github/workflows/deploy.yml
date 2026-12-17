@@ -30,7 +30,7 @@ jobs:
     if: ${{ !(github.event_name == 'push' && github.actor == 'github-actions[bot]') }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           # 재사용 호출 시 기본값(github.sha)은 워크플로 실행을 트리거한 커밋이라
           # ingest job이 방금 푸시한 패치 데이터 커밋을 놓칩니다. 호출자가 넘긴 ref를 우선합니다.
@@ -74,7 +74,7 @@ jobs:
 
       - name: Setup Node.js
         if: ${{ steps.check-stale-ref.outputs.outdated != 'true' }}
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm

@@ -12,6 +12,7 @@ import {
   fetchLivePatchNoticeWithFallback,
   fetchLatestTestworldNotice,
   fetchPatchNotice,
+  isGameMaintenanceError,
   loadRawNotice,
 } from "@/pipeline/fetcher";
 import { extractVersionFromTitle } from "@/pipeline/nexonApi";
@@ -163,6 +164,19 @@ export function validateNoticeUrlForServer(
   }
 }
 
+/** 본섭 자동 수집(--latest, 비강제) 중 게임 점검(OPENAPI00010)과 폴백 실패가 겹치면 오류 대신 다음 스케줄로 넘깁니다. */
+export function shouldDeferForMaintenance(
+  args: Pick<CliArgs, "server" | "latest" | "force">,
+  err: unknown,
+): boolean {
+  return (
+    args.server === "live" &&
+    args.latest &&
+    !args.force &&
+    isGameMaintenanceError(err)
+  );
+}
+
 /** 기존 패치보다 항목 수가 비정상적으로 급감(50% 미만)하면 덮어쓰기를 차단합니다. */
 export function assertNoItemCountRegression(
   existingItemCount: number,
@@ -286,7 +300,25 @@ async function main() {
   await mkdir(patchesDir, { recursive: true });
 
   console.log(`[ingest] 패치 원문 수집 시작 (server=${args.server})`);
-  const fetched = await fetchNoticeForServer(args, rawDir);
+  let fetched: Awaited<ReturnType<typeof fetchNoticeForServer>>;
+  try {
+    fetched = await fetchNoticeForServer(args, rawDir);
+  } catch (err) {
+    if (shouldDeferForMaintenance(args, err)) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.log(
+        `[ingest] ${message} — 게임 점검 종료 후 다음 스케줄에서 자동 재시도합니다.`,
+      );
+      await appendStepSummary(
+        formatSummaryTable([
+          ["상태", "⏸️ 게임 점검 중 대기 (다음 스케줄 자동 재시도 · 비용 0원)"],
+          ["원인", message],
+        ]),
+      );
+      return;
+    }
+    throw err;
+  }
 
   const version = args.version ?? extractVersionFromTitle(fetched.title) ?? undefined;
   if (!version) {
