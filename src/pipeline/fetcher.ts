@@ -37,6 +37,27 @@ export function isGameMaintenanceError(
   return err instanceof GameMaintenanceError;
 }
 
+export class CloudflareBlockError extends Error {
+  readonly status = 403;
+  readonly url: string;
+  readonly cfRay?: string;
+
+  constructor(label: string, url: string, cfRay?: string) {
+    super(
+      `${label} (403): ${url} — Cloudflare WAF/IP 차단 응답 (GitHub Actions 해외 클라우드 IP 제한 또는 점검 중 보안 강화 가능성)`,
+    );
+    this.name = "CloudflareBlockError";
+    this.url = url;
+    this.cfRay = cfRay;
+  }
+}
+
+export function isCloudflareBlockError(
+  err: unknown,
+): err is CloudflareBlockError {
+  return err instanceof CloudflareBlockError;
+}
+
 function formatCrawlHttpError(label: string, res: Response, url: string): Error {
   const base = `${label} (${res.status}): ${url}`;
   if (res.status !== 403) {
@@ -45,10 +66,14 @@ function formatCrawlHttpError(label: string, res: Response, url: string): Error 
   const isCloudflare =
     (res.headers.get("server") ?? "").toLowerCase().includes("cloudflare") ||
     res.headers.has("cf-ray");
-  const hint = isCloudflare
-    ? " — Cloudflare WAF/IP 차단 응답 (GitHub Actions 해외 클라우드 IP 제한 또는 점검 중 보안 강화 가능성)"
-    : " — 접근 차단 응답 (403)";
-  return new Error(`${base}${hint}`);
+  if (isCloudflare) {
+    return new CloudflareBlockError(
+      label,
+      url,
+      res.headers.get("cf-ray") ?? undefined,
+    );
+  }
+  return new Error(`${base} — 접근 차단 응답 (403)`);
 }
 
 function combineLiveSplitNotices(

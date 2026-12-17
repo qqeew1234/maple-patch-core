@@ -12,6 +12,7 @@ import {
   fetchLivePatchNoticeWithFallback,
   fetchLatestTestworldNotice,
   fetchPatchNotice,
+  isCloudflareBlockError,
   isGameMaintenanceError,
   loadRawNotice,
 } from "@/pipeline/fetcher";
@@ -164,6 +165,92 @@ export function validateNoticeUrlForServer(
   }
 }
 
+export interface CloudflareBlockState {
+  count: number;
+  lastAt?: string;
+}
+
+export const DEFAULT_CF_MAX_CONSECUTIVE_BLOCKS = 3;
+export const DEFAULT_CF_STREAK_TTL_HOURS = 12;
+
+export function normalizeCloudflareBlockState(
+  raw: unknown,
+  nowMs = Date.now(),
+  ttlHours = DEFAULT_CF_STREAK_TTL_HOURS,
+): CloudflareBlockState {
+  if (!raw || typeof raw !== "object") return { count: 0 };
+  const record = raw as { count?: unknown; lastAt?: unknown };
+  const count =
+    typeof record.count === "number" &&
+    Number.isInteger(record.count) &&
+    record.count > 0
+      ? record.count
+      : 0;
+  if (count === 0) return { count: 0 };
+  if (typeof record.lastAt !== "string") return { count: 0 };
+  const lastMs = Date.parse(record.lastAt);
+  if (!Number.isFinite(lastMs)) return { count: 0 };
+  const ttlMs = Math.max(1, ttlHours) * 3_600_000;
+  if (nowMs - lastMs > ttlMs) return { count: 0 };
+  return { count, lastAt: record.lastAt };
+}
+
+export function evaluateCloudflareBlockFailure(params: {
+  args: Pick<CliArgs, "latest" | "force">;
+  stateFile?: string;
+  prevState: CloudflareBlockState;
+  maxConsecutiveBlocks?: number;
+  nowIso?: string;
+}): {
+  shouldDefer: boolean;
+  nextState: CloudflareBlockState;
+  dirty: boolean;
+  threshold: number;
+} {
+  const threshold = Math.max(
+    1,
+    Math.floor(params.maxConsecutiveBlocks ?? DEFAULT_CF_MAX_CONSECUTIVE_BLOCKS),
+  );
+  if (!params.stateFile || !params.args.latest || params.args.force) {
+    return {
+      shouldDefer: false,
+      nextState: params.prevState,
+      dirty: false,
+      threshold,
+    };
+  }
+  const nextCount = params.prevState.count + 1;
+  return {
+    shouldDefer: nextCount < threshold,
+    nextState: {
+      count: nextCount,
+      lastAt: params.nowIso ?? new Date().toISOString(),
+    },
+    dirty: true,
+    threshold,
+  };
+}
+
+export function evaluateCloudflareRecovery(params: {
+  stateFile?: string;
+  prevState: CloudflareBlockState;
+  nowIso?: string;
+}): {
+  nextState: CloudflareBlockState;
+  dirty: boolean;
+} {
+  if (!params.stateFile || params.prevState.count <= 0) {
+    return { nextState: { count: 0 }, dirty: false };
+  }
+  return {
+    nextState: {
+      count: 0,
+      lastAt: params.nowIso ?? new Date().toISOString(),
+    },
+    dirty: true,
+  };
+}
+
 /** 본섭 자동 수집(--latest, 비강제) 중 게임 점검(OPENAPI00010)과 폴백 실패가 겹치면 오류 대신 다음 스케줄로 넘깁니다. */
 export function shouldDeferForMaintenance(
   args: Pick<CliArgs, "server" | "latest" | "force">,
@@ -218,6 +305,38 @@ async function appendStepSummary(markdown: string): Promise<void> {
   } catch {
     // Non-fatal: ignore summary write errors
   }
+}
+
+async function appendGithubOutput(key: string, value: string): Promise<void> {
+  const outputPath = process.env.GITHUB_OUTPUT?.trim();
+  if (!outputPath) return;
+  try {
+    await appendFile(outputPath, `${key}=${value}\n`, "utf-8");
+  } catch {
+    // Non-fatal: ignore output write errors
+  }
+}
+
+async function readCloudflareBlockState(
+  stateFile: string | undefined,
+  ttlHours: number,
+): Promise<CloudflareBlockState> {
+  if (!stateFile) return { count: 0 };
+  const raw = await readIfExists(stateFile);
+  if (!raw) return { count: 0 };
+  try {
+    return normalizeCloudflareBlockState(JSON.parse(raw), Date.now(), ttlHours);
+  } catch {
+    return { count: 0 };
+  }
+}
+
+async function writeCloudflareBlockState(
+  stateFile: string,
+  state: CloudflareBlockState,
+): Promise<void> {
+  await mkdir(path.dirname(stateFile), { recursive: true });
+  await writeFile(stateFile, JSON.stringify(state), "utf-8");
 }
 
 function formatSummaryTable(rows: Array<[string, string]>): string {
@@ -299,10 +418,27 @@ async function main() {
   await mkdir(rawDir, { recursive: true });
   await mkdir(patchesDir, { recursive: true });
 
+  const cfStateFile = process.env.INGEST_CF_STATE_FILE?.trim() || undefined;
+  const cfMaxBlocks =
+    Number(process.env.INGEST_CF_MAX_CONSECUTIVE_BLOCKS) ||
+    DEFAULT_CF_MAX_CONSECUTIVE_BLOCKS;
+  const cfTtlHours =
+    Number(process.env.INGEST_CF_STREAK_TTL_HOURS) ||
+    DEFAULT_CF_STREAK_TTL_HOURS;
+  const prevCfState = await readCloudflareBlockState(cfStateFile, cfTtlHours);
+
   console.log(`[ingest] 패치 원문 수집 시작 (server=${args.server})`);
   let fetched: Awaited<ReturnType<typeof fetchNoticeForServer>>;
   try {
     fetched = await fetchNoticeForServer(args, rawDir);
+    const recovery = evaluateCloudflareRecovery({
+      stateFile: cfStateFile,
+      prevState: prevCfState,
+    });
+    if (recovery.dirty && cfStateFile) {
+      await writeCloudflareBlockState(cfStateFile, recovery.nextState);
+      await appendGithubOutput("cf_state_dirty", "true");
+    }
   } catch (err) {
     if (shouldDeferForMaintenance(args, err)) {
       const message = err instanceof Error ? err.message : String(err);
@@ -316,6 +452,38 @@ async function main() {
         ]),
       );
       return;
+    }
+    if (isCloudflareBlockError(err)) {
+      const decision = evaluateCloudflareBlockFailure({
+        args,
+        stateFile: cfStateFile,
+        prevState: prevCfState,
+        maxConsecutiveBlocks: cfMaxBlocks,
+      });
+      if (decision.dirty && cfStateFile) {
+        await writeCloudflareBlockState(cfStateFile, decision.nextState);
+        await appendGithubOutput("cf_state_dirty", "true");
+      }
+      if (decision.shouldDefer) {
+        console.log(
+          `::warning::Cloudflare 일시 차단 감지 (연속 ${decision.nextState.count}/${decision.threshold}회 — 다음 스케줄에서 새 러너로 자동 재시도): ${err.message}`,
+        );
+        await appendStepSummary(
+          formatSummaryTable([
+            [
+              "상태",
+              `⏸️ Cloudflare 일시 차단 대기 (연속 ${decision.nextState.count}/${decision.threshold}회 · 다음 스케줄 자동 재시도)`,
+            ],
+            ["원인", err.message],
+          ]),
+        );
+        return;
+      }
+      if (decision.dirty) {
+        throw new Error(
+          `Cloudflare 403 차단이 연속 ${decision.nextState.count}회(임계치 ${decision.threshold}회) 지속되어 실패 처리합니다: ${err.message}`,
+        );
+      }
     }
     throw err;
   }

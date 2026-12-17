@@ -102,7 +102,7 @@ npm run ingest -- --url https://maplestory.nexon.com/news/update/816 --version 1
 ## GitHub Actions 자동 배포 및 시크릿 설정
 
 - `main`에 `git push`하면 [.github/workflows/deploy.yml](.github/workflows/deploy.yml)이 `npm test` → `npm run check` → `npm run build` → `npx wrangler deploy`를 실행해 `https://maplepatch.yunyun.page`에 자동 배포합니다.
-- 본섭/테섭 수집은 `Sync Live Patch Notes`([.github/workflows/sync-live.yml](.github/workflows/sync-live.yml), `17,47 * * * *`), `Sync Test Patch Notes`([.github/workflows/sync-test.yml](.github/workflows/sync-test.yml), `37 * * * *`) 두 워크플로가 정각 혼잡을 피해 실행되며, 공용 로직은 재사용 워크플로([.github/workflows/_sync-patch.yml](.github/workflows/_sync-patch.yml))에 있습니다. 새 패치가 커밋·푸시되면 자동으로 `deploy.yml`까지 이어서 실행됩니다. 두 워크플로는 병렬로 돌되, 인덱스는 패치 파일 스캔으로 재생성하고 푸시는 rebase 재시도로 경합을 해소합니다.
+- 본섭/테섭 수집은 `Sync Live Patch Notes`([.github/workflows/sync-live.yml](.github/workflows/sync-live.yml), `17,47 * * * *`), `Sync Test Patch Notes`([.github/workflows/sync-test.yml](.github/workflows/sync-test.yml), `7,37 * * * *`) 두 워크플로가 정각 혼잡을 피해 실행되며, 공용 로직은 재사용 워크플로([.github/workflows/_sync-patch.yml](.github/workflows/_sync-patch.yml))에 있습니다. 새 패치가 커밋·푸시되면 자동으로 `deploy.yml`까지 이어서 실행됩니다. 두 워크플로는 병렬로 돌되, 인덱스는 패치 파일 스캔으로 재생성하고 푸시는 rebase 재시도로 경합을 해소합니다.
 - **GitHub 저장소 Secrets 설정**:
   - 배포용: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`
   - 수집/분석용: `GEMINI_API_KEY`, `NEXON_OPEN_API_KEY` *(미등록·실패 시 HTML 크롤링 자동 폴백; `OPENROUTER_API_KEY`는 롤백용으로 보존)*

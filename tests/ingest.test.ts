@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { GameMaintenanceError } from "@/pipeline/fetcher";
 import {
   assertNoItemCountRegression,
+  evaluateCloudflareBlockFailure,
+  evaluateCloudflareRecovery,
+  normalizeCloudflareBlockState,
   parseArgs,
   shouldDeferForMaintenance,
   validateNoticeUrlForServer,
@@ -107,5 +110,99 @@ describe("ingest CLI argument validation", () => {
         new Error("generic failure"),
       ),
     ).toBe(false);
+  });
+
+  it("defers transient Cloudflare 403 blocks for 1st & 2nd runs, fails on 3rd, and resets on recovery", () => {
+    const now = "2026-12-17T03:00:00.000Z";
+    const nowMs = Date.parse(now);
+
+    expect(normalizeCloudflareBlockState(null, nowMs)).toEqual({ count: 0 });
+    expect(
+      normalizeCloudflareBlockState(
+        { count: 2, lastAt: "2026-12-17T01:00:00.000Z" },
+        nowMs,
+        12,
+      ),
+    ).toEqual({ count: 2, lastAt: "2026-12-17T01:00:00.000Z" });
+    // 12시간 초과한 오래된 차단 이력은 만료 처리
+    expect(
+      normalizeCloudflareBlockState(
+        { count: 2, lastAt: "2026-12-16T10:00:00.000Z" },
+        nowMs,
+        12,
+      ),
+    ).toEqual({ count: 0 });
+
+    const autoArgs = { latest: true, force: false };
+    const step1 = evaluateCloudflareBlockFailure({
+      args: autoArgs,
+      stateFile: "/tmp/cf.json",
+      prevState: { count: 0 },
+      maxConsecutiveBlocks: 3,
+      nowIso: now,
+    });
+    expect(step1.shouldDefer).toBe(true);
+    expect(step1.dirty).toBe(true);
+    expect(step1.nextState.count).toBe(1);
+
+    const step2 = evaluateCloudflareBlockFailure({
+      args: autoArgs,
+      stateFile: "/tmp/cf.json",
+      prevState: step1.nextState,
+      maxConsecutiveBlocks: 3,
+      nowIso: now,
+    });
+    expect(step2.shouldDefer).toBe(true);
+    expect(step2.nextState.count).toBe(2);
+
+    const step3 = evaluateCloudflareBlockFailure({
+      args: autoArgs,
+      stateFile: "/tmp/cf.json",
+      prevState: step2.nextState,
+      maxConsecutiveBlocks: 3,
+      nowIso: now,
+    });
+    expect(step3.shouldDefer).toBe(false);
+    expect(step3.dirty).toBe(true);
+    expect(step3.nextState.count).toBe(3);
+
+    // --force, 비 --latest, stateFile 미설정 시 즉시 실패(유예 안 함)
+    expect(
+      evaluateCloudflareBlockFailure({
+        args: { latest: true, force: true },
+        stateFile: "/tmp/cf.json",
+        prevState: { count: 0 },
+      }).shouldDefer,
+    ).toBe(false);
+    expect(
+      evaluateCloudflareBlockFailure({
+        args: { latest: false, force: false },
+        stateFile: "/tmp/cf.json",
+        prevState: { count: 0 },
+      }).shouldDefer,
+    ).toBe(false);
+    expect(
+      evaluateCloudflareBlockFailure({
+        args: autoArgs,
+        stateFile: undefined,
+        prevState: { count: 0 },
+      }).shouldDefer,
+    ).toBe(false);
+
+    // 정상 복구 시 이전 차단 이력이 있으면 0으로 리셋(dirty=true), 원래 0이면 dirty=false
+    expect(
+      evaluateCloudflareRecovery({
+        stateFile: "/tmp/cf.json",
+        prevState: { count: 2, lastAt: now },
+        nowIso: now,
+      }),
+    ).toEqual({ nextState: { count: 0, lastAt: now }, dirty: true });
+    expect(
+      evaluateCloudflareRecovery({
+        stateFile: "/tmp/cf.json",
+        prevState: { count: 0 },
+        nowIso: now,
+      }),
+    ).toEqual({ nextState: { count: 0 }, dirty: false });
   });
 });

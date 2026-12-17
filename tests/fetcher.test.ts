@@ -2,11 +2,13 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
+  CloudflareBlockError,
   GameMaintenanceError,
   extractRevisionNotes,
   extractTestworldOperationPeriod,
   fetchLatestTestworldNotice,
   fetchLivePatchNoticeWithFallback,
+  isCloudflareBlockError,
   isGameMaintenanceError,
   isTestworldPatchNoticeTitle,
   listLatestTestworldNotices,
@@ -637,16 +639,37 @@ describe("testworld automatic discovery", () => {
     );
   });
 
-  it("includes Cloudflare WAF diagnostic hint when testworld list returns 403 from Cloudflare", async () => {
-    const mockFetch = vi.fn<typeof fetch>(async () => {
+  it("throws CloudflareBlockError when testworld list returns 403 from Cloudflare, and plain Error for non-Cloudflare 403", async () => {
+    const cfFetch = vi.fn<typeof fetch>(async () => {
       return new Response("Forbidden", {
         status: 403,
         headers: { server: "cloudflare", "cf-ray": "xyz-ORD" },
       });
     });
 
-    await expect(listLatestTestworldNotices(mockFetch)).rejects.toThrow(
-      /Cloudflare WAF\/IP 차단/,
-    );
+    try {
+      await listLatestTestworldNotices(cfFetch);
+      expect.unreachable("should throw CloudflareBlockError");
+    } catch (err) {
+      expect(err).toBeInstanceOf(CloudflareBlockError);
+      expect(isCloudflareBlockError(err)).toBe(true);
+      expect((err as CloudflareBlockError).cfRay).toBe("xyz-ORD");
+      expect((err as Error).message).toMatch(/Cloudflare WAF\/IP 차단/);
+    }
+
+    const plainFetch = vi.fn<typeof fetch>(async () => {
+      return new Response("Forbidden", {
+        status: 403,
+        headers: { server: "nginx" },
+      });
+    });
+
+    try {
+      await listLatestTestworldNotices(plainFetch);
+      expect.unreachable("should throw Error");
+    } catch (err) {
+      expect(isCloudflareBlockError(err)).toBe(false);
+      expect((err as Error).message).toContain("접근 차단 응답 (403)");
+    }
   });
 });

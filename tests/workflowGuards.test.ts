@@ -85,5 +85,14 @@ describe("workflow SHA guards", () => {
   it("sync workflows avoid congested minute-0 cron schedules", () => {
     expect(syncLive).not.toContain('cron: "0 * * * *"');
     expect(syncTest).not.toContain('cron: "0 * * * *"');
+    expect(syncTest).toContain('cron: "7,37 * * * *"');
+  });
+
+  it("reusable sync persists Cloudflare 403 consecutive block streak via Node 24 cache actions", () => {
+    expect(syncReusable).toContain("actions/cache/restore@v6");
+    expect(syncReusable).toContain("actions/cache/save@v6");
+    expect(syncReusable).toContain("INGEST_CF_STATE_FILE:");
+    expect(syncReusable).toContain('INGEST_CF_MAX_CONSECUTIVE_BLOCKS: "3"');
+    expect(syncReusable).toContain("steps.ingest.outputs.cf_state_dirty == 'true'");
   });
 });
