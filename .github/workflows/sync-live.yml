@@ -2,7 +2,8 @@ name: Sync Live Patch Notes
 
 on:
   schedule:
-    - cron: "0 * * * *"
+    # GitHub Actions 정각(0분) 혼잡으로 인한 스케줄 누락을 피하기 위해 비정각 분(매시 17·47분)에 실행합니다.
+    - cron: "17,47 * * * *"
   workflow_dispatch:
     inputs:
       url:

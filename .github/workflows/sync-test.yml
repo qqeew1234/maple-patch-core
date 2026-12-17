@@ -2,7 +2,8 @@ name: Sync Test Patch Notes
 
 on:
   schedule:
-    - cron: "10 * * * *"
+    # GitHub Actions 정각/10분 혼잡을 피해 매시 37분에 실행합니다.
+    - cron: "37 * * * *"
   workflow_dispatch:
     inputs:
       url:

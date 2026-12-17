@@ -81,4 +81,9 @@ describe("workflow SHA guards", () => {
       expect(wf).toContain("actions/setup-node@v7");
     }
   });
+
+  it("sync workflows avoid congested minute-0 cron schedules", () => {
+    expect(syncLive).not.toContain('cron: "0 * * * *"');
+    expect(syncTest).not.toContain('cron: "0 * * * *"');
+  });
 });
