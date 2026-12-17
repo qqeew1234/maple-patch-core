@@ -2,8 +2,12 @@
   "patchId": "1.2.209-test",
   "source": "html-crawl",
   "noticeId": null,
-  "sourceUrl": "https://maplestory.nexon.com/testworld/news/all/211",
+  "sourceUrl": "https://maplestory.nexon.com/testworld/news/all/213",
   "sourceNotices": [
+    {
+      "title": "[패치완료] 12/15(화) ver1.2.209 마이너(2) 패치 (15:40 적용)",
+      "url": "https://maplestory.nexon.com/testworld/news/all/213"
+    },
     {
       "title": "수정클라이언트 1.2.209 릴리즈(이벤트)",
       "url": "https://maplestory.nexon.com/testworld/news/all/211"
@@ -19,26 +23,31 @@
   ],
   "title": "클라이언트 1.2.209 테스트월드 릴리즈",
   "publishedAt": "2026-12-13",
-  "sha256": "cf031d13a501dc03a6ba27e8285d6a2ce86dd96fec11fbbcb4b0ed66c1fba441",
-  "fetchedAt": "2026-12-13T02:29:17.316Z",
+  "periodEnd": "2026-12-17",
+  "sha256": "9d955085ffe60ff9b573ad0e100b2138c413fde1f700674ab49263c37204b71a",
+  "fetchedAt": "2026-12-17T01:45:33.885Z",
   "revisionNotes": [
     "챌린저스 길드 아레나 - 주간 대항전 내용 중 순위별 거점 점수 표 셀 정렬이 잘못되어 수정되었습니다.(2026년 12월 12일(토) 오후 8시 27분 수정)",
-    "- 순위별 거점 점수 (2026년 12월 12일(토) 오후 8시 27분 수정)"
+    "- 순위별 거점 점수 (2026년 12월 12일(토) 오후 8시 27분 수정)",
+    "- 보조무기 개편 중 아래 문구가 수정되었습니다. 기존 : ■ 2026년 1월 15일(목) 업데이트로 아스트라 보조무기가 출시된 후 2026년 12월 17일(목) 업데이트 전까지 아스트라 보조무기 전승 시 아래 강화 조건 중 하나라도 만족한 1차, 2차, 최종 아스트라 보조무기를 ‘전승할 장비’로 전승한 경우 동일한 강화 상태의 최종 아스트라 보조무기로 지급해 드립니다.수정 : ■ 2026년 1월 15일(목) 업데이트로 아스트라 보조무기가 출시된 후 2026년 12월 17일(목) 업데이트 전까지 아스트라 보조무기 전승 시 아래 강화 조건 중 하나라도 만족한 1차, 2차, 최종 아스트라 보조무기를 ‘전승할 장비’로 전승한 경우 동일한 단계와 강화 상태의 아스트라 보조무기로 지급해 드립니다.(2026년 12월 15일(화) 오후 5시 30분 수정)",
+    "- 보조무기 개편 관련 아래 내용이 추가되었습니다.■ 아스트라 보조무기에 대적자의 블랙 큐브, 대적자의 화이트 에디셔널 큐브를 사용할 수 없도록 변경됩니다.(2026년 12월 15일(화) 오전 10시 40분 추가)",
+    "■ 아스트라 보조무기에 대적자의 블랙 큐브, 대적자의 화이트 에디셔널 큐브를 사용할 수 없도록 변경됩니다. (2026년 12월 15일(화) 오전 10시 40분 추가)",
+    "■ 2026년 1월 15일(목) 업데이트로 아스트라 보조무기가 출시된 후 2026년 12월 17일(목) 업데이트 전까지 아스트라 보조무기 전승 시 아래 강화 조건 중 하나라도 만족한 1차, 2차, 최종 아스트라 보조무기를 ‘전승할 장비’로 전승한 경우 동일한 단계와 강화 상태의 아스트라 보조무기로 지급해 드립니다. (2026년 12월 15일(화) 오후 5시 30분 수정)"
   ],
-  "imageCount": 0,
+  "imageCount": 1,
   "llm": {
     "provider": "gemini",
     "requestedModel": "gemini-4-hydrogen",
     "modelVersion": "gemini-4-hydrogen",
     "tier": "main",
-    "routingReason": "이전 버전 Diff 비교 포함",
-    "charCount": 201084,
-    "threshold": 12000,
+    "routingReason": "이전 버전 Diff 비교 포함 — 통합 4단계 폴백 체인",
+    "charCount": 202135,
+    "threshold": 0,
     "usage": {
-      "promptTokenCount": 253434,
-      "candidatesTokenCount": 16356,
-      "thoughtsTokenCount": 14224,
-      "totalTokenCount": 284014
+      "promptTokenCount": 132419,
+      "candidatesTokenCount": 14472,
+      "thoughtsTokenCount": 11438,
+      "totalTokenCount": 158329
     },
     "refinement": {
       "enabled": true,
@@ -48,18 +57,14 @@
         "gemini-4-hydrogen",
         "gemini-3.8-flash"
       ],
-      "quotaExhaustedModels": [
-        "gemini-4-hydrogen"
-      ],
       "modelVersion": "gemini-3.8-flash",
-      "refinedItemCount": 34,
+      "refinedItemCount": 51,
       "usage": {
-        "promptTokenCount": 13709,
-        "candidatesTokenCount": 3888,
-        "thoughtsTokenCount": 6615,
-        "totalTokenCount": 24212
+        "promptTokenCount": 14681,
+        "candidatesTokenCount": 4576,
+        "thoughtsTokenCount": 5844,
+        "totalTokenCount": 25101
       }
     }
-  },
-  "periodEnd": "2026-12-17"
+  }
 }
